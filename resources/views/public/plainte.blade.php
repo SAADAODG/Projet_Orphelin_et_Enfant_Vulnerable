@@ -12,7 +12,16 @@
       </ol>
     </nav>
     <h1 class="h4 fw-bold text-dark mb-1">Exprimez-vous sur la prise en charge des OEV</h1>
-    <p class="text-muted small mb-0">Une idée, un mécontentement, un remerciement ou un avis : votre parole nous aide à faire avancer la prise en charge des enfants. Vous pouvez rester anonyme.</p>
+    @php $messageBanniere = "Une idée, un mécontentement, un remerciement ou un avis : votre parole nous aide à faire avancer la prise en charge des enfants. Vous pouvez rester anonyme."; @endphp
+    <div class="banniere-passante" role="note" aria-label="{{ $messageBanniere }}">
+      <div class="banniere-passante-piste" aria-hidden="true">
+        {{-- Le message est répété pour un défilement continu, sans coupure --}}
+        @for ($i = 0; $i < 2; $i++)
+          <span class="banniere-passante-texte"><i class="bi bi-chat-heart"></i> {{ $messageBanniere }}</span>
+          <span class="banniere-passante-texte"><i class="bi bi-chat-heart"></i> {{ $messageBanniere }}</span>
+        @endfor
+      </div>
+    </div>
   </div>
 </div>
 
