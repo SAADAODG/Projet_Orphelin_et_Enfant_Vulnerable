@@ -9,6 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Middleware\TrustHosts;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Route;
 use Symfony\Component\HttpFoundation\Exception\SuspiciousOperationException;
 use Tests\TestCase;
 
@@ -88,6 +89,37 @@ class ScanAnssiTest extends TestCase
 
         $this->assertStringNotContainsString('HEADER_X_FORWARDED_HOST', $bootstrap);
         $this->assertStringContainsString('HEADER_X_FORWARDED_PROTO', $bootstrap);
+    }
+
+    /** @return array{0: string, 1: bool, 2: string} IP du client, HTTPS, hôte vus par l'application */
+    private function vuParLApplication(string $adresseAppelant): array
+    {
+        Route::get('/test/proxy', fn (Request $requete) => [$requete->ip(), $requete->secure(), $requete->getHost()]);
+
+        return $this->withServerVariables(['REMOTE_ADDR' => $adresseAppelant])
+            ->withHeaders(['X-Forwarded-For' => '41.78.10.20', 'X-Forwarded-Proto' => 'https', 'X-Forwarded-Host' => 'attaquant.example'])
+            ->getJson('/test/proxy')->assertOk()->json();
+    }
+
+    public function test_vul002_derriere_le_proxy_de_confiance_le_client_et_https_sont_reconnus(): void
+    {
+        config(['trustedproxy.proxies' => '10.46.82.0/24']);
+
+        $this->assertSame(['41.78.10.20', true, 'localhost'], $this->vuParLApplication('10.46.82.7'));
+    }
+
+    public function test_vul002_un_appelant_hors_proxy_ne_peut_rien_faire_croire(): void
+    {
+        config(['trustedproxy.proxies' => '10.46.82.0/24']);
+
+        $this->assertSame(['198.51.100.9', false, 'localhost'], $this->vuParLApplication('198.51.100.9'));
+    }
+
+    public function test_vul002_trusted_proxies_passe_par_la_configuration_et_non_par_env_dans_bootstrap(): void
+    {
+        // bootstrap/app.php s'exécute avant le chargement du .env : un env() y renverrait null.
+        $this->assertDoesNotMatchRegularExpression('/\benv\s*\(/', File::get(base_path('bootstrap/app.php')));
+        $this->assertStringContainsString("env('TRUSTED_PROXIES')", File::get(config_path('trustedproxy.php')));
     }
 
     public function test_vul002_les_hotes_acceptes_sont_celui_d_app_url_et_trusted_hosts_exactement(): void

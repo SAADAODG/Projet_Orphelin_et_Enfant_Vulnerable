@@ -31,12 +31,11 @@ return Application::configure(basePath: dirname(__DIR__))
         // Vul-002 et Vul-003 : derrière le reverse proxy HTTPS de l'ANPTIC, son IP (TRUSTED_PROXIES)
         // est de confiance pour l'IP du client, le schéma (https) et le port ; JAMAIS pour
         // X-Forwarded-Host, que le proxy relaie tel que le client l'a envoyé.
-        if ($proxies = env('TRUSTED_PROXIES')) {
-            $middleware->trustProxies(
-                at: $proxies === '*' ? '*' : array_map('trim', explode(',', $proxies)),
-                headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PORT | Request::HEADER_X_FORWARDED_PROTO,
-            );
-        }
+        // Liste des proxies : config/trustedproxy.php, relue par TrustProxies à chaque requête. Aucune
+        // lecture de variable d'environnement ici : ce fichier s'exécute avant le chargement du .env.
+        $middleware->trustProxies(
+            headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PORT | Request::HEADER_X_FORWARDED_PROTO,
+        );
 
         // CSRF par le champ caché @csrf, sans le cookie XSRF-TOKEN lisible par JavaScript (pas HttpOnly).
         $middleware->replaceInGroup('web', PreventRequestForgery::class, JetonCsrfSansCookie::class);
