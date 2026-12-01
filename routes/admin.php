@@ -1,7 +1,6 @@
 <?php
 
 use App\Http\Controllers\Admin\PlainteController as AdminPlainteController;
-use App\Http\Controllers\Admin\SignalementController as AdminSignalementController;
 use App\Http\Controllers\AgeOevController;
 use App\Http\Controllers\AppuiPartenaireController;
 use App\Http\Controllers\CircuitOevController;
@@ -41,18 +40,6 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::get('/dashboard', DashboardController::class)->name('dashboard');
-
-// Module « Signalements » : le DP traite ceux de sa province, le DR consulte ceux de sa région
-Route::middleware('can:' . Permissions::VOIR_SIGNALEMENTS)->group(function () {
-    Route::get('/signalements', [AdminSignalementController::class, 'index'])->name('admin.signalements.index');
-    Route::get('/signalements/non-lus', [AdminSignalementController::class, 'nonLus'])->name('admin.signalements.non-lus');
-    Route::get('/signalements/{signalement}', [AdminSignalementController::class, 'show'])->name('admin.signalements.show');
-});
-Route::middleware('can:' . Permissions::TRAITER_SIGNALEMENTS)->group(function () {
-    Route::patch('/signalements/{signalement}/valider', [AdminSignalementController::class, 'valider'])->name('admin.signalements.valider');
-    Route::patch('/signalements/{signalement}/rejeter', [AdminSignalementController::class, 'rejeter'])->name('admin.signalements.rejeter');
-    Route::patch('/signalements/{signalement}/cloturer', [AdminSignalementController::class, 'cloturer'])->name('admin.signalements.cloturer');
-});
 
 // Module « Gestion de plainte » : niveau central
 Route::middleware('can:' . Permissions::VOIR_PLAINTES)->group(function () {

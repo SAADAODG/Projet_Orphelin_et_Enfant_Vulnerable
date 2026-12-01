@@ -35,17 +35,13 @@
         <dl class="row detail-list mb-0">
           <div class="col-sm-6"><dt>Région / Province</dt><dd>{{ $plainte->region ? $plainte->region->nom.' — '.($plainte->province?->nom ?? '—') : 'Non précisé' }}</dd></div>
           <div class="col-sm-6"><dt>Commune / quartier</dt><dd>{{ collect([$plainte->commune?->nom, $plainte->localite])->filter()->implode(' — ') ?: 'Non précisé' }}</dd></div>
+          {{-- Ancien module Signalements (supprimé) : numéro affiché pour les plaintes reçues avant --}}
+          @if ($plainte->recepisse_signalement)
           <div class="col-12">
             <dt>N° de signalement concerné</dt>
-            <dd class="mb-0">
-              @php $signalement = $plainte->recepisse_signalement ? \App\Models\Signalement::where('recepisse', $plainte->recepisse_signalement)->first() : null; @endphp
-              @if ($signalement && auth()->user()->can('voir signalements') && $signalement->estDansLePerimetreDe(auth()->user()))
-                <a href="{{ route('admin.signalements.show', $signalement) }}">{{ $plainte->recepisse_signalement }}</a>
-              @else
-                {{ $plainte->recepisse_signalement ?: 'Aucun' }}
-              @endif
-            </dd>
+            <dd class="mb-0">{{ $plainte->recepisse_signalement }}</dd>
           </div>
+          @endif
         </dl>
       </section>
     </div>

@@ -46,20 +46,10 @@
       </button>
 
       <div class="collapse navbar-collapse" id="publicNavbarContent">
-        <ul class="navbar-nav ms-auto mb-2 mb-lg-0 gap-1">
+        <ul class="navbar-nav public-nav ms-auto mb-2 mb-lg-0">
           <li class="nav-item">
             <a class="public-nav-link {{ request()->routeIs('public.home') ? 'active' : '' }}" href="{{ route('public.home') }}">
               <i class="bi bi-house-door"></i> Accueil
-            </a>
-          </li>
-          <li class="nav-item">
-            <a class="public-nav-link {{ request()->routeIs('public.signaler*') ? 'active' : '' }}" href="{{ route('public.signaler') }}">
-              <i class="bi bi-megaphone"></i> Signaler un OEV
-            </a>
-          </li>
-          <li class="nav-item">
-            <a class="public-nav-link {{ request()->routeIs('public.suivi') ? 'active' : '' }}" href="{{ route('public.suivi') }}">
-              <i class="bi bi-search"></i> Suivi du signalement
             </a>
           </li>
           <li class="nav-item">

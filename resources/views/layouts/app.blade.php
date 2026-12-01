@@ -54,19 +54,10 @@
             default => null,
         })
 
-        {{-- Du signalement au dossier validé : DP (province) et DR (région) --}}
-        @canany(['voir signalements', 'constituer dossiers', 'valider dossiers'])
+        {{-- Constitution et validation des dossiers : DP (province) et DR (région) --}}
+        @canany(['constituer dossiers', 'valider dossiers'])
         <div class="nav-section">
           <span class="nav-section-label">Dossiers</span>
-          @can('voir signalements')
-          <a class="nav-link {{ request()->routeIs('admin.signalements.*') ? 'active' : '' }}" href="{{ route('admin.signalements.index') }}" @if (request()->routeIs('admin.signalements.*')) aria-current="page" @endif>
-            <span class="nav-icon position-relative">
-              <i class="bi bi-megaphone" aria-hidden="true"></i>
-              <span class="notif-dot {{ $signalementsNonLus ? '' : 'd-none' }}" data-notif-signalements data-url="{{ route('admin.signalements.non-lus') }}" aria-label="{{ $signalementsNonLus }} nouveau(x) signalement(s)">{{ $signalementsNonLus > 99 ? '99+' : $signalementsNonLus }}</span>
-            </span>
-            <span class="nav-text">Signalements</span>
-          </a>
-          @endcan
           @can('constituer dossiers')
           <a class="nav-link {{ $ecranOev === 'dossiers' ? 'active' : '' }}" href="{{ route('oevs.index') }}" @if ($ecranOev === 'dossiers') aria-current="page" @endif>
             <span class="nav-icon"><i class="bi bi-file-earmark-medical" aria-hidden="true"></i></span>
@@ -275,23 +266,6 @@
 
   <script src="{{ asset('assets/js/bootstrap.bundle.min.js') }}"></script>
   <script src="{{ asset('assets/js/main.js') }}"></script>
-  <script nonce="{{ $cspNonce }}">
-    // Rafraîchit la pastille rouge des nouveaux signalements toutes les 30 secondes
-    (function () {
-      const pastille = document.querySelector('[data-notif-signalements]');
-      if (!pastille) return;
-      setInterval(function () {
-        fetch(pastille.dataset.url, { headers: { 'Accept': 'application/json' } })
-          .then(function (r) { return r.json(); })
-          .then(function (data) {
-            pastille.textContent = data.count > 99 ? '99+' : data.count;
-            pastille.classList.toggle('d-none', data.count === 0);
-            pastille.setAttribute('aria-label', data.count + ' nouveau(x) signalement(s)');
-          })
-          .catch(function () {});
-      }, 30000);
-    })();
-  </script>
   @include('partials.alertes')
   @stack('scripts')
 </body>

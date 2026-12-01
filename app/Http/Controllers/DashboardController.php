@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\Oev;
 use App\Models\Plainte;
 use App\Models\Region;
-use App\Models\Signalement;
 use App\Models\User;
 use App\Support\Perimetre;
 use App\Support\Permissions;
@@ -32,7 +31,6 @@ class DashboardController extends Controller
     {
         $utilisateur = $this->utilisateur = $request->user();
         $perimetre = Perimetre::pour($utilisateur, $request);
-        $voitSignalements = $utilisateur->can(Permissions::VOIR_SIGNALEMENTS);
 
         $etats = $this->compter($this->oevs($perimetre), 'statut_dossier');
         // Seules les étapes du circuit où l'utilisateur intervient sont affichées
@@ -49,11 +47,9 @@ class DashboardController extends Controller
             ]),
             'oevIntegres' => $this->oevIntegres($perimetre),
             // null : module non accessible à l'utilisateur, le panneau n'est pas affiché
-            'signalements' => $voitSignalements ? $this->compter($perimetre->appliquer(Signalement::query()), 'statut') : null,
-            'signalementsNonLus' => $voitSignalements ? $perimetre->appliquer(Signalement::nonLus())->count() : 0,
             'plaintes' => $utilisateur->can(Permissions::VOIR_PLAINTES) ? $this->compter($perimetre->appliquer(Plainte::query()), 'statut') : null,
-            'repartition' => $this->repartition($perimetre, $voitSignalements),
-            'evolution' => $this->evolution($perimetre, $voitSignalements),
+            'repartition' => $this->repartition($perimetre),
+            'evolution' => $this->evolution($perimetre),
             'aTraiter' => $this->aTraiter($utilisateur, $perimetre),
             'regions' => $utilisateur->niveau() === User::NIVEAU_CENTRAL ? Region::with(['provinces' => fn ($q) => $q->orderBy('nom')])->orderBy('nom')->get() : collect(),
         ]);
@@ -129,29 +125,27 @@ class DashboardController extends Controller
     }
 
     /** Chiffres par localité du niveau inférieur (régions, provinces ou communes), les plus actives en premier. */
-    private function repartition(Perimetre $perimetre, bool $avecSignalements): Collection
+    private function repartition(Perimetre $perimetre): Collection
     {
         $colonne = $perimetre->colonneDetail();
         $enCours = $this->compter($this->oevs($perimetre)->where('statut_dossier', '!=', Oev::ETAT_INTEGRE), $colonne);
         $integres = $this->compter($this->oevs($perimetre)->etat(Oev::ETAT_INTEGRE), $colonne);
-        $signalements = $avecSignalements ? $this->compter($perimetre->appliquer(Signalement::query()), $colonne) : collect();
 
         return $perimetre->localitesDetail()
             ->map(fn ($nom, $id) => [
                 'nom' => $nom,
                 'enCours' => $enCours[$id] ?? 0,
                 'integres' => $integres[$id] ?? 0,
-                'signalements' => $signalements[$id] ?? 0,
             ])
-            ->sortByDesc(fn ($ligne) => $ligne['integres'] + $ligne['enCours'] + $ligne['signalements'])
+            ->sortByDesc(fn ($ligne) => $ligne['integres'] + $ligne['enCours'])
             ->values();
     }
 
     /**
-     * Signalements reçus et OEV intégrés sur les derniers mois (mois en cours inclus) : un comptage par mois,
-     * en une requête par table (sum(case …) sur la période entière).
+     * OEV intégrés sur les derniers mois (mois en cours inclus) : un comptage par mois,
+     * en une seule requête (sum(case …) sur la période entière).
      */
-    private function evolution(Perimetre $perimetre, bool $avecSignalements): Collection
+    private function evolution(Perimetre $perimetre): Collection
     {
         $mois = collect(range(self::MOIS_AFFICHES - 1, 0))->map(function (int $decalage) {
             $debut = Carbon::now()->locale('fr')->startOfMonth()->subMonthsNoOverflow($decalage);
@@ -170,12 +164,10 @@ class DashboardController extends Controller
                 ->toBase()->selectRaw(implode(', ', $colonnes), $liaisons)->first();
         };
         $integres = $parMois($this->oevs($perimetre), 'integre_at');
-        $signalements = $avecSignalements ? $parMois($perimetre->appliquer(Signalement::query()), 'created_at') : [];
 
         return $mois->map(fn (array $m, int $i) => [
             'mois' => ucfirst($m['debut']->translatedFormat('M')),
             'moisComplet' => ucfirst($m['debut']->translatedFormat('F Y')),
-            'signalements' => (int) ($signalements["m{$i}"] ?? 0),
             'integres' => (int) ($integres["m{$i}"] ?? 0),
         ]);
     }

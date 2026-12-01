@@ -3,7 +3,6 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\PlainteController;
-use App\Http\Controllers\SignalementController;
 use App\Models\Province;
 use Illuminate\Support\Facades\Route;
 
@@ -17,13 +16,6 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', function () {
     return view('public.home', ['nombreProvinces' => Province::count()]);
 })->name('public.home');
-
-Route::get('/signaler', [SignalementController::class, 'create'])->name('public.signaler');
-Route::post('/signaler', [SignalementController::class, 'store'])->name('public.signaler.store');
-Route::get('/signaler/merci', [SignalementController::class, 'merci'])->name('public.signaler.merci');
-Route::get('/signaler/recepisse/{recepisse}', [SignalementController::class, 'recepisse'])->name('public.signaler.recepisse');
-
-Route::get('/suivi', [SignalementController::class, 'suivi'])->name('public.suivi');
 
 Route::get('/plainte', [PlainteController::class, 'create'])->name('public.plainte');
 Route::post('/plainte', [PlainteController::class, 'store'])->name('public.plainte.store');

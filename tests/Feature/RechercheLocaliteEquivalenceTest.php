@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Models\Commune;
 use App\Models\Oev;
 use App\Models\Plainte;
-use App\Models\Signalement;
 use Database\Seeders\CommuneSeeder;
 use Database\Seeders\LocaliteSeeder;
 use Illuminate\Database\Eloquent\Builder;
@@ -52,10 +51,6 @@ class RechercheLocaliteEquivalenceTest extends TestCase
             ]);
         }
         foreach ($communes->take(10) as $commune) {
-            Signalement::create(['recepisse' => Str::random(10), 'enfant_nom' => 'X', 'enfant_prenom' => 'Y', 'enfant_age' => 10, 'vulnerabilite' => 'orphelin',
-                'region_id' => $commune->province->region_id, 'province_id' => $commune->province_id, 'commune_id' => $commune->id, 'localite' => 'Q',
-                'declarant_nom' => 'D', 'declarant_prenom' => 'P', 'declarant_telephone' => '70000000', 'declarant_adresse' => 'A',
-                'declarant_profession' => 'C', 'declarant_lien' => 'voisin', 'statut' => 'en_attente']);
             Plainte::create(['reference' => Str::random(10), 'objet' => 'contribution', 'description' => 'D', 'anonyme' => true, 'statut' => 'nouvelle',
                 'region_id' => $commune->province->region_id, 'province_id' => $commune->province_id, 'commune_id' => $commune->id]);
         }
@@ -69,7 +64,7 @@ class RechercheLocaliteEquivalenceTest extends TestCase
             'a', 'ou', 'zzzz-aucune',
         ])->merge($communes->pluck('nom')->take(8))->unique()->values();
 
-        foreach ([Oev::class, Signalement::class, Plainte::class] as $modele) {
+        foreach ([Oev::class, Plainte::class] as $modele) {
             foreach ($termes as $mot) {
                 $terme = "%{$mot}%";
                 // Comme dans les écrans : à l'intérieur d'un groupe « OU » avec un autre critère

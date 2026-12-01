@@ -56,7 +56,6 @@ $pages = [
     'Export filtrage (Excel)' => '/admin/filtrage-extraction/export?format=xlsx&colonnes[]=Code%20OEV&colonnes[]=Nom&colonnes[]=Sexe&colonnes[]=R%C3%A9gion',
     'Export filtrage région (Excel)' => '/admin/filtrage-extraction/export?format=xlsx&region_id=' . $id("select region_id from users where email = 'dr@oev.gov.bf'") . '&' . implode('&', array_map(fn ($c) => 'colonnes[]=' . rawurlencode($c), App\Http\Controllers\ExtractionController::COLONNES_PAR_DEFAUT)),
     'Filtrage (recherche rare)' => "/admin/filtrage-extraction?q={$codeRare}",
-    'Signalements' => '/admin/signalements',
     'Plaintes' => '/admin/plaintes',
     'Utilisateurs' => '/admin/users',
     'Rôles et permissions' => '/admin/roles-permissions',

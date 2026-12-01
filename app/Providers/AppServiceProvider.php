@@ -6,7 +6,6 @@ use App\Models\Oev;
 use App\Models\Plainte;
 use App\Models\QuickLink;
 use App\Models\Service;
-use App\Models\Signalement;
 use App\Models\SiteSetting;
 use App\Services\Parrainage\SourceSelectionParrainage;
 use App\Services\Parrainage\SourceSelection;
@@ -75,12 +74,10 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(PermissionAttachedEvent::class, [JournalAudit::class, 'permissionAttribuee']);
         Event::listen(PermissionDetachedEvent::class, [JournalAudit::class, 'permissionRetiree']);
 
-        // Pastilles rouges des modules « Signalements » (zone de l'utilisateur) et « Gestion de plainte »,
-        // calculées seulement pour les modules auxquels l'utilisateur a accès
+        // Pastille rouge du module « Gestion de plainte », calculée seulement si l'utilisateur y a accès
         View::composer('layouts.app', function ($view) {
             /** @var \App\Models\User|null $utilisateur */
             $utilisateur = Auth::user();
-            $view->with('signalementsNonLus', $utilisateur?->can(Permissions::VOIR_SIGNALEMENTS) ? Signalement::nonLus()->dansLePerimetreDe($utilisateur)->count() : 0);
             $view->with('plaintesNonLues', $utilisateur?->can(Permissions::VOIR_PLAINTES) ? Plainte::nonLues()->count() : 0);
         });
 

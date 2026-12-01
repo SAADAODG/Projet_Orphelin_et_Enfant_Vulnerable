@@ -26,6 +26,7 @@ class JournalActivite extends Model
         'utilisateur' => 'Utilisateurs',
         'role' => 'Rôles et permissions',
         'oev' => 'Dossiers OEV',
+        // Module retiré : gardé pour lire et filtrer les entrées enregistrées avant sa suppression
         'signalement' => 'Signalements',
         'plainte' => 'Plaintes',
         'session_parrainage' => 'Sessions de parrainage',

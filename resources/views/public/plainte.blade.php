@@ -116,7 +116,7 @@
             <span>
               <span class="help-discret-titre">Un enfant en danger ?</span>
               <span class="help-discret-numero">+226 25 30 00 00</span>
-              <span class="help-discret-info">Appel gratuit · 8h – 16h · ou <u>Signaler un OEV</u></span>
+              <span class="help-discret-info">Appel gratuit · 8h – 16h</span>
             </span>
           </a>
         </div>

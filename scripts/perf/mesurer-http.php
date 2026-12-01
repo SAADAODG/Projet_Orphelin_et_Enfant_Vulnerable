@@ -58,7 +58,7 @@ echo "Connecté : {$email} sur {$base} · {$repetitions} répétition(s)\n\n";
 
 $pages = ['/admin/dashboard', '/admin/liste-oev', '/admin/oevs?etat=tous', '/admin/validation-dossiers?etat=tous', '/admin/integration-oev?etat=tous',
     '/admin/oevs-sortants', '/admin/filtrage-extraction', '/admin/journal', '/admin/parrainage/sessions', '/admin/parrainage/appuis',
-    '/admin/parrainage/pilotage', '/admin/parrainage/suivis', '/admin/signalements'];
+    '/admin/parrainage/pilotage', '/admin/parrainage/suivis'];
 
 printf("%-42s %6s %8s %8s %8s %8s\n", 'Page', 'HTTP', 'min ms', 'moy ms', 'max ms', 'Ko');
 foreach ($pages as $chemin) {

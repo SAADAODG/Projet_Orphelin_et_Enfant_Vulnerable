@@ -10,8 +10,14 @@ use Spatie\Permission\PermissionRegistrar;
 
 class RolePermissionSeeder extends Seeder
 {
-    /** Anciennes permissions retirées : « enregistrer OEV » (remplacée par le circuit) et la gestion des demandes (remplacée par les signalements). */
-    private const OBSOLETES = ['enregistrer OEV', 'voir demandes', 'valider demandes', 'rejeter demandes'];
+    /**
+     * Anciennes permissions retirées : « enregistrer OEV » (remplacée par le circuit), la gestion des demandes
+     * (remplacée par les signalements), puis celles du module Signalements (supprimé).
+     */
+    private const OBSOLETES = [
+        'enregistrer OEV', 'voir demandes', 'valider demandes', 'rejeter demandes',
+        'voir signalements', 'traiter signalements',
+    ];
 
     public function run(): void
     {
@@ -26,9 +32,6 @@ class RolePermissionSeeder extends Seeder
             P::VOIR_RAPPORTS,
             P::GERER_PARAMETRES,
             P::GERER_ROLES,
-            // Signalements reçus du public : traités par le DP de la province, consultés par le DR de la région
-            P::VOIR_SIGNALEMENTS,
-            P::TRAITER_SIGNALEMENTS,
             // Circuit du dossier enfant : DP (constituer) → DR (valider) → niveau central (intégrer)
             P::VOIR_OEV,
             P::CONSTITUER_DOSSIERS,
@@ -86,15 +89,12 @@ class RolePermissionSeeder extends Seeder
             ],
             'DR' => [
                 P::VOIR_RAPPORTS,
-                P::VOIR_SIGNALEMENTS,
                 P::VOIR_OEV,
                 P::VALIDER_DOSSIERS,
                 P::VOIR_PARRAINAGE,
             ],
             'DP' => [
                 P::VOIR_RAPPORTS,
-                P::VOIR_SIGNALEMENTS,
-                P::TRAITER_SIGNALEMENTS,
                 P::VOIR_OEV,
                 P::CONSTITUER_DOSSIERS,
                 P::VOIR_PARRAINAGE,

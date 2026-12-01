@@ -10,7 +10,6 @@ use App\Models\Province;
 use App\Models\QuickLink;
 use App\Models\Region;
 use App\Models\Service;
-use App\Models\Signalement;
 use App\Models\SiteSetting;
 use App\Models\User;
 use App\Models\Village;
@@ -19,11 +18,11 @@ use Spatie\Permission\Models\Role;
 
 /**
  * Journal d'audit automatique : création, modification et suppression des enregistrements sensibles
- * (utilisateurs, dossiers OEV, signalements, plaintes, paramètres, localités, rôles).
+ * (utilisateurs, dossiers OEV, plaintes, paramètres, localités, rôles).
  *
  * Seules les actions d'un utilisateur connecté sont tracées (pas les imports en console ni les seeders).
  * Les valeurs saisies ne sont pas recopiées : seuls les noms des champs modifiés le sont, sauf pour les
- * changements d'étape (dossier, signalement, plainte) dont l'ancien et le nouvel état sont notés.
+ * changements d'étape (dossier, plainte) dont l'ancien et le nouvel état sont notés.
  * Le parrainage trace lui-même ses actions (JournalActivite::consigner) : il n'est pas observé ici.
  */
 class AuditObserver
@@ -38,7 +37,7 @@ class AuditObserver
 
     /** Modèles observés, enregistrés dans AppServiceProvider. */
     public const MODELES = [
-        User::class, Oev::class, Signalement::class, Plainte::class, SiteSetting::class, QuickLink::class, Service::class,
+        User::class, Oev::class, Plainte::class, SiteSetting::class, QuickLink::class, Service::class,
         Region::class, Province::class, Commune::class, Village::class, Role::class,
     ];
 
@@ -57,7 +56,6 @@ class AuditObserver
         // Changement d'étape : ancien → nouvel état, lisibles
         [$champEtat, $libelles] = match (true) {
             $modele instanceof Oev => ['statut_dossier', Oev::ETATS],
-            $modele instanceof Signalement => ['statut', Signalement::STATUTS],
             $modele instanceof Plainte => ['statut', Plainte::STATUTS],
             default => [null, []],
         };
@@ -98,7 +96,6 @@ class AuditObserver
         return match (true) {
             $modele instanceof User => 'utilisateur',
             $modele instanceof Oev => 'oev',
-            $modele instanceof Signalement => 'signalement',
             $modele instanceof Plainte => 'plainte',
             $modele instanceof Role => 'role',
             $modele instanceof Region, $modele instanceof Province, $modele instanceof Commune, $modele instanceof Village => 'localite',
@@ -112,7 +109,6 @@ class AuditObserver
         return match (true) {
             $modele instanceof User => "l’utilisateur {$modele->name} ({$modele->email})",
             $modele instanceof Oev => "le dossier {$modele->reference()} ({$modele->nomComplet()})",
-            $modele instanceof Signalement => "le signalement {$modele->recepisse}",
             $modele instanceof Plainte => "la plainte {$modele->reference}",
             $modele instanceof Role => "le rôle « {$modele->name} »",
             $modele instanceof Region => "la région {$modele->nom}",

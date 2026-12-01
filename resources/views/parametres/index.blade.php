@@ -90,7 +90,7 @@
                   <option value="{{ $key }}" {{ old('police_admin', $setting->police_admin) === $key ? 'selected' : '' }}>{{ $font['label'] }}</option>
                 @endforeach
               </select>
-              <div class="form-text">Tableau de bord, signalements, OEV, plaintes...</div>
+              <div class="form-text">Tableau de bord, OEV, plaintes...</div>
               @error('police_admin')<div class="invalid-feedback">{{ $message }}</div>@enderror
             </div>
             <div class="col-md-6">
@@ -191,7 +191,7 @@
                 <label class="visually-hidden" for="lien-{{ $link->id }}-libelle">Libellé du lien</label>
                 <input class="form-control form-control-sm" id="lien-{{ $link->id }}-libelle" type="text" name="libelle" value="{{ $link->libelle }}" placeholder="Libellé" required>
                 <label class="visually-hidden" for="lien-{{ $link->id }}-url">Adresse du lien</label>
-                <input class="form-control form-control-sm" id="lien-{{ $link->id }}-url" type="text" name="url" value="{{ $link->url }}" placeholder="URL ou chemin (/signaler)" required>
+                <input class="form-control form-control-sm" id="lien-{{ $link->id }}-url" type="text" name="url" value="{{ $link->url }}" placeholder="URL ou chemin (/plainte)" required>
                 <button class="btn btn-light btn-sm" type="submit" title="Enregistrer"><i class="bi bi-check-lg" aria-hidden="true"></i></button>
               </form>
               <form method="POST" action="{{ route('quick-links.destroy', $link) }}" data-confirm="Supprimer le lien « {{ $link->libelle }} » ?" data-confirm-danger>
@@ -212,9 +212,9 @@
           <form class="quick-link-edit" method="POST" action="{{ route('quick-links.store') }}">
             @csrf
             <label class="visually-hidden" for="lien-nouveau-libelle">Libellé du nouveau lien</label>
-            <input class="form-control form-control-sm" id="lien-nouveau-libelle" type="text" name="libelle" placeholder="Libellé (ex : Signaler un OEV)" required>
+            <input class="form-control form-control-sm" id="lien-nouveau-libelle" type="text" name="libelle" placeholder="Libellé (ex : Déposer une plainte)" required>
             <label class="visually-hidden" for="lien-nouveau-url">Adresse du nouveau lien</label>
-            <input class="form-control form-control-sm" id="lien-nouveau-url" type="text" name="url" placeholder="URL ou chemin (ex : /signaler)" required>
+            <input class="form-control form-control-sm" id="lien-nouveau-url" type="text" name="url" placeholder="URL ou chemin (ex : /plainte)" required>
             <button class="btn btn-primary btn-sm" type="submit"><i class="bi bi-plus-lg" aria-hidden="true"></i> Ajouter</button>
           </form>
         </div>

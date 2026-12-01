@@ -69,7 +69,7 @@ croissants (ex. 10, 20, 50). Surveillez la RAM libre de la machine et arrêtez t
 - **Droits par rôle** : au démarrage, chaque page est essayée pour chaque compte ; seules celles qui
   répondent 200 sont gardées (ces essais ne comptent pas comme des erreurs). Les identifiants de
   dossiers, sessions et parrains sont relevés par compte : un DR ou un DP ne voit que sa zone.
-- **Exclus** : pages publiques (signalement, plainte) et exports Excel / PDF (ce n'est pas de la navigation ;
+- **Exclus** : pages publiques (plainte) et exports Excel / PDF (ce n'est pas de la navigation ;
   ils sont mesurés par `scripts/perf/lancer-profils.php`).
 
 Seuils d'échec : erreurs HTTP < 1 %, sessions perdues < 1 %, vérifications > 99 %, p95 < 2 s.

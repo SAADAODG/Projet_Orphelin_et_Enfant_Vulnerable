@@ -6,10 +6,10 @@ use App\Models\Commune;
 use App\Models\Oev;
 use App\Models\Province;
 use App\Models\Region;
-use App\Models\Signalement;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
@@ -50,6 +50,7 @@ class DashboardTest extends TestCase
         $this->dossier($this->boboDioulasso, Oev::ETAT_VALIDE);
         $this->dossier($this->boboDioulasso, Oev::ETAT_INTEGRE, ['sexe' => 'M']);
 
+        // Signalements reçus avant la suppression du module : restés en base, plus jamais affichés
         $this->signalement($this->ouagadougou);
         $this->signalement($this->boboDioulasso);
         $this->signalement($this->boboDioulasso);
@@ -75,14 +76,14 @@ class DashboardTest extends TestCase
 
     private function signalement(Commune $commune): void
     {
-        Signalement::forceCreate([
-            'recepisse' => Signalement::genererRecepisse(),
+        DB::table('signalements')->insert([
+            'recepisse' => 'OEV-2026-' . Str::upper(Str::random(6)),
             'enfant_nom' => 'ENFANT', 'enfant_prenom' => 'Test', 'enfant_age' => 9, 'vulnerabilite' => 'orphelin',
             'region_id' => $commune->province->region_id, 'province_id' => $commune->province_id, 'commune_id' => $commune->id,
             'localite' => 'Secteur 1',
             'declarant_nom' => 'DECLARANT', 'declarant_prenom' => 'Awa', 'declarant_telephone' => '70000000',
             'declarant_adresse' => 'Secteur 1', 'declarant_profession' => 'Commerçante', 'declarant_lien' => 'voisin',
-            'statut' => Signalement::EN_ATTENTE,
+            'statut' => 'en_attente', 'created_at' => now(), 'updated_at' => now(),
         ]);
     }
 
@@ -115,7 +116,7 @@ class DashboardTest extends TestCase
         $this->assertSame(1, $this->indicateur($reponse, 'En constitution'));
         $this->assertSame(1, $this->indicateur($reponse, 'Non conformes'));
         $this->assertSame(1, $this->indicateur($reponse, 'Chez le DR'));
-        $this->assertSame(1, $reponse->viewData('signalements')->sum());
+        $reponse->assertViewMissing('signalements')->assertDontSee('Signalements');
         $this->assertSame(['Ouagadougou'], $reponse->viewData('repartition')->pluck('nom')->all());
         // Les dossiers à reprendre commencent par le non conforme
         $this->assertSame(Oev::ETAT_NON_CONFORME, $reponse->viewData('aTraiter')->first()->statut_dossier);
@@ -146,12 +147,12 @@ class DashboardTest extends TestCase
         $reponse = $this->actingAs($central)->get(route('dashboard'))->assertOk()
             ->assertSee('Niveau central')
             ->assertSee('Tout le pays');
-        // Seuls les dossiers validés par un DR (ou au-delà) lui sont visibles ; pas les signalements
+        // Seuls les dossiers validés par un DR (ou au-delà) lui sont visibles
         $this->assertSame(3, $this->totalDossiers($reponse));
         $this->assertSame(1, $this->indicateur($reponse, 'À intégrer'));
         $this->assertSame(2, $this->indicateur($reponse, 'OEV intégrés'));
         $this->assertSame(0, $this->indicateur($reponse, 'Nouvelles plaintes'));
-        $this->assertNull($reponse->viewData('signalements'));
+        $reponse->assertViewMissing('signalements');
         $this->assertNotNull($reponse->viewData('plaintes'));
         $this->assertEqualsCanonicalizing(['Centre', 'Guiriko'], $reponse->viewData('repartition')->pluck('nom')->all());
 
@@ -184,7 +185,7 @@ class DashboardTest extends TestCase
         $reponse = $this->actingAs($dr)->get(route('dashboard'))->assertOk()
             ->assertSee('n’est rattaché à aucune région', false);
         $this->assertSame(0, $this->totalDossiers($reponse));
-        $this->assertSame(0, $reponse->viewData('signalements')->sum());
+        $reponse->assertViewMissing('signalements');
         $this->assertTrue($reponse->viewData('repartition')->isEmpty());
     }
 
@@ -202,7 +203,7 @@ class DashboardTest extends TestCase
         $moisCourant = $reponse->viewData('evolution')->last();
 
         $this->assertSame(2, $moisCourant['integres']);
-        $this->assertSame(3, $moisCourant['signalements']);
+        $this->assertArrayNotHasKey('signalements', $moisCourant);
         $this->assertCount(6, $reponse->viewData('evolution'));
     }
 

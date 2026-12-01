@@ -18,10 +18,6 @@ final class Permissions
     public const GERER_PARAMETRES = 'gérer paramètres';
     public const GERER_ROLES = 'gérer rôles';
 
-    // Signalements reçus du public : traités par le DP de la province, consultés par le DR de la région
-    public const VOIR_SIGNALEMENTS = 'voir signalements';
-    public const TRAITER_SIGNALEMENTS = 'traiter signalements';
-
     // Circuit du dossier enfant : DP (constituer) → DR (valider) → niveau central (intégrer)
     public const VOIR_OEV = 'voir OEV';
     public const CONSTITUER_DOSSIERS = 'constituer dossiers';

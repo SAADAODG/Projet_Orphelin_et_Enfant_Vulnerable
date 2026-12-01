@@ -9,9 +9,10 @@ class QuickLinkSeeder extends Seeder
 {
     public function run(): void
     {
+        // Liens du module Signalements (supprimé) : retirés des bases déjà remplies
+        QuickLink::whereIn('url', ['/signaler', '/suivi'])->delete();
+
         $liens = [
-            ['libelle' => 'Signaler un OEV', 'url' => '/signaler'],
-            ['libelle' => 'Suivi du signalement', 'url' => '/suivi'],
             ['libelle' => 'Déposer une plainte', 'url' => '/plainte'],
             ['libelle' => 'Décrets & Éligibilité', 'url' => '/a-propos'],
             ['libelle' => 'Connexion Agent', 'url' => '/login'],

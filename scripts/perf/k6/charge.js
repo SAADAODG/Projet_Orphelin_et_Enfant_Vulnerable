@@ -18,7 +18,7 @@
  * - droits par rôle : au démarrage, chaque page est essayée pour chaque compte et seules celles qui
  *   répondent 200 sont gardées ; les identifiants (dossiers, sessions, parrains) sont relevés par compte,
  *   car un DR ou un DP ne voit que sa zone ;
- * - pages publiques (formulaires de signalement et de plainte) exclues ;
+ * - pages publiques (formulaire de plainte) exclues ;
  * - garde-fou : seule la machine locale (127.0.0.1) est visée, sauf -e CONFIRMER_CIBLE=oui.
  */
 import http from 'k6/http';
@@ -75,7 +75,6 @@ const PAGES = [
     { nom: 'Fiche parrain', chemin: '/admin/parrainage/parrains/{parrain}', poids: 2 },
     { nom: 'Appuis', chemin: '/admin/parrainage/appuis', poids: 3 },
     { nom: 'Pilotage', chemin: '/admin/parrainage/pilotage', poids: 3 },
-    { nom: 'Signalements', chemin: '/admin/signalements', poids: 2 },
     { nom: 'Journal d’audit', chemin: '/admin/journal', poids: 2 },
 ];
 const RECHERCHES = ['sank', 'oued', 'kabo', 'awa', 'issa', 'traore'];

@@ -86,10 +86,24 @@ body.public-body {
   color: rgba(255, 255, 255, 0.8);
 }
 
+/* Menu public : Accueil, Plainte, À propos */
+.public-nav {
+  gap: 0.25rem;
+}
+
+@media (min-width: 992px) {
+  .public-nav {
+    align-items: center;
+    gap: 1rem;
+  }
+}
+
 .public-nav-link {
   color: rgba(255, 255, 255, 0.9) !important;
   text-decoration: none !important;
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
   font-weight: 600;
   padding: 0.65rem 0.9rem !important;
   border-radius: 10px;
