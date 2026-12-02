@@ -44,7 +44,9 @@ class PlainteController extends Controller
             'max' => 'Ce champ est trop long.',
         ]);
 
-        $data['anonyme'] = $request->boolean('anonyme');
+        // Anonyme si demandé explicitement, ou si aucune coordonnée n'est laissée
+        $data['anonyme'] = $request->boolean('anonyme')
+            || (blank($data['nom'] ?? null) && blank($data['telephone'] ?? null) && blank($data['email'] ?? null));
         if ($data['anonyme']) {
             // Anonyme : aucune information personnelle n'est conservée
             $data['nom'] = $data['telephone'] = $data['email'] = null;

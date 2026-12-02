@@ -2305,3 +2305,63 @@ body.public-body {
     animation: none;
   }
 }
+
+/* ===== Page publique « Plainte » ===== */
+.plainte-section {
+  --plainte-rouge: #ef2b2d;
+  --plainte-rouge-fonce: #d11f22;
+  background: #fff;
+  padding: 3rem 0 4rem;
+}
+.plainte-wrap { max-width: 765px; }
+.plainte-eyebrow {
+  color: var(--plainte-rouge);
+  font-size: 1.1rem;
+  margin: 0 0 1.25rem 1.25rem;
+}
+.plainte-titre {
+  color: #0b1f22;
+  font-weight: 700;
+  font-size: clamp(1.9rem, 4vw, 3rem);
+  line-height: 1.2;
+  margin-bottom: 2.5rem;
+}
+.plainte-intro {
+  color: #6b6b6b;
+  font-size: 1.1rem;
+  line-height: 1.65;
+  margin-bottom: 1.75rem;
+}
+.plainte-form .form-control,
+.plainte-form .form-select {
+  border: 1px solid #d6d6d6;
+  border-radius: 6px;
+  font-size: 1.1rem;
+  color: #333;
+}
+.plainte-form input.form-control { height: 72px; padding: 0 1rem; }
+.plainte-form textarea.form-control { padding: 1.25rem 1rem; min-height: 124px; }
+.plainte-form .form-floating > .form-select { height: 72px; padding-left: 1rem; }
+.plainte-form .form-floating > label { padding-left: 1rem; color: #999; }
+.plainte-form .form-control::placeholder { color: #777; }
+.plainte-form .form-control:focus,
+.plainte-form .form-select:focus {
+  border-color: var(--plainte-rouge);
+  box-shadow: 0 0 0 .2rem rgba(239, 43, 45, .15);
+}
+.plainte-btn {
+  background: var(--plainte-rouge);
+  color: #fff;
+  border: 0;
+  border-radius: 6px;
+  font-size: 1.1rem;
+  padding: 1.05rem 1.3rem;
+  min-width: 275px;
+  text-align: left;
+}
+.plainte-btn:hover,
+.plainte-btn:focus { background: var(--plainte-rouge-fonce); color: #fff; }
+@media (max-width: 575.98px) {
+  .plainte-btn { width: 100%; min-width: 0; }
+  .plainte-eyebrow { margin-left: 0; }
+}
