@@ -57,18 +57,6 @@
       @endforeach
     </div>
   </div>
-
-  <!-- Boutons d'action au premier plan -->
-  <div class="container px-3 px-lg-4 hero-bg-content">
-    <div class="hero-cta-group hero-cta-floating">
-      <a href="{{ route('public.signaler') }}" class="btn-hero-primary btn-hero-animated">
-        <i class="bi bi-megaphone-fill"></i> Signaler un OEV
-      </a>
-      <a href="{{ route('public.suivi') }}" class="btn-hero-secondary btn-hero-animated">
-        <i class="bi bi-card-checklist"></i> Suivre mon signalement
-      </a>
-    </div>
-  </div>
 </section>
 
 <section class="public-section public-section--light">
@@ -199,25 +187,10 @@
     </div>
   </div>
 </section>
-
-<section class="public-section public-section--cta">
-  <div class="container px-3 px-lg-4">
-    <div class="cta-panel">
-      <div>
-        <p class="section-eyebrow">Appel à la solidarité</p>
-        <h2 class="section-main-title">Vous êtes parent, tuteur ou acteur de terrain ?</h2>
-      </div>
-      <div class="cta-actions">
-        <a href="{{ route('public.signaler') }}" class="btn-hero-primary btn-hero-primary--compact">Signaler un OEV</a>
-        <a href="{{ route('public.suivi') }}" class="btn-hero-secondary btn-hero-secondary--compact">Consulter le suivi</a>
-      </div>
-    </div>
-  </div>
-</section>
 @endsection
 
 @push('scripts')
-<script>
+<script nonce="{{ $cspNonce }}">
   // Apparition des sections « Mission nationale » et « Parcours simple » au défilement
   (function () {
     const elements = document.querySelectorAll('.reveal-up');

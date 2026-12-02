@@ -7,6 +7,7 @@ use App\Models\BeneficiaireSession;
 use App\Models\JournalActivite;
 use App\Models\NatureAppui;
 use App\Models\Oev;
+use App\Models\Region;
 use App\Models\SessionParrainage;
 use App\Models\SuiviParrainage;
 use App\Models\User;
@@ -18,17 +19,17 @@ use Illuminate\Support\Facades\DB;
 /**
  * Module « Sélection » du parrainage : OEV éligibles à une session, classés du besoin le plus urgent au
  * moins urgent (score calculé, non affiché), ajout à la liste de la session (contrôle de l'enveloppe et
- * des quotas, RG-04), liste d'attente, estimation du coût, validation de la liste définitive.
+ * des quotas, RG-04), estimation du coût, validation de la liste définitive. Pas de liste d'attente : un ajout
+ * qui dépasserait l'enveloppe (ou un quota) est refusé en entier.
  *
  * Appui scolaire : enfants scolarisés (frais de scolarité de la fiche) et enfants d'âge scolaire non
  * scolarisés, à inscrire (montant estimatif de la session). Formation : OEV en formation professionnelle
  * en cours (montant estimatif de la session).
  *
- * Fournit aussi aux modules Sessions, Parrains et Pilotage les données prévues par SourceSelection.
- * Les établissements (RIB) ne sont pas encore gérés : liste vide. Les résultats scolaires viennent du
- * module « Suivi des parrainés » (SuiviParrainage).
+ * Critères d'éligibilité (requêtes) : CriteresSelection. Données fournies aux modules Sessions, Parrains et
+ * Pilotage (contrat SourceSelection) : SourceSelectionParrainage.
  */
-class SelectionParrainage implements SourceSelection
+class SelectionParrainage
 {
     /** Âge scolaire (années révolues) : un enfant non scolarisé de cet âge peut être inscrit grâce à l'appui scolaire. */
     public const AGE_SCOLAIRE_MIN = 6;
@@ -45,6 +46,10 @@ class SelectionParrainage implements SourceSelection
         self::EN_FORMATION => 'En formation professionnelle',
     ];
 
+    public function __construct(private readonly CriteresSelection $criteres)
+    {
+    }
+
     /* ---------------------------------------------------------------- Éligibles */
 
     /**
@@ -55,7 +60,7 @@ class SelectionParrainage implements SourceSelection
      */
     public function eligibles(SessionParrainage $session, array $f = []): Builder
     {
-        return $this->recherche($session, $f)->whereIn('oevs.id', $this->baseEligibles($session)->select('oevs.id'));
+        return $this->criteres->recherche($session, $f)->whereIn('oevs.id', $this->criteres->baseEligibles($session)->select('oevs.id'));
     }
 
     /**
@@ -64,11 +69,11 @@ class SelectionParrainage implements SourceSelection
      */
     public function candidats(SessionParrainage $session, array $f = []): Builder
     {
-        $requete = $this->recherche($session, $f);
+        $requete = $this->criteres->recherche($session, $f);
 
         return match ($f['eligibilite'] ?? null) {
-            'oui' => $requete->whereIn('oevs.id', $this->baseEligibles($session)->select('oevs.id')),
-            'non' => $requete->whereNotIn('oevs.id', $this->baseEligibles($session)->select('oevs.id')),
+            'oui' => $requete->whereIn('oevs.id', $this->criteres->baseEligibles($session)->select('oevs.id')),
+            'non' => $requete->whereNotIn('oevs.id', $this->criteres->baseEligibles($session)->select('oevs.id')),
             default => $requete,
         };
     }
@@ -87,7 +92,7 @@ class SelectionParrainage implements SourceSelection
         }
 
         $natures = $session->naturesCouvertes();
-        $eligibles = $this->baseEligibles($session)->whereIn('oevs.id', $ids)->pluck('oevs.id')->flip();
+        $eligibles = $this->criteres->baseEligibles($session)->whereIn('oevs.id', $ids)->pluck('oevs.id')->flip();
         $autresSessions = BeneficiaireSession::retenus()
             ->whereIn('oev_id', $ids)
             ->whereIn('type_appui', $natures)
@@ -123,96 +128,28 @@ class SelectionParrainage implements SourceSelection
         return $motifs;
     }
 
-    /** Bénéficiaires pas encore choisis pour la session, avec leur score, filtrés et triés par urgence. */
-    private function recherche(SessionParrainage $session, array $f): Builder
-    {
-        return Oev::beneficiaires()
-            ->whereNotIn('oevs.id', BeneficiaireSession::where('session_parrainage_id', $session->id)->select('oev_id'))
-            ->select('oevs.*')
-            ->selectRaw(ScoreBesoin::sql() . ' as score')
-            ->when($f['type'] ?? null, fn ($q, $type) => $this->concernesPar($q, [$type]))
-            ->when($f['region_id'] ?? null, fn ($q, $id) => $q->where('oevs.region_id', $id))
-            ->when($f['province_id'] ?? null, fn ($q, $id) => $q->where('oevs.province_id', $id))
-            ->when($f['commune_id'] ?? null, fn ($q, $id) => $q->where('oevs.commune_id', $id))
-            ->when($f['sexe'] ?? null, fn ($q, $v) => $q->where('oevs.sexe', $v))
-            ->when(isset($f['age_min']), fn ($q) => $q->whereDate('oevs.date_naissance', '<=', now()->subYears((int) $f['age_min'])))
-            ->when(isset($f['age_max']), fn ($q) => $q->whereDate('oevs.date_naissance', '>', now()->subYears((int) $f['age_max'] + 1)))
-            ->when($f['statut'] ?? null, fn ($q, $v) => $q->where('oevs.statut', $v))
-            ->when($f['vulnerabilite'] ?? null, fn ($q, $v) => $q->where('oevs.vulnerabilites', 'like', '%"' . $v . '"%'))
-            ->when(isset($f['handicap']), fn ($q) => $q->where('oevs.handicap', (bool) $f['handicap']))
-            ->when($f['niveau_priorite'] ?? null, fn ($q, $v) => $q->where('oevs.niveau_priorite', $v))
-            ->when($f['niveau_etude'] ?? null, fn ($q, $v) => $q->where('oevs.niveau_etude', $v))
-            ->when($f['groupe_population'] ?? null, fn ($q, $v) => $q->where('oevs.groupe_population', $v))
-            ->when($f['scolarite'] ?? null, fn ($q, $v) => match ($v) {
-                self::SCOLARISE => $this->scolarises($q),
-                self::A_SCOLARISER => $this->aScolariser($q),
-                self::EN_FORMATION => $this->enFormation($q),
-                default => $q,
-            })
-            ->when($f['q'] ?? null, fn ($q, $terme) => $q->where(fn ($q) => $q
-                ->where('oevs.code', 'like', "%{$terme}%")->orWhere('oevs.nom', 'like', "%{$terme}%")
-                ->orWhere('oevs.prenom', 'like', "%{$terme}%")->orWhere('oevs.etablissement_actuel', 'like', "%{$terme}%")))
-            ->orderByDesc('score')
-            ->orderBy('oevs.date_naissance')
-            ->orderBy('oevs.id');
-    }
-
-    /** Éligibles sans les filtres de recherche (aussi ceux déjà choisis pour la session). */
-    private function baseEligibles(SessionParrainage $session): Builder
-    {
-        $natures = $session->naturesCouvertes();
-
-        $requete = $this->concernesPar(Oev::beneficiaires(), $natures)
-            // Déjà retenus par une autre session de l'année pour la même nature : pas de double financement de l'État
-            ->whereNotIn('oevs.id', BeneficiaireSession::retenus()
-                ->whereIn('type_appui', $natures)
-                ->whereHas('session', fn ($q) => $q->where('annee', $session->annee)->whereKeyNot($session->id))
-                ->select('oev_id'));
-
-        // RG-07 : OEV déjà appuyés par un partenaire pour la même nature et la même année
-        if ($session->exclure_deja_appuyes) {
-            $requete->whereNotIn('oevs.id', AppuiPartenaire::where('annee', $session->annee)
-                ->whereIn('nature_appui_id', NatureAppui::whereIn('code', $natures)->select('id'))
-                ->select('oev_id'));
-        }
-
-        return $requete;
-    }
-
     /**
-     * OEV concernés par au moins une des natures : scolarisés ou d'âge scolaire à inscrire (scolaire),
-     * en formation professionnelle en cours (formation).
+     * Montant déjà versé par l'État cette année (autres sessions, mêmes natures) aux OEV financés en partie.
+     * Une session de rattrapage ne finance que le reste : frais − déjà versé, dans la limite de son plafond.
+     *
+     * @param  array<int>|null  $oevIds  OEV concernés (null : tous)
+     * @return array<int, int> oev_id => FCFA déjà versés
      */
-    private function concernesPar(Builder $requete, array $natures): Builder
+    public function dejaFinance(SessionParrainage $session, ?array $oevIds = null): array
     {
-        return $requete->where(function ($q) use ($natures) {
-            if (in_array(SessionParrainage::TYPE_SCOLAIRE, $natures, true)) {
-                $q->orWhere(fn ($q) => $this->scolarises($q))->orWhere(fn ($q) => $this->aScolariser($q));
-            }
-            if (in_array(SessionParrainage::TYPE_FORMATION, $natures, true)) {
-                $q->orWhere(fn ($q) => $this->enFormation($q));
-            }
-        });
+        return $this->criteres->financementsAnterieurs($session)
+            ->when($oevIds !== null, fn ($q) => $q->whereIn('oev_id', $oevIds))
+            ->selectRaw('oev_id, sum(montant_retenu) as total')
+            ->groupBy('oev_id')
+            ->pluck('total', 'oev_id')
+            ->map(fn ($total) => (int) $total)
+            ->all();
     }
 
-    private function scolarises(Builder $q): Builder
+    /** Frais restant à financer après ce que l'État a déjà versé (null si les frais sont inconnus). */
+    public static function fraisRestants(?int $frais, int $dejaVerse): ?int
     {
-        return $q->where('oevs.situation_scolaire', 'scolarise');
-    }
-
-    private function enFormation(Builder $q): Builder
-    {
-        return $q->where('oevs.formation_professionnelle', true)->where('oevs.formation_etat', 'en_cours');
-    }
-
-    /** Non scolarisé (ou déscolarisé, foyer coranique…), pas en formation, et d'âge scolaire. */
-    private function aScolariser(Builder $q): Builder
-    {
-        return $q->where(fn ($q) => $q->whereNull('oevs.situation_scolaire')->orWhere('oevs.situation_scolaire', '!=', 'scolarise'))
-            ->where(fn ($q) => $q->whereNull('oevs.formation_professionnelle')->orWhere('oevs.formation_professionnelle', false)
-                ->orWhereNull('oevs.formation_etat')->orWhere('oevs.formation_etat', '!=', 'en_cours'))
-            ->whereDate('oevs.date_naissance', '<=', now()->subYears(self::AGE_SCOLAIRE_MIN))
-            ->whereDate('oevs.date_naissance', '>', now()->subYears(self::AGE_SCOLAIRE_MAX + 1));
+        return $frais === null ? null : max(0, $frais - $dejaVerse);
     }
 
     /** Situation de l'OEV au regard de l'appui : scolarisé, à scolariser, en formation, ou null (aucune). */
@@ -272,21 +209,52 @@ class SelectionParrainage implements SourceSelection
      */
     public function estimationCout(SessionParrainage $session, Builder $eligibles): array
     {
-        $groupes = array_fill_keys(array_keys(self::SITUATIONS), ['nombre' => 0, 'frais' => 0, 'sans_frais' => 0, 'pris_en_charge' => 0]);
+        $natures = $session->naturesCouvertes();
+        $couvreScolaire = in_array(SessionParrainage::TYPE_SCOLAIRE, $natures, true);
+        $couvreFormation = in_array(SessionParrainage::TYPE_FORMATION, $natures, true);
 
-        $eligibles->reorder()
-            ->select(['oevs.id', 'oevs.date_naissance', 'oevs.situation_scolaire', 'oevs.formation_professionnelle', 'oevs.formation_etat', 'oevs.frais_scolarite', 'oevs.frais_formation'])
-            ->lazyById(500, 'oevs.id', 'id')
-            ->each(function (Oev $oev) use ($session, &$groupes) {
-                $type = self::typePour($oev, $session);
-                $groupe = $type === SessionParrainage::TYPE_FORMATION ? self::EN_FORMATION : ($oev->situation_scolaire === 'scolarise' ? self::SCOLARISE : self::A_SCOLARISER);
-                ['frais' => $frais] = self::fraisPour($oev, $session, $type);
+        // Mêmes règles que typePour(), fraisPour(), fraisRestants() et BeneficiaireSession::montantPour(),
+        // calculées par la base en une requête (une ligne par situation) au lieu d'un parcours de tous les éligibles
+        $scolarise = "oevs.situation_scolaire = 'scolarise'";
+        $enFormation = "COALESCE(oevs.situation_scolaire, '') <> 'scolarise' AND oevs.formation_professionnelle = ? AND oevs.formation_etat = 'en_cours'";
+        [$typeFormation, $liaisonsType] = match (true) {
+            ! $couvreScolaire => ['1 = 1', []],
+            $couvreFormation => [$enFormation, [true]],
+            default => ['1 = 0', []],
+        };
+        $situations = (clone $eligibles)->reorder()
+            ->select('oevs.id')
+            ->selectRaw("CASE WHEN {$typeFormation} THEN ? WHEN {$scolarise} THEN ? ELSE ? END AS groupe",
+                [...$liaisonsType, self::EN_FORMATION, self::SCOLARISE, self::A_SCOLARISER])
+            ->selectRaw("CASE WHEN {$typeFormation} THEN COALESCE(oevs.frais_formation, ?) WHEN {$scolarise} THEN oevs.frais_scolarite ELSE ? END AS frais",
+                [...$liaisonsType, $session->estimation_formation, $session->estimation_scolarisation]);
+        $dejaVerse = $this->criteres->financementsAnterieurs($session)->toBase()
+            ->selectRaw('oev_id, SUM(montant_retenu) AS total')->groupBy('oev_id');
+        // Frais restant à financer après ce que l'État a déjà versé (null si inconnus)
+        $restants = DB::query()->fromSub($situations->toBase(), 'e')
+            ->leftJoinSub($dejaVerse, 'd', 'd.oev_id', '=', 'e.id')
+            ->selectRaw('e.groupe, CASE WHEN e.frais IS NULL THEN NULL WHEN e.frais - COALESCE(d.total, 0) < 0 THEN 0 ELSE e.frais - COALESCE(d.total, 0) END AS frais');
+        $plafond = $session->plafond_beneficiaire;
+        [$prisEnCharge, $liaisonsPlafond] = $plafond === null
+            ? ['COALESCE(r.frais, 0)', []]
+            : ['CASE WHEN r.frais IS NULL OR r.frais > ? THEN ? ELSE r.frais END', [$plafond, $plafond]];
+        $totaux = DB::query()->fromSub($restants, 'r')
+            ->selectRaw("r.groupe, COUNT(*) AS nombre, COALESCE(SUM(r.frais), 0) AS frais,
+                SUM(CASE WHEN r.frais IS NULL THEN 1 ELSE 0 END) AS sans_frais, COALESCE(SUM({$prisEnCharge}), 0) AS pris_en_charge", $liaisonsPlafond)
+            ->groupBy('r.groupe')
+            ->get()
+            ->keyBy('groupe');
 
-                $groupes[$groupe]['nombre']++;
-                $groupes[$groupe]['frais'] += (int) $frais;
-                $groupes[$groupe]['sans_frais'] += $frais === null ? 1 : 0;
-                $groupes[$groupe]['pris_en_charge'] += BeneficiaireSession::montantPour($frais, $session->plafond_beneficiaire);
-            });
+        $groupes = [];
+        foreach (array_keys(self::SITUATIONS) as $groupe) {
+            $ligne = $totaux[$groupe] ?? null;
+            $groupes[$groupe] = [
+                'nombre' => (int) ($ligne->nombre ?? 0),
+                'frais' => (int) ($ligne->frais ?? 0),
+                'sans_frais' => (int) ($ligne->sans_frais ?? 0),
+                'pris_en_charge' => (int) ($ligne->pris_en_charge ?? 0),
+            ];
+        }
 
         return [
             'groupes' => $groupes,
@@ -326,71 +294,90 @@ class SelectionParrainage implements SourceSelection
     /* ---------------------------------------------------------------- Liste de la session */
 
     /**
-     * Ajoute des OEV éligibles à la session, du score le plus élevé au plus faible : retenus tant que
-     * l'enveloppe (si le dépassement est bloqué) et le quota de leur région (si les quotas sont actifs)
-     * le permettent, sinon placés en liste d'attente. Les OEV non éligibles sont ignorés.
+     * Ajoute des OEV éligibles à la session : tous retenus, ou aucun. Avec une enveloppe (ou des quotas par
+     * région), l'ajout est refusé en entier s'il la dépasserait (il n'y a pas de liste d'attente). Les OEV
+     * non éligibles sont ignorés.
      *
      * @param  array<int, int>  $oevIds
-     * @return array{retenus: int, attente: int}
+     * @return array{retenus: int, refus: string|null} refus : raison du refus (rien n'est ajouté)
      */
     public function ajouter(SessionParrainage $session, array $oevIds, User $utilisateur): array
     {
-        $compte = ['retenus' => 0, 'attente' => 0];
         if (! $oevIds) {
-            return $compte;
+            return ['retenus' => 0, 'refus' => null];
         }
 
-        DB::transaction(function () use ($session, $oevIds, $utilisateur, &$compte) {
+        return DB::transaction(function () use ($session, $oevIds, $utilisateur) {
             $budget = $this->budget($session);
-            $rang = (int) $session->beneficiaires()->enAttente()->max('rang');
+            $dejaFinance = $this->dejaFinance($session, $oevIds);
+            $lignes = [];
+            $ajout = ['engage' => 0, 'regions' => []];
 
             foreach ($this->eligibles($session)->whereIn('oevs.id', $oevIds)->get() as $oev) {
                 $type = self::typePour($oev, $session);
                 ['frais' => $frais, 'estime' => $estime] = self::fraisPour($oev, $session, $type);
+                // Complément : seul le reste à payer est financé
+                $frais = self::fraisRestants($frais, $dejaFinance[$oev->id] ?? 0);
                 $montant = BeneficiaireSession::montantPour($frais, $session->plafond_beneficiaire);
-                $retenu = $this->tientDansLeBudget($session, $budget, $oev->region_id, $montant);
-
-                $session->beneficiaires()->create([
+                $lignes[] = [
                     'oev_id' => $oev->id,
                     'type_appui' => $type,
-                    'statut' => $retenu ? BeneficiaireSession::RETENU : BeneficiaireSession::ATTENTE,
-                    'rang' => $retenu ? null : ++$rang,
+                    'statut' => BeneficiaireSession::RETENU,
                     'score' => (int) $oev->score,
                     'region_id' => $oev->region_id,
+                    // École ou centre à payer (suit la fiche jusqu'au paiement)
+                    'etablissement_id' => PaiementsParrainage::etablissementDe($oev, $type),
                     'frais_reels' => $frais,
                     'frais_estimes' => $estime,
                     'montant_retenu' => $montant,
                     'created_by' => $utilisateur->id,
-                ]);
-
-                if ($retenu) {
-                    $budget['engage'] += $montant;
-                    $budget['regions'][$oev->region_id] = ($budget['regions'][$oev->region_id] ?? 0) + $montant;
-                }
-                $compte[$retenu ? 'retenus' : 'attente']++;
+                ];
+                $ajout['engage'] += $montant;
+                $ajout['regions'][$oev->region_id] = ($ajout['regions'][$oev->region_id] ?? 0) + $montant;
             }
 
-            if ($compte['retenus'] + $compte['attente'] > 0) {
+            if ($refus = $this->depassement($session, $budget, $ajout)) {
+                return ['retenus' => 0, 'refus' => $refus];
+            }
+            foreach ($lignes as $ligne) {
+                $session->beneficiaires()->create($ligne);
+            }
+            if ($lignes) {
                 JournalActivite::consigner('session_parrainage.selection', $session,
-                    "Sélection : {$compte['retenus']} OEV retenu(s), {$compte['attente']} en liste d’attente", $compte, $utilisateur);
+                    'Sélection : ' . count($lignes) . ' OEV retenu(s) pour ' . Montant::fcfa($ajout['engage']), ['retenus' => count($lignes)], $utilisateur);
             }
-        });
 
-        return $compte;
+            return ['retenus' => count($lignes), 'refus' => null];
+        });
     }
 
-    /** Fait passer un OEV de la liste d'attente à la liste de la session, si le budget le permet. */
-    public function retenir(SessionParrainage $session, BeneficiaireSession $ligne, User $utilisateur): ?string
+    /**
+     * Raison pour laquelle l'ajout $ajout (montant total et par région) dépasserait l'enveloppe ou un quota ;
+     * null s'il tient dans le budget.
+     *
+     * @param  array{engage: int, regions: array<int, int>}  $budget  montants déjà engagés
+     * @param  array{engage: int, regions: array<int, int>}  $ajout  montants à ajouter
+     */
+    public function depassement(SessionParrainage $session, array $budget, array $ajout): ?string
     {
-        if ($ligne->statut === BeneficiaireSession::RETENU) {
-            return null;
-        }
-        if (! $this->tientDansLeBudget($session, $this->budget($session), $ligne->region_id, $ligne->montant_retenu)) {
-            return $this->messageHorsBudget($session, $ligne);
-        }
+        if ($session->aUneEnveloppe() && $budget['engage'] + $ajout['engage'] > $session->enveloppe) {
+            $reste = $session->enveloppe - $budget['engage'];
 
-        $ligne->update(['statut' => BeneficiaireSession::RETENU, 'rang' => null]);
-        JournalActivite::consigner('session_parrainage.selection', $session, "OEV {$ligne->oev->reference()} retenu depuis la liste d’attente", [], $utilisateur);
+            return 'ces OEV coûtent ' . Montant::fcfa($ajout['engage']) . ' et il reste ' . Montant::fcfa(max(0, $reste))
+                . ' sur l’enveloppe (dépassement de ' . Montant::fcfa($ajout['engage'] - $reste) . '). Retirez des OEV ou affinez les filtres.';
+        }
+        if ($session->quotas_actifs) {
+            foreach ($ajout['regions'] as $regionId => $montant) {
+                $quota = (int) ($session->quotas->firstWhere('region_id', $regionId)?->montant ?? 0);
+                $reste = $quota - ($budget['regions'][$regionId] ?? 0);
+                if ($montant > $reste) {
+                    $nom = Region::whereKey($regionId)->value('nom') ?? 'sans région';
+
+                    return "les OEV de la région {$nom} coûtent " . Montant::fcfa($montant) . ' et il reste ' . Montant::fcfa(max(0, $reste))
+                        . ' sur son quota. Retirez des OEV de cette région ou affinez les filtres.';
+                }
+            }
+        }
 
         return null;
     }
@@ -400,7 +387,7 @@ class SelectionParrainage implements SourceSelection
     {
         $montant = BeneficiaireSession::montantPour($frais, $session->plafond_beneficiaire);
 
-        if ($ligne->statut === BeneficiaireSession::RETENU && $montant > $ligne->montant_retenu) {
+        if ($montant > $ligne->montant_retenu) {
             $budget = $this->budget($session);
             $budget['engage'] -= $ligne->montant_retenu;
             $budget['regions'][$ligne->region_id] = ($budget['regions'][$ligne->region_id] ?? 0) - $ligne->montant_retenu;
@@ -431,17 +418,23 @@ class SelectionParrainage implements SourceSelection
      */
     public function budget(SessionParrainage $session): array
     {
-        $retenus = $session->beneficiaires()->retenus()->get(['region_id', 'montant_retenu']);
+        // Sommes calculées par la base : rien n'est chargé ligne à ligne, quelle que soit la taille de la liste
+        $parRegion = $session->beneficiaires()->retenus()
+            ->selectRaw('region_id, sum(montant_retenu) as total')
+            ->groupBy('region_id')
+            ->pluck('total', 'region_id')
+            ->map(fn ($total) => (int) $total);
 
         return [
-            'engage' => (int) $retenus->sum('montant_retenu'),
-            'regions' => $retenus->groupBy('region_id')->map(fn ($l) => (int) $l->sum('montant_retenu'))->all(),
+            'engage' => (int) $parRegion->sum(),
+            'regions' => $parRegion->all(),
         ];
     }
 
     private function tientDansLeBudget(SessionParrainage $session, array $budget, ?int $regionId, int $montant): bool
     {
-        if ($session->bloquer_depassement_enveloppe && $budget['engage'] + $montant > $session->enveloppe) {
+        // Enveloppe renseignée : jamais dépassée (sans enveloppe, aucune limite globale)
+        if ($session->aUneEnveloppe() && $budget['engage'] + $montant > $session->enveloppe) {
             return false;
         }
         if ($session->quotas_actifs) {
@@ -461,84 +454,6 @@ class SelectionParrainage implements SourceSelection
         return $session->quotas_actifs
             ? 'le quota de la région ' . ($ligne->region?->nom ?? '') . ' ne permet pas de retenir ' . Montant::fcfa($montant) . ' de plus.'
             : 'l’enveloppe de la session ne permet pas de retenir ' . Montant::fcfa($montant) . ' de plus.';
-    }
-
-    /* ---------------------------------------------------------------- SourceSelection */
-
-    public function disponible(): bool
-    {
-        return true;
-    }
-
-    public function eligiblesParRegion(SessionParrainage $session): array
-    {
-        return $this->baseEligibles($session)
-            ->whereNotNull('oevs.region_id')
-            ->selectRaw('oevs.region_id, count(*) as total')
-            ->groupBy('oevs.region_id')
-            ->pluck('total', 'region_id')
-            ->map(fn ($total) => (int) $total)
-            ->all();
-    }
-
-    /** La liste n'est définitive qu'une fois la session validée : avant, montant et liste sont « non disponibles ». */
-    private function listeArretee(SessionParrainage $session): bool
-    {
-        return $session->etat !== SessionParrainage::ETAT_EN_COURS;
-    }
-
-    public function montantEngage(SessionParrainage $session): ?int
-    {
-        return $this->listeArretee($session) ? (int) $session->beneficiaires()->retenus()->sum('montant_retenu') : null;
-    }
-
-    public function listeDefinitive(SessionParrainage $session): Collection
-    {
-        if (! $this->listeArretee($session)) {
-            return collect();
-        }
-
-        return $session->beneficiaires()->retenus()->orderByDesc('score')->get()->map(fn (BeneficiaireSession $b) => [
-            'oev_id' => $b->oev_id,
-            'type_appui' => $b->type_appui,
-            'etablissement_id' => null,
-            'frais_reels' => $b->frais_reels ?? $b->montant_retenu,
-            'montant_retenu' => $b->montant_retenu,
-        ])->values();
-    }
-
-    public function listeAttente(SessionParrainage $session): Collection
-    {
-        return $session->beneficiaires()->enAttente()->orderBy('rang')->get()->map(fn (BeneficiaireSession $b) => [
-            'oev_id' => $b->oev_id,
-            'rang' => $b->rang,
-            'besoin_estime' => $b->montant_retenu,
-        ])->values();
-    }
-
-    public function etablissements(): Collection
-    {
-        return collect();
-    }
-
-    public function naturesAppuiEtat(int $oevId, string $annee): array
-    {
-        return BeneficiaireSession::retenus()
-            ->where('oev_id', $oevId)
-            ->whereHas('session', fn ($q) => $q->where('annee', $annee)->where('etat', '!=', SessionParrainage::ETAT_EN_COURS))
-            ->distinct()
-            ->pluck('type_appui')
-            ->all();
-    }
-
-    /** Résultats scolaires du module « Suivi des parrainés » (appui scolaire seulement). */
-    public function resultatsScolaires(string $annee): Collection
-    {
-        return SuiviParrainage::where('annee', $annee)
-            ->where('type_appui', SessionParrainage::TYPE_SCOLAIRE)
-            ->get(['oev_id', 'annee', 'resultat'])
-            ->map(fn (SuiviParrainage $s) => ['oev_id' => $s->oev_id, 'annee' => $s->annee, 'resultat' => $s->resultat])
-            ->values();
     }
 
     /**

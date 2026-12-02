@@ -6,7 +6,6 @@ use App\Models\Commune;
 use App\Models\Province;
 use App\Models\QuickLink;
 use App\Models\Region;
-use App\Models\Signalement;
 use App\Models\SiteSetting;
 use App\Models\User;
 use App\Models\Village;
@@ -18,6 +17,7 @@ use Database\Seeders\ServiceSeeder;
 use Database\Seeders\SiteSettingSeeder;
 use Database\Seeders\VillageSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class LocaliteParametreTest extends TestCase
@@ -134,29 +134,22 @@ class LocaliteParametreTest extends TestCase
         $this->assertModelMissing($village);
     }
 
-    public function test_le_signalement_public_utilise_les_localites_de_la_base(): void
+    public function test_une_commune_d_un_ancien_signalement_reste_protegee(): void
     {
-        $this->seed([LocaliteSeeder::class, CommuneSeeder::class]);
-        $commune = Commune::where('nom', 'Bobo-Dioulasso')->firstOrFail();
-
-        $this->get(route('public.signaler'))->assertOk()->assertSee('Bobo-Dioulasso');
-
-        $donnees = [
-            'enfant_nom' => 'SANOU', 'enfant_prenom' => 'Moussa', 'enfant_age' => 9,
-            'vulnerabilites' => ['orphelin'],
-            'region_id' => $commune->province->region_id, 'province_id' => $commune->province_id, 'commune_id' => $commune->id,
-            'localite' => 'Secteur 22',
-            'declarant_nom' => 'TRAORE', 'declarant_prenom' => 'Awa', 'declarant_telephone' => '70 00 00 00',
+        // Module Signalements supprimé, mais les signalements reçus restent en base (clé étrangère en restrictOnDelete)
+        $region = Region::create(['nom' => 'Région-Test']);
+        $province = Province::create(['region_id' => $region->id, 'nom' => 'Province-Test']);
+        $commune = Commune::create(['province_id' => $province->id, 'nom' => 'Commune-Test']);
+        DB::table('signalements')->insert([
+            'recepisse' => 'OEV-2026-ANCIEN', 'enfant_nom' => 'SANOU', 'enfant_prenom' => 'Moussa', 'enfant_age' => 9,
+            'vulnerabilite' => 'orphelin', 'region_id' => $region->id, 'province_id' => $province->id, 'commune_id' => $commune->id,
+            'localite' => 'Secteur 22', 'declarant_nom' => 'TRAORE', 'declarant_prenom' => 'Awa', 'declarant_telephone' => '70000000',
             'declarant_adresse' => 'Bobo', 'declarant_profession' => 'Enseignante', 'declarant_lien' => 'parent',
-        ];
+            'statut' => 'en_attente', 'created_at' => now(), 'updated_at' => now(),
+        ]);
 
-        // Province qui n'appartient pas à la région choisie : refusée.
-        $autreProvince = Province::where('region_id', '!=', $commune->province->region_id)->firstOrFail();
-        $this->post(route('public.signaler.store'), ['province_id' => $autreProvince->id] + $donnees)->assertSessionHasErrors('province_id');
-
-        $this->post(route('public.signaler.store'), $donnees)->assertSessionHasNoErrors()->assertRedirect(route('public.signaler.merci'));
-        $signalement = Signalement::firstOrFail();
-        $this->assertSame('Bobo-Dioulasso, Houet (Guiriko)', $signalement->localiteComplete());
+        $this->actingAs($this->admin)->delete(route('localites.communes.destroy', $commune))->assertSessionHas('error');
+        $this->assertModelExists($commune);
     }
 
     public function test_les_parametres_generaux_alimentent_le_site_public(): void

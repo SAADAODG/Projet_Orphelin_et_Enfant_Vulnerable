@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Commune;
 use App\Models\Oev;
+use App\Models\ParametreOev;
 use App\Models\User;
 use App\Models\Village;
 use Database\Seeders\CommuneSeeder;
@@ -86,7 +87,8 @@ class OevTest extends TestCase
             'certificat_scolarite' => UploadedFile::fake()->create('certificat.pdf', 100, 'application/pdf'),
             'photo' => UploadedFile::fake()->image('photo.jpg'),
             'cnib_tuteur' => UploadedFile::fake()->create('cnib.pdf', 100, 'application/pdf'),
-            'rib' => UploadedFile::fake()->create('rib.pdf', 100, 'application/pdf'),
+            'bulletin' => UploadedFile::fake()->create('bulletin.pdf', 100, 'application/pdf'),
+            'enquete_sociale' => UploadedFile::fake()->create('enquete.pdf', 100, 'application/pdf'),
         ];
     }
 
@@ -94,7 +96,7 @@ class OevTest extends TestCase
     private function dossierComplet(array $surcharge = []): Oev
     {
         $this->actingAs($this->dp)
-            ->post(route('oevs.store'), $this->donneesOev($surcharge + ['nom_structure_rib' => 'Association Espoir']) + $this->pieces())
+            ->post(route('oevs.store'), $this->donneesOev($surcharge) + $this->pieces())
             ->assertSessionHasNoErrors();
 
         return Oev::latest('id')->firstOrFail();
@@ -136,7 +138,7 @@ class OevTest extends TestCase
         $oev = Oev::firstOrFail();
 
         $this->get(route('oevs.edit', $oev))->assertOk();
-        $this->put(route('oevs.update', $oev), $this->donneesOev(['classe' => '5e', 'nom_structure_rib' => 'ONG Avenir']) + $this->pieces())
+        $this->put(route('oevs.update', $oev), $this->donneesOev(['classe' => '5e']) + $this->pieces())
             ->assertSessionHasNoErrors();
 
         $oev->refresh();
@@ -146,11 +148,23 @@ class OevTest extends TestCase
 
     // ---------- Validation du formulaire ----------
 
-    public function test_le_rib_exige_le_nom_de_la_structure(): void
+    public function test_le_rib_de_l_etablissement_est_saisi_dans_la_scolarite(): void
     {
-        $this->actingAs($this->dp)
-            ->post(route('oevs.store'), $this->donneesOev() + ['rib' => UploadedFile::fake()->create('rib.pdf', 50, 'application/pdf')])
-            ->assertSessionHasErrors('nom_structure_rib');
+        $this->actingAs($this->dp)->post(route('oevs.store'), $this->donneesOev(['rib_etablissement' => 'BF042 01001 012345678901 23']))->assertSessionHasNoErrors();
+        $oev = Oev::firstOrFail();
+        $this->assertSame('BF042 01001 012345678901 23', $oev->rib_etablissement);
+        $this->get(route('oevs.show', $oev))->assertSee('RIB de l’établissement', false)->assertSee('BF042 01001 012345678901 23');
+    }
+
+    public function test_le_bulletin_n_est_demande_qu_avec_une_annee_precedente(): void
+    {
+        $this->actingAs($this->dp)->post(route('oevs.store'), $this->donneesOev())->assertSessionHasNoErrors();
+        $this->assertArrayHasKey('bulletin', Oev::firstOrFail()->piecesRequises());
+
+        $donnees = $this->donneesOev(['nom' => 'KABORE']);
+        unset($donnees['etablissement_precedent'], $donnees['classe_precedente'], $donnees['moyenne_annuelle'], $donnees['appreciation']);
+        $this->post(route('oevs.store'), $donnees)->assertSessionHasNoErrors();
+        $this->assertArrayNotHasKey('bulletin', Oev::where('nom', 'KABORE')->firstOrFail()->piecesRequises());
     }
 
     public function test_le_type_de_handicap_est_exige_si_handicap(): void
@@ -212,6 +226,59 @@ class OevTest extends TestCase
         $this->assertSame('financieres', $oev->raison_non_scolarisation);
         $this->assertNull($oev->etablissement_actuel);
         $this->get(route('oevs.show', $oev))->assertOk()->assertSee('Contraintes financières')->assertSee('n’est pas scolarisé', false);
+    }
+
+    public function test_l_age_de_sortie_est_parametrable_et_plus_long_en_situation_de_handicap(): void
+    {
+        $admin = User::factory()->create()->assignRole('administrateur');
+        $this->actingAs($this->dp)->get(route('parametres.age-oev.edit'))->assertAccesRefuse();
+        $this->actingAs($admin)->get(route('parametres.age-oev.edit'))->assertOk()->assertSee('Âge des OEV');
+        // L'âge en situation de handicap ne peut pas être inférieur à l'âge général
+        $this->put(route('parametres.age-oev.update'), ['age_limite' => 18, 'age_limite_handicap' => 16])->assertSessionHasErrors('age_limite_handicap');
+        $this->put(route('parametres.age-oev.update'), ['age_limite' => 16, 'age_limite_handicap' => 21])->assertSessionHasNoErrors();
+        $this->assertSame(16, ParametreOev::ageLimite());
+        $this->assertSame(21, ParametreOev::ageLimite(true));
+
+        $dixSeptAns = now()->subYears(17)->subMonth()->toDateString();
+        $this->actingAs($this->dp)->post(route('oevs.store'), $this->donneesOev(['date_naissance' => $dixSeptAns]))
+            ->assertSessionHasErrors(['date_naissance' => 'L’enfant doit avoir moins de 16 ans pour avoir le statut d’OEV (21 ans en situation de handicap).']);
+        $this->post(route('oevs.store'), $this->donneesOev(['date_naissance' => $dixSeptAns, 'handicap' => '1', 'types_handicap' => ['moteur']]))
+            ->assertSessionHasNoErrors();
+        $this->post(route('oevs.store'), $this->donneesOev(['date_naissance' => now()->subYears(21)->toDateString(), 'handicap' => '1', 'types_handicap' => ['moteur']]))
+            ->assertSessionHasErrors('date_naissance');
+    }
+
+    public function test_un_oev_qui_a_atteint_l_age_de_sortie_n_est_plus_beneficiaire(): void
+    {
+        $this->actingAs($this->dp)->post(route('oevs.store'), $this->donneesOev(['date_naissance' => now()->subYears(17)->toDateString()]))->assertSessionHasNoErrors();
+        $this->post(route('oevs.store'), $this->donneesOev(['nom' => 'HANDICAP', 'date_naissance' => now()->subYears(17)->toDateString(), 'handicap' => '1', 'types_handicap' => ['visuel']]))
+            ->assertSessionHasNoErrors();
+        Oev::query()->update(['statut_dossier' => Oev::ETAT_INTEGRE]);
+        $this->assertSame(2, Oev::beneficiaires()->count());
+
+        // L'âge général passe à 17 ans : seul l'enfant en situation de handicap reste bénéficiaire
+        ParametreOev::enregistrer(ParametreOev::AGE_LIMITE, 17);
+        $this->assertSame(['HANDICAP'], Oev::beneficiaires()->pluck('nom')->all());
+        $this->assertSame(['OUEDRAOGO'], Oev::sortisParAge()->pluck('nom')->all());
+        $sorti = Oev::where('nom', 'OUEDRAOGO')->sole();
+        $this->assertTrue($sorti->ageLimiteAtteint());
+        $this->actingAs($this->central)->get(route('oevs.show', $sorti))->assertOk()->assertSee('Âge de sortie atteint');
+    }
+
+    public function test_un_enfant_exclu_ne_peut_plus_pretendre_retourner_a_l_ecole(): void
+    {
+        $donnees = $this->donneesOev([
+            'situation_scolaire' => 'descolarise', 'raison_non_scolarisation' => 'financieres', 'niveau_etude' => 'primaire',
+            'classe_precedente' => 'CM1', 'moyenne_annuelle' => '3', 'appreciation' => 'exclu',
+        ]);
+        unset($donnees['etablissement_actuel'], $donnees['type_etablissement'], $donnees['classe'], $donnees['frais_scolarite'], $donnees['systeme_educatif']);
+
+        $this->actingAs($this->dp)->post(route('oevs.store'), $donnees + ['souhait_avenir' => 'ecole'])
+            ->assertSessionHasErrors(['souhait_avenir' => 'L’enfant a été exclu l’année précédente : il ne peut plus prétendre retourner à l’école. Choisissez une formation professionnelle ou une autre réponse.']);
+        $this->assertSame(0, Oev::count());
+
+        $this->post(route('oevs.store'), $donnees + ['souhait_avenir' => 'formation'])->assertSessionHasNoErrors();
+        $this->assertSame('formation', Oev::sole()->souhait_avenir);
     }
 
     public function test_un_enfant_scolarise_doit_avoir_son_etablissement(): void
@@ -276,7 +343,7 @@ class OevTest extends TestCase
         unset($pieces['acte_naissance']);
 
         // Enregistré et soumis sans acte : le dossier est complet quand même
-        $this->actingAs($this->dp)->post(route('oevs.store'), $this->donneesOev(['a_acte_naissance' => '0', 'nom_structure_rib' => 'ONG Avenir'])
+        $this->actingAs($this->dp)->post(route('oevs.store'), $this->donneesOev(['a_acte_naissance' => '0'])
             + $pieces + ['soumettre' => '1'])->assertSessionHasNoErrors();
 
         $oev = Oev::firstOrFail();
@@ -288,7 +355,7 @@ class OevTest extends TestCase
 
     public function test_une_piece_non_demandee_envoyee_quand_meme_est_ignoree(): void
     {
-        $this->actingAs($this->dp)->post(route('oevs.store'), $this->donneesOev(['a_acte_naissance' => '0', 'nom_structure_rib' => 'ONG'])
+        $this->actingAs($this->dp)->post(route('oevs.store'), $this->donneesOev(['a_acte_naissance' => '0'])
             + $this->pieces())->assertSessionHasNoErrors();
 
         $this->assertFalse(Oev::firstOrFail()->documents()->where('type', 'acte_naissance')->exists());
@@ -296,14 +363,14 @@ class OevTest extends TestCase
 
     public function test_enfant_non_scolarise_et_tuteur_sans_cnib_moins_de_pieces(): void
     {
-        $donnees = $this->donneesOev(['situation_scolaire' => 'non_scolarise', 'raison_non_scolarisation' => 'insecurite', 'souhait_avenir' => 'formation', 'tuteur_a_cnib' => '0', 'nom_structure_rib' => 'ONG']);
+        $donnees = $this->donneesOev(['situation_scolaire' => 'non_scolarise', 'raison_non_scolarisation' => 'insecurite', 'souhait_avenir' => 'formation', 'tuteur_a_cnib' => '0']);
         unset($donnees['etablissement_actuel'], $donnees['classe'], $donnees['frais_scolarite'], $donnees['type_etablissement'], $donnees['systeme_educatif']);
-        $pieces = array_intersect_key($this->pieces(), array_flip(['acte_naissance', 'photo', 'rib']));
+        $pieces = array_intersect_key($this->pieces(), array_flip(['acte_naissance', 'photo', 'enquete_sociale']));
 
         $this->actingAs($this->dp)->post(route('oevs.store'), $donnees + $pieces + ['soumettre' => '1'])->assertSessionHasNoErrors();
 
         $oev = Oev::firstOrFail();
-        $this->assertSame(['acte_naissance', 'photo', 'rib'], array_keys($oev->piecesRequises()));
+        $this->assertSame(['acte_naissance', 'photo', 'enquete_sociale'], array_keys($oev->piecesRequises()));
         $this->assertNull($oev->tuteur_cnib, 'Pas de numéro de CNIB si le tuteur n’en a pas');
         $this->assertSame(Oev::ETAT_SOUMIS, $oev->statut_dossier);
         // Les pièces non demandées ne sont ni affichées ni décrites
@@ -663,8 +730,10 @@ class OevTest extends TestCase
         $autreCommune = Commune::where('province_id', $this->ouagadougou->province_id)->whereKeyNot($this->ouagadougou->id)->firstOrFail();
         $villageAilleurs = Village::create(['commune_id' => $autreCommune->id, 'nom' => 'Village-ailleurs']);
 
-        // Le formulaire propose le village dans la liste en cascade
-        $this->actingAs($this->dp)->get(route('oevs.create'))->assertOk()->assertSee('Secteur 12')->assertSee('name="village_id"', false);
+        // Le formulaire propose les villages de la commune choisie, chargés à la demande (pas embarqués dans la page)
+        $this->actingAs($this->dp)->get(route('oevs.create'))->assertOk()->assertDontSee('Secteur 12')->assertSee('name="village_id"', false)
+            ->assertSee(route('localites.villages-commune', '__COMMUNE__'), false);
+        $this->getJson(route('localites.villages-commune', $this->ouagadougou))->assertOk()->assertExactJson([['id' => $village->id, 'nom' => 'Secteur 12']]);
 
         // Un village d'une autre commune est refusé
         $this->post(route('oevs.store'), $this->donneesOev(['village_id' => $villageAilleurs->id]))->assertSessionHasErrors('village_id');
@@ -719,7 +788,7 @@ class OevTest extends TestCase
         $this->actingAs($this->dp)->get(route('oevs.create'))->assertSee('Enregistrer et soumettre au DR');
 
         // Dossier complet : enregistré puis directement soumis, visible du DR
-        $this->post(route('oevs.store'), $this->donneesOev(['nom_structure_rib' => 'Association Espoir']) + $this->pieces() + ['soumettre' => '1'])
+        $this->post(route('oevs.store'), $this->donneesOev([]) + $this->pieces() + ['soumettre' => '1'])
             ->assertSessionHasNoErrors();
         $complet = Oev::firstOrFail();
         $this->assertSame(Oev::ETAT_SOUMIS, $complet->statut_dossier);
@@ -763,13 +832,30 @@ class OevTest extends TestCase
 
         // Le DP voit le motif, corrige et soumet à nouveau
         $this->actingAs($this->dp)->get(route('oevs.show', $oev))->assertSee('Acte de naissance illisible')->assertSee('Soumettre au DR');
-        $this->put(route('oevs.update', $oev), $this->donneesOev(['nom_structure_rib' => 'Association Espoir'])
+        $this->put(route('oevs.update', $oev), $this->donneesOev([])
             + ['acte_naissance' => UploadedFile::fake()->create('acte-lisible.pdf', 100, 'application/pdf')])->assertSessionHasNoErrors();
         $this->post(route('oevs.soumettre', $oev))->assertSessionHasNoErrors();
         $this->assertSame(Oev::ETAT_SOUMIS, $oev->refresh()->statut_dossier);
     }
 
     /** Dossier validé par le DR, en attente d'intégration au central. */
+    /** Décisions du circuit : un DR ne valide ni ne rejette un dossier hors de sa région (contrôle de visibilité). */
+    public function test_les_decisions_du_circuit_sont_refusees_hors_de_la_zone(): void
+    {
+        $oev = $this->dossierComplet();
+        $this->post(route('oevs.soumettre', $oev));
+        $ailleurs = Commune::whereHas('province', fn ($q) => $q->where('region_id', '!=', $this->ouagadougou->province->region_id))->firstOrFail();
+        $drAilleurs = User::factory()->create(['region_id' => $ailleurs->province->region_id])->assignRole('DR');
+
+        $this->actingAs($drAilleurs)->post(route('oevs.conforme', $oev))->assertRedirect()->assertSessionHas('warning');
+        $this->actingAs($drAilleurs)->post(route('oevs.rejeter', $oev), ['motif_rejet' => 'Hors zone'])->assertRedirect()->assertSessionHas('warning');
+        $this->assertSame(Oev::ETAT_SOUMIS, $oev->refresh()->statut_dossier);
+
+        // Le DR de la région, lui, peut valider
+        $this->actingAs($this->dr)->post(route('oevs.conforme', $oev))->assertRedirect(route('oevs.validation'));
+        $this->assertSame(Oev::ETAT_VALIDE, $oev->refresh()->statut_dossier);
+    }
+
     private function dossierValide(): Oev
     {
         $oev = $this->dossierComplet();
@@ -798,7 +884,7 @@ class OevTest extends TestCase
         $this->get(route('oevs.validation', ['etat' => 'complement']))->assertSee($oev->numero_dossier);
         $this->get(route('oevs.show', $oev))->assertSee('Préciser la classe de l’année en cours')->assertSee('Valider et renvoyer au central');
         $this->get(route('oevs.edit', $oev))->assertOk()->assertSee('Complément demandé par le niveau central');
-        $this->put(route('oevs.update', $oev), $this->donneesOev(['niveau_etude' => 'primaire', 'classe' => 'CM2', 'classe_precedente' => 'CM1', 'nom_structure_rib' => 'Association Espoir']))
+        $this->put(route('oevs.update', $oev), $this->donneesOev(['niveau_etude' => 'primaire', 'classe' => 'CM2', 'classe_precedente' => 'CM1']))
             ->assertSessionHasNoErrors();
         $this->assertSame('CM2', $oev->refresh()->classe);
         $this->assertSame(Oev::ETAT_COMPLEMENT, $oev->statut_dossier);
@@ -823,8 +909,8 @@ class OevTest extends TestCase
 
         // Le DP corrige et resoumet : le circuit normal reprend (DR puis central)
         $this->actingAs($this->dp)->get(route('oevs.show', $oev))->assertSee('Le DP doit fournir un RIB à jour');
-        $this->put(route('oevs.update', $oev), $this->donneesOev(['nom_structure_rib' => 'Association Espoir'])
-            + ['rib' => UploadedFile::fake()->create('rib-2026.pdf', 100, 'application/pdf')])->assertSessionHasNoErrors();
+        $this->put(route('oevs.update', $oev), $this->donneesOev([])
+            + ['enquete_sociale' => UploadedFile::fake()->create('enquete-2026.pdf', 100, 'application/pdf')])->assertSessionHasNoErrors();
         $this->post(route('oevs.soumettre', $oev))->assertSessionHasNoErrors();
         $this->assertSame(Oev::ETAT_SOUMIS, $oev->refresh()->statut_dossier);
     }

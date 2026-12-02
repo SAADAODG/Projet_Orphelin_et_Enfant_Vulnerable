@@ -58,7 +58,6 @@ class Plainte extends Model
         'province_id',
         'commune_id',
         'localite',
-        'recepisse_signalement',
         'anonyme',
         'nom',
         'telephone',

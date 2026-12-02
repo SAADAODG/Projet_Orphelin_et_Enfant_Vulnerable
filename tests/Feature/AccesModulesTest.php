@@ -7,7 +7,6 @@ use App\Models\Oev;
 use App\Models\Plainte;
 use App\Models\Province;
 use App\Models\Region;
-use App\Models\Signalement;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -16,7 +15,7 @@ use Tests\TestCase;
 
 /**
  * Chaque acteur ne voit que les modules de son rôle, et dans ces modules que les données de sa zone
- * et de son étape : signalements et constitution chez le DP, validation chez le DR, dossiers validés
+ * et de son étape : constitution chez le DP, validation chez le DR, dossiers validés
  * au niveau central.
  */
 class AccesModulesTest extends TestCase
@@ -64,25 +63,11 @@ class AccesModulesTest extends TestCase
         ]);
     }
 
-    private function signalement(Commune $commune, string $nom): Signalement
-    {
-        return Signalement::forceCreate([
-            'recepisse' => Signalement::genererRecepisse(),
-            'enfant_nom' => $nom, 'enfant_prenom' => 'Test', 'enfant_age' => 9, 'vulnerabilite' => 'orphelin',
-            'region_id' => $commune->province->region_id, 'province_id' => $commune->province_id, 'commune_id' => $commune->id,
-            'localite' => 'Secteur 1',
-            'declarant_nom' => 'DECLARANT', 'declarant_prenom' => 'Awa', 'declarant_telephone' => '70000000',
-            'declarant_adresse' => 'Secteur 1', 'declarant_profession' => 'Commerçante', 'declarant_lien' => 'voisin',
-            'statut' => Signalement::EN_ATTENTE,
-        ]);
-    }
-
     // ---------- Menu ----------
 
     public function test_le_menu_du_dp_ne_montre_que_ses_modules(): void
     {
         $this->actingAs($this->dpKadiogo)->get(route('dashboard'))->assertOk()
-            ->assertSee(route('admin.signalements.index'))
             ->assertSee(route('oevs.index'))
             ->assertSee(route('oevs.liste'))
             ->assertDontSee(route('oevs.validation'))
@@ -97,7 +82,6 @@ class AccesModulesTest extends TestCase
     public function test_le_menu_du_dr_et_du_central(): void
     {
         $this->actingAs($this->drCentre)->get(route('dashboard'))->assertOk()
-            ->assertSee(route('admin.signalements.index'))
             ->assertSee(route('oevs.validation'))
             ->assertDontSee(route('oevs.create'))
             ->assertDontSee(route('oevs.integration'))
@@ -106,7 +90,6 @@ class AccesModulesTest extends TestCase
         $this->actingAs($this->central)->get(route('dashboard'))->assertOk()
             ->assertSee(route('oevs.integration'))
             ->assertSee(route('admin.plaintes.index'))
-            ->assertDontSee(route('admin.signalements.index'))
             ->assertDontSee(route('oevs.validation'))
             ->assertDontSee(route('users.index'));
     }
@@ -116,51 +99,10 @@ class AccesModulesTest extends TestCase
         $admin = User::factory()->create()->assignRole('administrateur');
 
         $this->actingAs($admin)->get(route('dashboard'))->assertOk()
-            ->assertSee(route('admin.signalements.index'))
             ->assertSee(route('oevs.integration'))
             ->assertSee(route('admin.plaintes.index'))
             ->assertSee(route('users.index'))
             ->assertSee(route('roles-permissions.index'));
-    }
-
-    // ---------- Signalements ----------
-
-    public function test_le_dp_ne_voit_et_ne_traite_que_les_signalements_de_sa_province(): void
-    {
-        $chezLui = $this->signalement($this->ouagadougou, 'KABORE');
-        $ailleurs = $this->signalement($this->kombissiri, 'SAWADOGO');
-
-        $this->actingAs($this->dpKadiogo)->get(route('admin.signalements.index'))->assertOk()
-            ->assertSee('KABORE')->assertDontSee('SAWADOGO');
-        $this->get(route('admin.signalements.show', $ailleurs))->assertAccesRefuse();
-        $this->patch(route('admin.signalements.valider', $ailleurs))->assertAccesRefuse();
-
-        $this->patch(route('admin.signalements.valider', $chezLui))->assertRedirect();
-        $this->assertSame(Signalement::VALIDE, $chezLui->refresh()->statut);
-    }
-
-    public function test_le_dr_consulte_les_signalements_de_sa_region_sans_les_traiter(): void
-    {
-        $kadiogo = $this->signalement($this->ouagadougou, 'KABORE');
-        $this->signalement($this->kombissiri, 'SAWADOGO');
-        $this->signalement($this->boboDioulasso, 'TRAORE');
-
-        $this->actingAs($this->drCentre)->get(route('admin.signalements.index'))->assertOk()
-            ->assertSee('KABORE')->assertSee('SAWADOGO')->assertDontSee('TRAORE');
-        $this->get(route('admin.signalements.show', $kadiogo))->assertOk()
-            ->assertDontSee(route('admin.signalements.valider', $kadiogo))
-            ->assertSee('En attente d’examen par la direction provinciale', false);
-        $this->patch(route('admin.signalements.valider', $kadiogo))->assertAccesRefuse();
-        $this->assertSame(Signalement::EN_ATTENTE, $kadiogo->refresh()->statut);
-    }
-
-    public function test_le_niveau_central_n_a_pas_acces_aux_signalements(): void
-    {
-        $signalement = $this->signalement($this->ouagadougou, 'KABORE');
-
-        $this->actingAs($this->central);
-        $this->get(route('admin.signalements.index'))->assertAccesRefuse();
-        $this->get(route('admin.signalements.show', $signalement))->assertAccesRefuse();
     }
 
     // ---------- Dossiers enfants ----------

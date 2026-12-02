@@ -13,11 +13,6 @@ L'interface publique adopte la charte graphique institutionnelle verte avec l'ar
 
 - **Accueil (`/`)** : Présentation globale, piliers d'accompagnement (Éducation, Santé, Protection sociale, Attestation OEV), résumé du parcours utilisateur et statistiques d'impact.
 - **Demande (`/demande`)** : Formulaire d'initiation et de soumission de demande de prise en charge en ligne avec dépôt de pièces justificatives (Acte de naissance, CNIB tuteur, etc.).
-- **Suivi de Récépissé (`/suivi`)** : Outil de suivi de dossier par numéro de récépissé (ex. `OEV-2026-8942`) avec barre de progression de l'instruction :
-  1. *Soumission de la demande*
-  2. *Vérification des pièces par l'équipe OEV*
-  3. *Évaluation et validation de la prise en charge*
-  4. *Notification de la décision et accompagnement*
 - **À Propos (`/a-propos`)** : Présentation du programme OEV, des critères d'accès aux services et foire aux questions (FAQ).
 
 ---
@@ -58,7 +53,6 @@ OEV/
 │       ├── public/
 │       │   ├── home.blade.php        # Page Accueil
 │       │   ├── demande.blade.php     # Page Demande en ligne
-│       │   ├── suivi.blade.php       # Page Suivi de récépissé
 │       │   └── about.blade.php       # Page À propos & FAQ
 │       ├── errors/
 │       │   ├── 404.blade.php
@@ -95,7 +89,6 @@ L'application sera accessible sur : `http://127.0.0.1:8000`
 | :--- | :--- | :--- |
 | **Portail Public - Accueil** | `public.home` | `http://127.0.0.1:8000/` |
 | **Portail Public - Demande** | `public.demande` | `http://127.0.0.1:8000/demande` |
-| **Portail Public - Suivi** | `public.suivi` | `http://127.0.0.1:8000/suivi` |
 | **Portail Public - À propos** | `public.about` | `http://127.0.0.1:8000/a-propos` |
 | **Admin - Tableau de bord** | `dashboard` | `http://127.0.0.1:8000/admin/dashboard` |
 | **Admin - Utilisateurs** | `users.index` | `http://127.0.0.1:8000/admin/users` |

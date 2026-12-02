@@ -9,6 +9,7 @@ use App\Models\Region;
 use App\Models\SessionParrainage;
 use App\Models\User;
 use App\Support\Montant;
+use App\Support\Permissions;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -32,17 +33,17 @@ class ParrainageService
      *     numero: int,
      *     etat: string,
      *     type_appui: string,
-     *     enveloppe: int,
-     *     plafond_beneficiaire: int,
-     *     bloquer_depassement_enveloppe: bool,
+     *     enveloppe: int|null,
+     *     plafond_beneficiaire: int|null,
      *     quotas_actifs: bool,
      *     quotas: array<int, int>,
      *     exclure_deja_appuyes: bool,
      * }
      *   type_appui : scolaire, formation_professionnelle ou les_deux (SessionParrainage::TYPES_APPUI) ;
+     *   enveloppe : null tant qu'elle n'est pas renseignée ; quand elle l'est, elle n'est jamais dépassée ;
      *   etat : en_cours, validee, paiement_en_cours ou cloturee (SessionParrainage::ETATS) ;
-     *   quotas : region_id => montant en FCFA, vide quand quotas_actifs est faux (RG-04) ;
-     *   exclure_deja_appuyes : RG-07, à combiner avec getOevAppuyesParPartenaire().
+     *   quotas : region_id => montant en FCFA, vide quand quotas_actifs est faux ;
+     *   exclure_deja_appuyes : à combiner avec getOevAppuyesParPartenaire().
      *
      * @throws \Illuminate\Database\Eloquent\ModelNotFoundException si la session n'existe pas
      */
@@ -58,7 +59,6 @@ class ParrainageService
             'type_appui' => $session->type_appui,
             'enveloppe' => $session->enveloppe,
             'plafond_beneficiaire' => $session->plafond_beneficiaire,
-            'bloquer_depassement_enveloppe' => $session->bloquer_depassement_enveloppe,
             'quotas_actifs' => $session->quotas_actifs,
             'quotas' => $session->quotas_actifs ? $session->quotas->pluck('montant', 'region_id')->map(fn ($m) => (int) $m)->all() : [],
             'exclure_deja_appuyes' => $session->exclure_deja_appuyes,
@@ -93,30 +93,10 @@ class ParrainageService
         }
 
         $positions = array_flip(array_keys(SessionParrainage::ETATS));
-        $retourArriere = $positions[$nouvelEtat] < $positions[$ancienEtat];
-
-        if ($retourArriere) {
-            if (! $utilisateur->supervise()) {
-                throw new TransitionSessionInvalide('Seul un administrateur peut ramener une session à un état antérieur.');
-            }
-            if ($motif === null) {
-                throw new TransitionSessionInvalide('Indiquez le motif du retour à un état antérieur.');
-            }
+        if ($positions[$nouvelEtat] < $positions[$ancienEtat]) {
+            $this->verifierRetourArriere($utilisateur, $motif);
         } else {
-            if (! $utilisateur->can('gérer sessions parrainage')) {
-                throw new TransitionSessionInvalide('Vous n’avez pas le droit de changer l’état d’une session.');
-            }
-            if ($nouvelEtat !== SessionParrainage::etatSuivant($ancienEtat)) {
-                throw new TransitionSessionInvalide(sprintf(
-                    'Une session « %s » ne peut pas passer directement à « %s ».',
-                    $session->libelleEtat(),
-                    SessionParrainage::ETATS[$nouvelEtat],
-                ));
-            }
-            // La validation arrête la liste définitive : elle doit compter au moins un bénéficiaire retenu
-            if ($nouvelEtat === SessionParrainage::ETAT_VALIDEE && ! $session->beneficiaires()->retenus()->exists()) {
-                throw new TransitionSessionInvalide('La session ne peut pas être validée : aucun OEV n’est retenu sur sa liste (onglet « Sélection »).');
-            }
+            $this->verifierAvancee($session, $nouvelEtat, $utilisateur);
         }
 
         DB::transaction(function () use ($session, $nouvelEtat, $ancienEtat, $utilisateur, $motif) {
@@ -138,8 +118,38 @@ class ParrainageService
         return $session->refresh();
     }
 
+    /** Retour à un état antérieur : administrateurs seulement, avec un motif. */
+    private function verifierRetourArriere(User $utilisateur, ?string $motif): void
+    {
+        if (! $utilisateur->supervise()) {
+            throw new TransitionSessionInvalide('Seul un administrateur peut ramener une session à un état antérieur.');
+        }
+        if ($motif === null) {
+            throw new TransitionSessionInvalide('Indiquez le motif du retour à un état antérieur.');
+        }
+    }
+
+    /** Passage à l'état suivant (une étape à la fois), par un gestionnaire des sessions. */
+    private function verifierAvancee(SessionParrainage $session, string $nouvelEtat, User $utilisateur): void
+    {
+        if (! $utilisateur->can(Permissions::GERER_SESSIONS_PARRAINAGE)) {
+            throw new TransitionSessionInvalide('Vous n’avez pas le droit de changer l’état d’une session.');
+        }
+        if ($nouvelEtat !== SessionParrainage::etatSuivant($session->etat)) {
+            throw new TransitionSessionInvalide(sprintf(
+                'Une session « %s » ne peut pas passer directement à « %s ».',
+                $session->libelleEtat(),
+                SessionParrainage::ETATS[$nouvelEtat],
+            ));
+        }
+        // La validation arrête la liste définitive : elle doit compter au moins un bénéficiaire retenu
+        if ($nouvelEtat === SessionParrainage::ETAT_VALIDEE && ! $session->beneficiaires()->retenus()->exists()) {
+            throw new TransitionSessionInvalide('La session ne peut pas être validée : aucun OEV n’est retenu sur sa liste (onglet « Sélection »).');
+        }
+    }
+
     /**
-     * RG-01 / RG-07 : l'OEV a-t-il déjà un appui PARTENAIRE de cette nature pour cette année ?
+     * L'OEV a-t-il déjà un appui PARTENAIRE de cette nature pour cette année ?
      * Un appui de nature différente ne compte pas (un appui santé n'empêche pas un appui scolaire).
      *
      * @param  int  $oevId  Identifiant de l'OEV
@@ -160,7 +170,7 @@ class ParrainageService
     }
 
     /**
-     * RG-07 : identifiants des OEV déjà appuyés par un partenaire pour cette nature et cette année,
+     * Identifiants des OEV déjà appuyés par un partenaire pour cette nature et cette année,
      * pour les exclure en masse de la sélection de l'État.
      *
      * @param  string  $annee  Année scolaire, ex : 2026-2027
@@ -184,7 +194,7 @@ class ParrainageService
     }
 
     /**
-     * Contrôle RG-01 à la saisie d'un appui : appuis déjà reçus par l'OEV, la même année et pour la
+     * Contrôle à la saisie d'un appui : appuis déjà reçus par l'OEV, la même année et pour la
      * même nature, d'un partenaire ou de l'État (liste définitive, fournie par le module Sélection).
      *
      * @param  int|null  $sansAppuiId  Appui à ignorer (celui que l'on modifie)
@@ -221,7 +231,7 @@ class ParrainageService
         $regions = Region::orderBy('nom')->pluck('id');
         $total = array_sum(array_intersect_key($eligibles, $regions->flip()->all()));
 
-        if ($total === 0) {
+        if ($total === 0 || ! $session->aUneEnveloppe()) {
             return $regions->mapWithKeys(fn ($id) => [$id => 0])->all();
         }
 

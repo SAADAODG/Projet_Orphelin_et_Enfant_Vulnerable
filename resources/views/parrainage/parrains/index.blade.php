@@ -15,12 +15,11 @@
       <div>
         <p class="eyebrow mb-1">Parrainage</p>
         <h1 class="h3 mb-1">Parrains</h1>
-        <p class="text-muted mb-0">ONG, associations, entreprises, institutions et particuliers qui appuient les OEV.</p>
       </div>
     </div>
     @can('gérer parrains')
       <div class="heading-actions">
-        <a class="btn btn-primary btn-sm" href="{{ route('parrainage.parrains.create') }}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nouveau parrain</a>
+        <button class="btn btn-primary btn-sm" type="button" data-bs-toggle="modal" data-bs-target="#nouveauParrainModal"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nouveau parrain</button>
       </div>
     @endcan
   </div>
@@ -45,19 +44,15 @@
           <i class="bi bi-search" aria-hidden="true"></i>
           <input class="form-control" type="search" name="q" value="{{ $filtres['q'] }}" placeholder="Nom ou contact" aria-label="Rechercher un parrain">
         </div>
-        <select class="form-select" name="type" aria-label="Filtrer par type" onchange="this.form.submit()">
+        <label class="visually-hidden" for="filtre-type">Filtrer par type</label>
+        <select id="filtre-type" class="form-select" name="type" data-auto-submit>
           <option value="">Tous les types</option>
           @foreach (Parrain::TYPES as $cle => $libelle)
             <option value="{{ $cle }}" @selected($filtres['type'] === $cle)>{{ $libelle }}</option>
           @endforeach
         </select>
-        <select class="form-select" name="region_id" aria-label="Filtrer par zone d’intervention" onchange="this.form.submit()">
-          <option value="">Toutes les zones</option>
-          @foreach ($regions as $id => $nom)
-            <option value="{{ $id }}" @selected($filtres['region_id'] === $id)>{{ $nom }}</option>
-          @endforeach
-        </select>
-        <select class="form-select" name="actif" aria-label="Filtrer par statut" onchange="this.form.submit()">
+        <label class="visually-hidden" for="filtre-actif">Filtrer par statut</label>
+        <select id="filtre-actif" class="form-select" name="actif" data-auto-submit>
           <option value="">Actifs et inactifs</option>
           <option value="1" @selected($filtres['actif'] === '1')>Actifs</option>
           <option value="0" @selected($filtres['actif'] === '0')>Inactifs</option>
@@ -71,7 +66,6 @@
             <th scope="col">Parrain</th>
             <th scope="col">Type</th>
             <th scope="col">Contact</th>
-            <th scope="col">Zone d’intervention</th>
             <th scope="col" class="text-end">OEV appuyés</th>
             <th scope="col">Statut</th>
             <th scope="col" class="text-end">Action</th>
@@ -91,7 +85,6 @@
                 {{ $parrain->contact_nom ?? '—' }}
                 @if ($parrain->telephone)<span class="d-block small text-muted">{{ $parrain->telephone }}</span>@endif
               </td>
-              <td class="small">{{ $parrain->libelleZones() }}</td>
               <td class="text-end">{{ $parrain->oev_appuyes_count }}</td>
               <td>
                 <span class="badge rounded-pill text-bg-{{ $parrain->actif ? 'success' : 'secondary' }}">{{ $parrain->actif ? 'Actif' : 'Inactif' }}</span>
@@ -107,7 +100,7 @@
             </tr>
           @empty
             <tr>
-              <td colspan="7" class="text-center text-muted py-4">Aucun parrain trouvé.</td>
+              <td colspan="6" class="text-center text-muted py-4">Aucun parrain trouvé.</td>
             </tr>
           @endforelse
         </tbody>
@@ -121,10 +114,23 @@
     @endif
   </section>
 </div>
+
+@if ($formulaire)
+  @include('parrainage._modale-creation', [
+    'id' => 'nouveauParrainModal',
+    'titre' => 'Nouveau parrain',
+    'icone' => 'bi-person-plus',
+    'action' => route('parrainage.parrains.store'),
+    'vue' => 'parrainage.parrains._form',
+    'donnees' => $formulaire,
+    'bouton' => 'Enregistrer le parrain',
+    'ouvrir' => old('_modale') === 'nouveauParrainModal' || request()->boolean('nouveau'),
+  ])
+@endif
 @endsection
 
 @push('scripts')
-<script>
+<script nonce="{{ $cspNonce }}">
   // Toute la ligne ouvre la fiche du parrain (les boutons gardent leur action)
   document.querySelectorAll('.oev-liste tr[data-href]').forEach(function (ligne) {
     ligne.addEventListener('click', function (e) {

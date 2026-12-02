@@ -13,7 +13,7 @@
   $suivant = SessionParrainage::etatSuivant($session->etat);
   // Libellé du bouton qui fait avancer la session, et message de confirmation
   $actionsSuivant = [
-      SessionParrainage::ETAT_VALIDEE => ['Valider la session', 'bi-patch-check', 'Valider la session ? L’enveloppe, le plafond, les options et les quotas seront figés. Ce passage est normalement déclenché par la validation de la liste définitive dans le module Sélection.'],
+      SessionParrainage::ETAT_VALIDEE => ['Valider la session', 'bi-patch-check', 'Valider la session ? Le plafond, les options et les quotas seront figés (l’enveloppe pourra encore être renseignée). Ce passage est normalement déclenché par la validation de la liste définitive dans le module Sélection.'],
       SessionParrainage::ETAT_PAIEMENT => ['Passer en paiement', 'bi-cash-stack', 'Confirmer que l’extraction de paiement a été transmise aux services financiers ?'],
       SessionParrainage::ETAT_CLOTUREE => ['Clôturer la session', 'bi-lock', 'Clôturer la session ? Elle passera en lecture seule.'],
   ];
@@ -35,7 +35,7 @@
         <h1 class="h3 mb-1">{{ $session->description }}</h1>
         <p class="text-muted mb-0">
           <span class="badge rounded-pill text-bg-{{ $session->couleurEtat() }}">{{ $session->libelleEtat() }}</span>
-          · {{ $session->libelleTypeAppui() }} · {{ Montant::fcfa($session->enveloppe) }}
+          · {{ $session->libelleTypeAppui() }} · {{ $session->libelleEnveloppe() }}
         </p>
       </div>
     </div>
@@ -134,12 +134,8 @@
         <section class="oev-carte">
           <h2 class="oev-carte-titre"><i class="bi bi-wallet2" aria-hidden="true"></i> Budget</h2>
           <div class="oev-infos">
-            {!! $info('Enveloppe budgétaire', Montant::fcfa($session->enveloppe)) !!}
-            {!! $info('Plafond par bénéficiaire', Montant::fcfa($session->plafond_beneficiaire)) !!}
-            {!! $info('Source de financement', $session->libelleSource()) !!}
-            @if ($session->avecParrains())
-              {!! $info('Total des contributions', Montant::fcfa($session->totalContributions())) !!}
-            @endif
+            {!! $info('Enveloppe budgétaire', $session->aUneEnveloppe() ? Montant::fcfa($session->enveloppe) : 'Non renseignée') !!}
+            {!! $info('Plafond par bénéficiaire', $session->libellePlafond()) !!}
             @if ($session->quotas_actifs)
               {!! $info('Total des quotas régionaux', Montant::fcfa($session->totalQuotas())) !!}
             @endif
@@ -154,38 +150,11 @@
         <section class="oev-carte">
           <h2 class="oev-carte-titre"><i class="bi bi-sliders" aria-hidden="true"></i> Options de sélection</h2>
           <div class="oev-infos">
-            {!! $info('Bloquer le dépassement de l’enveloppe (RG-04)', $ouiNon($session->bloquer_depassement_enveloppe)) !!}
-            {!! $info('Quotas par région (RG-04)', $ouiNon($session->quotas_actifs)) !!}
-            {!! $info('Exclure les OEV déjà appuyés par un partenaire (RG-07)', $ouiNon($session->exclure_deja_appuyes)) !!}
+            {!! $info('Quotas par région', $ouiNon($session->quotas_actifs)) !!}
+            {!! $info('Exclure les OEV déjà appuyés par un partenaire', $ouiNon($session->exclure_deja_appuyes)) !!}
           </div>
         </section>
       </div>
-
-      @if ($session->avecParrains())
-        <div class="col-12 col-xl-6">
-          <section class="oev-carte">
-            <h2 class="oev-carte-titre"><i class="bi bi-people" aria-hidden="true"></i> Parrains contributeurs</h2>
-            @if ($session->parrains->isEmpty())
-              <p class="text-muted mb-0">Aucun parrain contributeur.</p>
-            @else
-              <div class="table-responsive">
-                <table class="table table-sm align-middle mb-0">
-                  <thead><tr><th scope="col">Parrain</th><th scope="col">Type</th><th scope="col" class="text-end">Contribution</th></tr></thead>
-                  <tbody>
-                    @foreach ($session->parrains as $parrain)
-                      <tr>
-                        <td>{{ $parrain->nom }}</td>
-                        <td>{{ $parrain->libelleType() }}</td>
-                        <td class="text-end text-nowrap">{{ Montant::fcfa($parrain->pivot->montant) }}</td>
-                      </tr>
-                    @endforeach
-                  </tbody>
-                </table>
-              </div>
-            @endif
-          </section>
-        </div>
-      @endif
 
       {{-- OEV retenus sur la liste de la session --}}
       <div class="col-12">
@@ -193,7 +162,7 @@
           <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
             <h2 class="oev-carte-titre mb-0">
               <i class="bi bi-person-check" aria-hidden="true"></i> OEV retenus
-              <span class="badge rounded-pill text-bg-light border ms-1">{{ $retenus->count() }}</span>
+              <span class="badge rounded-pill text-bg-light border ms-1">{{ $totalRetenus->nombre }}</span>
             </h2>
             <div class="d-flex flex-wrap gap-2">
               <a class="btn btn-outline-secondary btn-sm" href="{{ route('parrainage.sessions.selection', ['session' => $session, 'onglet' => 'liste']) }}"><i class="bi bi-list-check" aria-hidden="true"></i> Gérer la liste</a>
@@ -206,9 +175,12 @@
             </div>
           </div>
           <p class="text-muted small mt-1 mb-2">
-            Montant engagé : <strong>{{ Montant::fcfa($retenus->sum('montant_retenu')) }}</strong> sur {{ Montant::fcfa($session->enveloppe) }}
-            · reste {{ Montant::fcfa($session->enveloppe - $retenus->sum('montant_retenu')) }}
-            @if ($nbAttente) · {{ $nbAttente }} OEV en liste d’attente @endif
+            Montant engagé : <strong>{{ Montant::fcfa((int) $totalRetenus->montant) }}</strong>
+            @if ($session->aUneEnveloppe())
+              sur {{ Montant::fcfa($session->enveloppe) }} · reste {{ Montant::fcfa($session->enveloppe - (int) $totalRetenus->montant) }}
+            @else
+              (aucune enveloppe renseignée)
+            @endif
             @unless ($session->parametresModifiables()) · liste définitive @endunless
           </p>
           @if ($retenus->isEmpty())
@@ -229,7 +201,7 @@
                 <tbody>
                   @foreach ($retenus as $ligne)
                     <tr>
-                      <td class="text-muted">{{ $loop->iteration }}</td>
+                      <td class="text-muted">{{ $retenus->firstItem() + $loop->index }}</td>
                       <td>@include('parrainage._oev', ['oev' => $ligne->oev, 'detail' => '· ' . $ligne->oev->age() . ' ans'])</td>
                       <td><span class="oev-statut oev-statut--{{ $ligne->oev->statut }}">{{ $ligne->oev->libelle('statut', App\Models\Oev::STATUTS) }}</span></td>
                       <td class="small">{{ $ligne->oev->commune?->nom }} <span class="text-muted">· {{ $ligne->region?->nom }}</span></td>
@@ -254,36 +226,19 @@
                 <tfoot>
                   <tr class="fw-semibold">
                     <td colspan="6" class="text-end">Total</td>
-                    <td class="text-end text-nowrap">{{ Montant::fcfa($retenus->sum('montant_retenu')) }}</td>
+                    <td class="text-end text-nowrap">{{ Montant::fcfa((int) $totalRetenus->montant) }}</td>
                     @if ($avecSuivi)<td></td>@endif
                   </tr>
                 </tfoot>
               </table>
             </div>
+            @if ($retenus->hasPages())
+              <div class="mt-3">{{ $retenus->links('pagination::bootstrap-5') }}</div>
+            @endif
           @endif
         </section>
       </div>
 
-      <div class="col-12">
-        <section class="oev-carte">
-          <h2 class="oev-carte-titre"><i class="bi bi-clock-history" aria-hidden="true"></i> Historique</h2>
-          @if ($journal->isEmpty())
-            <p class="text-muted mb-0">Aucune action enregistrée.</p>
-          @else
-            <ul class="list-unstyled mb-0">
-              @foreach ($journal as $entree)
-                <li class="py-2 @unless ($loop->last) border-bottom @endunless">
-                  <span class="fw-semibold">{{ $entree->description }}</span>
-                  @if ($entree->details['motif'] ?? null)
-                    <span class="d-block small">Motif : {{ $entree->details['motif'] }}</span>
-                  @endif
-                  <span class="d-block text-muted small">{{ $entree->created_at->format('d/m/Y à H:i') }} · {{ $entree->utilisateur?->name ?? 'Système' }}</span>
-                </li>
-              @endforeach
-            </ul>
-          @endif
-        </section>
-      </div>
     </div>
   @else
     {{-- Vue « Quotas » : un montant par région ; total ≤ enveloppe --}}
@@ -366,7 +321,7 @@
 @endsection
 
 @push('scripts')
-<script>
+<script nonce="{{ $cspNonce }}">
   // Total des quotas et reste à répartir, recalculés pendant la saisie
   document.addEventListener('DOMContentLoaded', function () {
     var formulaire = document.querySelector('[data-quotas]');

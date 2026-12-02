@@ -3,8 +3,14 @@
 .env
 .env.backup
 .env.production
+.env.perf
 .phpactor.json
 .phpunit.result.cache
+/coverage.xml
+/sonar-project.properties
+/scripts/perf/k6/resultats/*
+!/scripts/perf/k6/resultats/.gitkeep
+/.scannerwork
 /.codex
 /.cursor/
 /.idea

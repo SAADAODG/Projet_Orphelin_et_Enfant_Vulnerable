@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Commune;
 use App\Models\Region;
 use App\Models\Village;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -15,13 +16,19 @@ class VillageController extends Controller
     /**
      * Display a listing of the resource.
      */
+    /** Villages / secteurs d'une commune (JSON), pour la liste déroulante chargée à la demande des formulaires. */
+    public function parCommune(Commune $commune): JsonResponse
+    {
+        return response()->json($commune->villages()->orderBy('nom')->get(['id', 'nom']));
+    }
+
     public function index(Request $request): View
     {
         $search = trim((string) $request->query('q'));
         $filtres = $request->only(['region_id', 'province_id', 'commune_id']);
 
         $villages = Village::with('commune.province.region')
-            ->when($search !== '', fn ($query) => $query->where('nom', 'like', "%{$search}%"))
+            ->when($search !== '', fn ($query) => $query->whereLike('nom', "%{$search}%"))
             ->when($filtres['commune_id'] ?? null, fn ($query, $id) => $query->where('commune_id', $id))
             ->when(! ($filtres['commune_id'] ?? null) && ($filtres['province_id'] ?? null),
                 fn ($query) => $query->whereHas('commune', fn ($q) => $q->where('province_id', $filtres['province_id'])))

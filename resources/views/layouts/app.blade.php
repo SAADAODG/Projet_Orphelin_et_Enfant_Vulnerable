@@ -16,7 +16,7 @@
   @if ($siteSetting->police_admin_config['stylesheet'])
     <link rel="stylesheet" href="{{ asset($siteSetting->police_admin_config['stylesheet']) }}">
   @endif
-  <style>:root { --admin-font: {!! $siteSetting->police_admin_config['family'] !!}; }</style>
+  <style nonce="{{ $cspNonce }}">:root { --admin-font: {!! $siteSetting->police_admin_config['family'] !!}; }</style>
   @stack('styles')
 </head>
 
@@ -27,7 +27,7 @@
     <aside class="admin-sidebar" id="adminSidebar" aria-label="Main navigation">
       <div class="sidebar-header">
         <a class="brand-mark" href="{{ route('dashboard') }}" aria-label="Tableau de bord du Ministère de la Famille et de la Solidarité">
-          <span class="brand-icon"><img src="{{ asset('assets/images/armoiries-1000x1174.png') }}" alt="Armoiries du Burkina Faso"></span>
+          <span class="brand-icon"><img src="{{ asset('assets/images/armoiries-240.png') }}" alt="Armoiries du Burkina Faso"></span>
           <span class="brand-copy">
             <span class="brand-title">Ministère de la Famille et de la Solidarité</span>
             <span class="brand-subtitle">Programme OEV</span>
@@ -35,7 +35,7 @@
         </a>
       </div>
 
-      <nav class="sidebar-nav">
+      <nav class="sidebar-nav" aria-label="Menu principal">
         {{-- Chaque module n'apparaît que si le rôle de l'utilisateur y donne accès --}}
         <div class="nav-section">
           <span class="nav-section-label">Tableau de bord</span>
@@ -49,23 +49,15 @@
             request()->routeIs('oevs.validation') => 'validation',
             request()->routeIs('oevs.integration') => 'integration',
             request()->routeIs('oevs.liste') => 'liste',
+            request()->routeIs('oevs.sortants') => 'liste',
             request()->routeIs('oevs.*') => 'dossiers',
             default => null,
         })
 
-        {{-- Du signalement au dossier validé : DP (province) et DR (région) --}}
-        @canany(['voir signalements', 'constituer dossiers', 'valider dossiers'])
+        {{-- Constitution et validation des dossiers : DP (province) et DR (région) --}}
+        @canany(['constituer dossiers', 'valider dossiers'])
         <div class="nav-section">
           <span class="nav-section-label">Dossiers</span>
-          @can('voir signalements')
-          <a class="nav-link {{ request()->routeIs('admin.signalements.*') ? 'active' : '' }}" href="{{ route('admin.signalements.index') }}" @if (request()->routeIs('admin.signalements.*')) aria-current="page" @endif>
-            <span class="nav-icon position-relative">
-              <i class="bi bi-megaphone" aria-hidden="true"></i>
-              <span class="notif-dot {{ $signalementsNonLus ? '' : 'd-none' }}" data-notif-signalements data-url="{{ route('admin.signalements.non-lus') }}" aria-label="{{ $signalementsNonLus }} nouveau(x) signalement(s)">{{ $signalementsNonLus > 99 ? '99+' : $signalementsNonLus }}</span>
-            </span>
-            <span class="nav-text">Signalements</span>
-          </a>
-          @endcan
           @can('constituer dossiers')
           <a class="nav-link {{ $ecranOev === 'dossiers' ? 'active' : '' }}" href="{{ route('oevs.index') }}" @if ($ecranOev === 'dossiers') aria-current="page" @endif>
             <span class="nav-icon"><i class="bi bi-file-earmark-medical" aria-hidden="true"></i></span>
@@ -162,15 +154,14 @@
             <span class="nav-text">Gestion role et permission</span>
           </a>
           @endif
+          @can('voir journal')
+          <a class="nav-link {{ request()->routeIs('journal.*') ? 'active' : '' }}" href="{{ route('journal.index') }}" @if (request()->routeIs('journal.*')) aria-current="page" @endif>
+            <span class="nav-icon"><i class="bi bi-journal-text" aria-hidden="true"></i></span>
+            <span class="nav-text">Journal d’audit</span>
+          </a>
+          @endcan
           @can('gérer paramètres')
-          <a class="nav-link {{ request()->routeIs('localites.*') ? 'active' : '' }}" href="{{ route('localites.regions.index') }}" {{ request()->routeIs('localites.*') ? 'aria-current="page"' : '' }}>
-            <span class="nav-icon"><i class="bi bi-geo-alt" aria-hidden="true"></i></span>
-            <span class="nav-text">Localités</span>
-          </a>
-          <a class="nav-link {{ request()->routeIs('parametres.*') ? 'active' : '' }}" href="{{ route('parametres.edit') }}" {{ request()->routeIs('parametres.*') ? 'aria-current="page"' : '' }}>
-            <span class="nav-icon"><i class="bi bi-sliders" aria-hidden="true"></i></span>
-            <span class="nav-text">Paramètres généraux</span>
-          </a>
+          @include('partials.menu-parametres')
           @endcan
         </div>
         @endif
@@ -194,7 +185,7 @@
     </aside>
 
     <div class="admin-main">
-      <nav class="navbar admin-navbar navbar-expand bg-white">
+      <nav class="navbar admin-navbar navbar-expand bg-white" aria-label="Barre d'outils">
         <div class="container-fluid px-3 px-lg-4">
           <button class="sidebar-toggle" type="button" data-sidebar-toggle aria-controls="adminSidebar" aria-expanded="true" aria-label="Toggle sidebar">
             <span></span>
@@ -202,9 +193,12 @@
             <span></span>
           </button>
 
-          <form class="d-none d-md-flex ms-3 flex-grow-1" role="search">
-            <input class="form-control search-input" type="search" placeholder="Search users, orders, reports" aria-label="Search">
+          {{-- Recherche rapide d'un OEV (code, nom, prénom) dans la zone de l'utilisateur : ouvre la liste des OEV --}}
+          @can('voir OEV')
+          <form class="d-none d-md-flex ms-3 flex-grow-1" role="search" method="GET" action="{{ route('oevs.liste') }}">
+            <input class="form-control search-input" type="search" name="q" value="{{ request()->routeIs('oevs.liste') ? request('q') : '' }}" placeholder="Rechercher un OEV : code, nom, prénom…" aria-label="Rechercher un OEV">
           </form>
+          @endcan
 
           <div class="navbar-actions ms-auto">
             <button class="icon-button theme-toggle" type="button" data-theme-toggle aria-label="Switch color theme" title="Switch color theme">
@@ -272,23 +266,6 @@
 
   <script src="{{ asset('assets/js/bootstrap.bundle.min.js') }}"></script>
   <script src="{{ asset('assets/js/main.js') }}"></script>
-  <script>
-    // Rafraîchit la pastille rouge des nouveaux signalements toutes les 30 secondes
-    (function () {
-      const pastille = document.querySelector('[data-notif-signalements]');
-      if (!pastille) return;
-      setInterval(function () {
-        fetch(pastille.dataset.url, { headers: { 'Accept': 'application/json' } })
-          .then(function (r) { return r.json(); })
-          .then(function (data) {
-            pastille.textContent = data.count > 99 ? '99+' : data.count;
-            pastille.classList.toggle('d-none', data.count === 0);
-            pastille.setAttribute('aria-label', data.count + ' nouveau(x) signalement(s)');
-          })
-          .catch(function () {});
-      }, 30000);
-    })();
-  </script>
   @include('partials.alertes')
   @stack('scripts')
 </body>

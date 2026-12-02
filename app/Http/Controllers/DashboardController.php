@@ -5,9 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\Oev;
 use App\Models\Plainte;
 use App\Models\Region;
-use App\Models\Signalement;
 use App\Models\User;
 use App\Support\Perimetre;
+use App\Support\Permissions;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -22,13 +22,15 @@ class DashboardController extends Controller
 {
     private const MOIS_AFFICHES = 6;
 
+    /** Dossiers « à traiter » affichés. */
+    private const A_TRAITER = 5;
+
     private User $utilisateur;
 
     public function __invoke(Request $request): View
     {
         $utilisateur = $this->utilisateur = $request->user();
         $perimetre = Perimetre::pour($utilisateur, $request);
-        $voitSignalements = $utilisateur->can('voir signalements');
 
         $etats = $this->compter($this->oevs($perimetre), 'statut_dossier');
         // Seules les étapes du circuit où l'utilisateur intervient sont affichées
@@ -45,11 +47,9 @@ class DashboardController extends Controller
             ]),
             'oevIntegres' => $this->oevIntegres($perimetre),
             // null : module non accessible à l'utilisateur, le panneau n'est pas affiché
-            'signalements' => $voitSignalements ? $this->compter($perimetre->appliquer(Signalement::query()), 'statut') : null,
-            'signalementsNonLus' => $voitSignalements ? $perimetre->appliquer(Signalement::nonLus())->count() : 0,
-            'plaintes' => $utilisateur->can('voir plaintes') ? $this->compter($perimetre->appliquer(Plainte::query()), 'statut') : null,
-            'repartition' => $this->repartition($perimetre, $voitSignalements),
-            'evolution' => $this->evolution($perimetre, $voitSignalements),
+            'plaintes' => $utilisateur->can(Permissions::VOIR_PLAINTES) ? $this->compter($perimetre->appliquer(Plainte::query()), 'statut') : null,
+            'repartition' => $this->repartition($perimetre),
+            'evolution' => $this->evolution($perimetre),
             'aTraiter' => $this->aTraiter($utilisateur, $perimetre),
             'regions' => $utilisateur->niveau() === User::NIVEAU_CENTRAL ? Region::with(['provinces' => fn ($q) => $q->orderBy('nom')])->orderBy('nom')->get() : collect(),
         ]);
@@ -78,33 +78,33 @@ class DashboardController extends Controller
         return match ($niveau) {
             User::NIVEAU_PROVINCE => [
                 ['libelle' => 'En constitution', 'valeur' => $n(Oev::ETAT_BROUILLON), 'icone' => 'bi-folder2-open', 'couleur' => 'primary',
-                    'aide' => 'dossiers à compléter', 'route' => ['oevs.index', ['etat' => Oev::ETAT_BROUILLON]], 'permission' => 'constituer dossiers'],
+                    'aide' => 'dossiers à compléter', 'route' => ['oevs.index', ['etat' => Oev::ETAT_BROUILLON]], 'permission' => Permissions::CONSTITUER_DOSSIERS],
                 ['libelle' => 'Prêts à soumettre', 'valeur' => $this->oevs($perimetre)->etat(Oev::ETAT_BROUILLON)->dossierComplet()->count(), 'icone' => 'bi-send-check', 'couleur' => 'success',
-                    'aide' => 'complets, à soumettre au DR', 'route' => ['oevs.index', ['etat' => Oev::ETAT_BROUILLON]], 'permission' => 'constituer dossiers'],
+                    'aide' => 'complets, à soumettre au DR', 'route' => ['oevs.index', ['etat' => Oev::ETAT_BROUILLON]], 'permission' => Permissions::CONSTITUER_DOSSIERS],
                 ['libelle' => 'Non conformes', 'valeur' => $n(Oev::ETAT_NON_CONFORME), 'icone' => 'bi-exclamation-octagon', 'couleur' => 'danger',
-                    'aide' => 'renvoyés par le DR, à corriger', 'route' => ['oevs.index', ['etat' => Oev::ETAT_NON_CONFORME]], 'permission' => 'constituer dossiers'],
+                    'aide' => 'renvoyés par le DR, à corriger', 'route' => ['oevs.index', ['etat' => Oev::ETAT_NON_CONFORME]], 'permission' => Permissions::CONSTITUER_DOSSIERS],
                 ['libelle' => 'Chez le DR', 'valeur' => $n(Oev::ETAT_SOUMIS, Oev::ETAT_COMPLEMENT), 'icone' => 'bi-hourglass-split', 'couleur' => 'warning',
-                    'aide' => 'en cours de vérification', 'route' => ['oevs.index', ['etat' => Oev::ETAT_SOUMIS]], 'permission' => 'constituer dossiers'],
+                    'aide' => 'en cours de vérification', 'route' => ['oevs.index', ['etat' => Oev::ETAT_SOUMIS]], 'permission' => Permissions::CONSTITUER_DOSSIERS],
             ],
             User::NIVEAU_REGION => [
                 ['libelle' => 'À vérifier', 'valeur' => $n(Oev::ETAT_SOUMIS), 'icone' => 'bi-clipboard-check', 'couleur' => 'warning',
-                    'aide' => 'soumis par les DP', 'route' => ['oevs.validation', ['etat' => Oev::ETAT_SOUMIS]], 'permission' => 'valider dossiers'],
+                    'aide' => 'soumis par les DP', 'route' => ['oevs.validation', ['etat' => Oev::ETAT_SOUMIS]], 'permission' => Permissions::VALIDER_DOSSIERS],
                 ['libelle' => 'Compléments demandés', 'valeur' => $n(Oev::ETAT_COMPLEMENT), 'icone' => 'bi-arrow-return-left', 'couleur' => 'danger',
-                    'aide' => 'renvoyés par le niveau central', 'route' => ['oevs.validation', ['etat' => Oev::ETAT_COMPLEMENT]], 'permission' => 'valider dossiers'],
+                    'aide' => 'renvoyés par le niveau central', 'route' => ['oevs.validation', ['etat' => Oev::ETAT_COMPLEMENT]], 'permission' => Permissions::VALIDER_DOSSIERS],
                 ['libelle' => 'Validés', 'valeur' => $n(Oev::ETAT_VALIDE), 'icone' => 'bi-patch-check', 'couleur' => 'primary',
-                    'aide' => 'transmis au niveau central', 'route' => ['oevs.validation', ['etat' => Oev::ETAT_VALIDE]], 'permission' => 'valider dossiers'],
+                    'aide' => 'transmis au niveau central', 'route' => ['oevs.validation', ['etat' => Oev::ETAT_VALIDE]], 'permission' => Permissions::VALIDER_DOSSIERS],
                 ['libelle' => 'Chez les DP', 'valeur' => $perimetre->appliquer(Oev::etat(Oev::ETAT_BROUILLON, Oev::ETAT_NON_CONFORME))->count(), 'icone' => 'bi-folder2-open', 'couleur' => 'success',
                     'aide' => 'en constitution ou en correction', 'route' => null, 'permission' => null],
             ],
             default => [
                 ['libelle' => 'À intégrer', 'valeur' => $n(Oev::ETAT_VALIDE), 'icone' => 'bi-person-check', 'couleur' => 'warning',
-                    'aide' => 'dossiers validés par les DR', 'route' => ['oevs.integration', ['etat' => Oev::ETAT_VALIDE]], 'permission' => 'intégrer OEV'],
+                    'aide' => 'dossiers validés par les DR', 'route' => ['oevs.integration', ['etat' => Oev::ETAT_VALIDE]], 'permission' => Permissions::INTEGRER_OEV],
                 ['libelle' => 'Compléments en attente', 'valeur' => $n(Oev::ETAT_COMPLEMENT), 'icone' => 'bi-arrow-return-left', 'couleur' => 'primary',
-                    'aide' => 'renvoyés aux DR', 'route' => ['oevs.integration', ['etat' => Oev::ETAT_COMPLEMENT]], 'permission' => 'intégrer OEV'],
+                    'aide' => 'renvoyés aux DR', 'route' => ['oevs.integration', ['etat' => Oev::ETAT_COMPLEMENT]], 'permission' => Permissions::INTEGRER_OEV],
                 ['libelle' => 'OEV intégrés', 'valeur' => $n(Oev::ETAT_INTEGRE), 'icone' => 'bi-people', 'couleur' => 'success',
-                    'aide' => 'enfants pris en charge', 'route' => ['oevs.liste', []], 'permission' => 'voir OEV'],
+                    'aide' => 'enfants pris en charge', 'route' => ['oevs.liste', []], 'permission' => Permissions::VOIR_OEV],
                 ['libelle' => 'Nouvelles plaintes', 'valeur' => $perimetre->appliquer(Plainte::where('statut', Plainte::NOUVELLE))->count(), 'icone' => 'bi-chat-text', 'couleur' => 'danger',
-                    'aide' => 'plaintes et avis à examiner', 'route' => ['admin.plaintes.index', ['statut' => Plainte::NOUVELLE]], 'permission' => 'voir plaintes'],
+                    'aide' => 'plaintes et avis à examiner', 'route' => ['admin.plaintes.index', ['statut' => Plainte::NOUVELLE]], 'permission' => Permissions::VOIR_PLAINTES],
             ],
         };
     }
@@ -125,38 +125,51 @@ class DashboardController extends Controller
     }
 
     /** Chiffres par localité du niveau inférieur (régions, provinces ou communes), les plus actives en premier. */
-    private function repartition(Perimetre $perimetre, bool $avecSignalements): Collection
+    private function repartition(Perimetre $perimetre): Collection
     {
         $colonne = $perimetre->colonneDetail();
         $enCours = $this->compter($this->oevs($perimetre)->where('statut_dossier', '!=', Oev::ETAT_INTEGRE), $colonne);
         $integres = $this->compter($this->oevs($perimetre)->etat(Oev::ETAT_INTEGRE), $colonne);
-        $signalements = $avecSignalements ? $this->compter($perimetre->appliquer(Signalement::query()), $colonne) : collect();
 
         return $perimetre->localitesDetail()
             ->map(fn ($nom, $id) => [
                 'nom' => $nom,
                 'enCours' => $enCours[$id] ?? 0,
                 'integres' => $integres[$id] ?? 0,
-                'signalements' => $signalements[$id] ?? 0,
             ])
-            ->sortByDesc(fn ($ligne) => $ligne['integres'] + $ligne['enCours'] + $ligne['signalements'])
+            ->sortByDesc(fn ($ligne) => $ligne['integres'] + $ligne['enCours'])
             ->values();
     }
 
-    /** Signalements reçus et OEV intégrés sur les derniers mois (mois en cours inclus). */
-    private function evolution(Perimetre $perimetre, bool $avecSignalements): Collection
+    /**
+     * OEV intégrés sur les derniers mois (mois en cours inclus) : un comptage par mois,
+     * en une seule requête (sum(case …) sur la période entière).
+     */
+    private function evolution(Perimetre $perimetre): Collection
     {
-        return collect(range(self::MOIS_AFFICHES - 1, 0))->map(function (int $decalage) use ($perimetre, $avecSignalements) {
+        $mois = collect(range(self::MOIS_AFFICHES - 1, 0))->map(function (int $decalage) {
             $debut = Carbon::now()->locale('fr')->startOfMonth()->subMonthsNoOverflow($decalage);
-            $periode = [$debut, $debut->copy()->endOfMonth()];
 
-            return [
-                'mois' => ucfirst($debut->translatedFormat('M')),
-                'moisComplet' => ucfirst($debut->translatedFormat('F Y')),
-                'signalements' => $avecSignalements ? $perimetre->appliquer(Signalement::whereBetween('created_at', $periode))->count() : 0,
-                'integres' => $this->oevs($perimetre)->whereBetween('integre_at', $periode)->count(),
-            ];
+            return ['debut' => $debut, 'periode' => [$debut, $debut->copy()->endOfMonth()]];
         });
+        $parMois = function (Builder $requete, string $colonne) use ($mois): array {
+            $colonnes = [];
+            $liaisons = [];
+            foreach ($mois as $i => $m) {
+                $colonnes[] = "sum(case when {$colonne} between ? and ? then 1 else 0 end) as m{$i}";
+                array_push($liaisons, ...$m['periode']);
+            }
+
+            return (array) $requete->whereBetween($colonne, [$mois->first()['periode'][0], $mois->last()['periode'][1]])
+                ->toBase()->selectRaw(implode(', ', $colonnes), $liaisons)->first();
+        };
+        $integres = $parMois($this->oevs($perimetre), 'integre_at');
+
+        return $mois->map(fn (array $m, int $i) => [
+            'mois' => ucfirst($m['debut']->translatedFormat('M')),
+            'moisComplet' => ucfirst($m['debut']->translatedFormat('F Y')),
+            'integres' => (int) ($integres["m{$i}"] ?? 0),
+        ]);
     }
 
     /** Dossiers qui attendent une action de l'utilisateur : l'état prioritaire d'abord, puis les plus anciens. */
@@ -168,13 +181,22 @@ class DashboardController extends Controller
             default => [[Oev::ETAT_VALIDE], 'verifie_at'],
         };
 
-        return $this->oevs($perimetre)
-            ->etat(...$etats)
-            ->with(['province', 'commune'])
-            ->withCount('documents')
-            ->orderByRaw('case when statut_dossier = ? then 0 else 1 end', [$etats[0]])
-            ->orderBy($date)
-            ->limit(5)
-            ->get();
+        // Un état après l'autre (le prioritaire d'abord), chacun lu dans l'ordre de l'index (état, date) :
+        // même résultat qu'un tri sur « état prioritaire, puis date », sans trier tous les dossiers de l'état
+        $dossiers = collect();
+        foreach ($etats as $etat) {
+            if ($dossiers->count() >= self::A_TRAITER) {
+                break;
+            }
+            $dossiers = $dossiers->merge($this->oevs($perimetre)
+                ->etat($etat)
+                ->with(['province', 'commune'])
+                ->withCount('documents')
+                ->orderBy($date)
+                ->limit(self::A_TRAITER - $dossiers->count())
+                ->get());
+        }
+
+        return $dossiers;
     }
 }

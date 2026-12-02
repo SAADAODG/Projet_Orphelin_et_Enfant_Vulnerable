@@ -2,22 +2,40 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\JournalActivite;
 use App\Models\Oev;
 use App\Models\Region;
+use App\Services\Parrainage\FichiersExtraction;
+use App\Support\Montant;
 use App\Support\Perimetre;
 use Carbon\CarbonInterface;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * « Filtrage et extraction » : recherche multicritère dans les dossiers enfants / OEV et export CSV.
+ * « Filtrage et extraction » : recherche multicritère dans les dossiers enfants / OEV et export Excel ou PDF
+ * des données choisies.
  * Chaque utilisateur ne voit que les dossiers de sa zone, à l'étape où il intervient (Oev::visiblesPar).
  */
 class ExtractionController extends Controller
 {
     private const PAR_PAGE = 25;
+
+    /** Données cochées par défaut dans la fenêtre d'extraction. */
+    public const COLONNES_PAR_DEFAUT = [
+        'Code OEV', 'Nom', 'Prénom(s)', 'Sexe', 'Âge', 'Statut OEV', 'Région', 'Province', 'Commune',
+        'Parent / tuteur', 'Téléphone du tuteur', 'Situation scolaire',
+    ];
+
+    public function __construct(private readonly FichiersExtraction $fichiers)
+    {
+    }
 
     /** Filtres à choix unique : champ => liste des valeurs autorisées. */
     private static function listes(): array
@@ -26,11 +44,11 @@ class ExtractionController extends Controller
             'statut_dossier' => Oev::ETATS,
             'statut' => Oev::STATUTS,
             'sexe' => Oev::SEXES,
-            'groupe_population' => Oev::GROUPES_POPULATION,
-            'lieu_de_vie' => Oev::LIEUX_DE_VIE,
+            'groupe_population' => Oev::groupesPopulation(),
+            'lieu_de_vie' => Oev::lieuxDeVie(),
             'mere_vivante' => Oev::PARENT_VIVANT,
             'pere_vivant' => Oev::PARENT_VIVANT,
-            'tuteur_lien' => Oev::LIENS_TUTEUR,
+            'tuteur_lien' => Oev::liensTuteur(),
             'source_revenu' => Oev::SOURCES_REVENU,
             'niveau_revenu' => Oev::NIVEAUX,
             'logement' => Oev::LOGEMENTS,
@@ -77,7 +95,7 @@ class ExtractionController extends Controller
              sum(case when sexe = 'M' then 1 else 0 end) as garcons,
              sum(case when statut in ('orphelin_pere', 'orphelin_mere', 'orphelin_double') then 1 else 0 end) as orphelins,
              sum(case when situation_scolaire = 'scolarise' then 1 else 0 end) as scolarises,
-             sum(case when handicap = 1 then 1 else 0 end) as handicap"
+             sum(case when handicap then 1 else 0 end) as handicap"
         )->first();
 
         return view('extraction.index', [
@@ -87,61 +105,140 @@ class ExtractionController extends Controller
             'nbFiltres' => count(array_filter($filtres, fn ($v, $cle) => ! in_array($cle, ['tri', 'date_champ'], true) && $v !== null && $v !== '', ARRAY_FILTER_USE_BOTH)),
             'listes' => self::listes(),
             'localites' => Perimetre::pour($request->user())->filtrerArborescence(Region::arborescence()),
+            'groupesColonnes' => $this->groupesColonnes(),
         ]);
     }
 
-    /** Export CSV (séparateur « ; », UTF-8 avec BOM : s'ouvre directement dans Excel) des dossiers filtrés. */
-    public function export(Request $request): StreamedResponse
+    /**
+     * Export Excel ou PDF des dossiers filtrés, avec les colonnes cochées par l'utilisateur.
+     * Le PDF est limité (mise en page) : au-delà, l'export Excel est proposé. Chaque export est tracé.
+     */
+    public function export(Request $request): Response|StreamedResponse|RedirectResponse
     {
-        $requete = $this->requete($request, $this->lireFiltres($request))
-            ->with(['region', 'province', 'commune', 'village', 'lieuNaissanceCommune', 'lieuProvenanceCommune']);
-        $colonnes = $this->colonnesExport();
+        $disponibles = $this->colonnesExport();
+        $donnees = $request->validate(
+            ['format' => ['required', Rule::in(['xlsx', 'pdf'])], 'colonnes' => ['required', 'array']],
+            ['colonnes.required' => 'Cochez au moins une donnée à extraire.'],
+        );
+        // Ordre de la fiche conservé, quel que soit l'ordre des cases cochées
+        $colonnes = array_intersect_key($disponibles, array_flip((array) $donnees['colonnes']));
+        if (! $colonnes) {
+            return back()->with('error', 'Cochez au moins une donnée à extraire.');
+        }
 
-        return response()->streamDownload(function () use ($requete, $colonnes) {
-            $sortie = fopen('php://output', 'w');
-            fwrite($sortie, "\xEF\xBB\xBF");
-            fputcsv($sortie, array_keys($colonnes), ';');
-            foreach ($requete->lazy(500) as $oev) {
-                fputcsv($sortie, array_map(fn (callable $valeur) => $valeur($oev), $colonnes), ';');
-            }
-            fclose($sortie);
-        }, 'extraction-oev-' . now()->format('Y-m-d-His') . '.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        FichiersExtraction::prevoirGrosFichier();
+        $filtres = $this->lireFiltres($request);
+        $requete = $this->requete($request, $filtres);
+        $relations = ['region', 'province', 'commune', 'village', 'lieuNaissanceCommune', 'lieuProvenanceCommune'];
+        $total = (clone $requete)->count();
+        if ($refus = $this->refusTaille($donnees['format'], $total, count($colonnes))) {
+            return back()->with('error', $refus);
+        }
+
+        $utilisateur = $request->user();
+        JournalActivite::consigner('extraction.oev', null, "Extraction de {$total} dossier(s) OEV ({$donnees['format']})", [
+            'filtres' => array_filter($filtres, fn ($v) => $v !== null && $v !== ''),
+            'colonnes' => array_keys($colonnes),
+            'lignes' => $total,
+            'format' => $donnees['format'],
+        ]);
+
+        $entete = [
+            'titre' => 'Extraction des dossiers OEV',
+            'lignes' => [
+                Perimetre::pour($utilisateur)->libelle() . " · {$total} dossier(s)",
+                'Extraite le ' . now()->format('d/m/Y à H:i') . " par {$utilisateur->name}",
+            ],
+        ];
+        $nom = 'extraction-oev-' . now()->format('Y-m-d-His') . '.' . $donnees['format'];
+
+        // Excel : dossiers lus par paquets au fil de l'écriture (l'ordre du tri est conservé)
+        return $donnees['format'] === 'pdf'
+            ? $this->fichiers->listePdf($requete->with($relations)->get(), $colonnes, $entete, $nom)
+            : $this->fichiers->listeExcel(FichiersExtraction::dansLOrdre($requete, $relations), $colonnes, $entete, $nom, 'Dossiers OEV');
+    }
+
+    /** Limites mesurées (voir FichiersExtraction) : au-delà, le fichier n'est pas produit et le motif est renvoyé. */
+    private function refusTaille(string $format, int $total, int $nbColonnes): ?string
+    {
+        $max = $format === 'pdf' ? FichiersExtraction::PDF_LIGNES_MAX : FichiersExtraction::lignesExcelMax($nbColonnes);
+        if ($total <= $max) {
+            return null;
+        }
+
+        return Montant::nombre($total) . ' dossiers correspondent aux filtres : ' . match ($format) {
+            'pdf' => 'le PDF est limité à ' . Montant::nombre($max) . ' lignes. Exportez en Excel ou affinez les filtres.',
+            default => "avec {$nbColonnes} donnée(s) cochée(s), l’export Excel est limité à " . Montant::nombre($max) . ' lignes. Affinez les filtres ou cochez moins de données.',
+        };
+    }
+
+    /**
+     * Données proposées à l'extraction, regroupées comme la fiche de l'enfant.
+     * Les colonnes non classées ici apparaissent dans « Autres ».
+     *
+     * @return array<string, array<int, string>> groupe => libellés de colonnes
+     */
+    public function groupesColonnes(): array
+    {
+        $groupes = [
+            'Dossier' => ['Code OEV', 'N° de dossier', 'État du dossier', 'Constitué le', 'Soumis au DR le', 'Intégré le'],
+            'Identité' => ['Nom', 'Prénom(s)', 'Sexe', 'Date de naissance', 'Âge', 'Lieu de naissance', 'Nationalité', 'Acte de naissance', 'N° acte de naissance', 'Statut OEV', 'Groupe de population'],
+            'Localité' => ['Région', 'Province', 'Commune', 'Village / ville', 'Quartier', 'Lieu de provenance'],
+            'Parents et tuteur' => ['Mère', 'Mère vivante', 'Décès de la mère', 'Père', 'Père vivant', 'Décès du père', 'Qui s’occupe de l’enfant', 'Parent / tuteur', 'Téléphone du tuteur', 'CNIB du tuteur', 'Prêt à continuer', 'Lieu de vie'],
+            'Situation et santé' => ['Vulnérabilités', 'Handicap', 'Type de handicap', 'Maladie', 'Source de revenu', 'Niveau de revenu', 'Logement'],
+            'Scolarité et formation' => ['Situation scolaire', 'Niveau d’étude', 'Classe précédente', 'Moyenne annuelle', 'Appréciation', 'Établissement actuel', 'Public / privé', 'Classe actuelle', 'Frais de scolarité (FCFA)', 'Performances', 'Formation professionnelle'],
+            'Suivi du cas' => ['Date d’identification', 'Identifié par', 'Priorité', 'Gestionnaire du cas', 'Tél. du gestionnaire'],
+        ];
+        $disponibles = array_keys($this->colonnesExport());
+        $groupes = array_map(fn (array $libelles) => array_values(array_intersect($libelles, $disponibles)), $groupes);
+        $autres = array_values(array_diff($disponibles, array_merge(...array_values($groupes))));
+
+        return array_filter($groupes + ['Autres' => $autres]);
     }
 
     /** Filtres de la requête, limités aux valeurs connues (toute autre valeur est ignorée). */
     private function lireFiltres(Request $request): array
     {
-        $texte = fn (string $cle) => trim((string) $request->query($cle)) ?: null;
-        $entier = fn (string $cle) => is_numeric($request->query($cle)) ? max(0, (int) $request->query($cle)) : null;
-        $date = function (string $cle) use ($request) {
-            $valeur = (string) $request->query($cle);
-
-            return preg_match('/^\d{4}-\d{2}-\d{2}$/', $valeur) ? $valeur : null;
-        };
-
-        $filtres = ['q' => $texte('q')];
+        $filtres = ['q' => trim((string) $request->query('q')) ?: null];
         foreach (['region_id', 'province_id', 'commune_id'] as $cle) {
-            $filtres[$cle] = $entier($cle) ?: null;
+            $filtres[$cle] = self::entier($request, $cle) ?: null;
         }
-        foreach (self::listes() as $cle => $liste) {
-            $valeur = (string) $request->query($cle);
-            $filtres[$cle] = array_key_exists($valeur, $liste) ? $valeur : null;
+        $listes = self::listes() + ['vulnerabilite' => Oev::vulnerabilites(), 'type_handicap' => Oev::TYPES_HANDICAP];
+        foreach ($listes as $cle => $liste) {
+            $filtres[$cle] = self::valeurConnue($request, $cle, $liste);
         }
-        $vulnerabilite = (string) $request->query('vulnerabilite');
-        $filtres['vulnerabilite'] = array_key_exists($vulnerabilite, Oev::VULNERABILITES) ? $vulnerabilite : null;
-        $handicap = (string) $request->query('type_handicap');
-        $filtres['type_handicap'] = array_key_exists($handicap, Oev::TYPES_HANDICAP) ? $handicap : null;
         foreach (self::OUI_NON as $cle) {
             $filtres[$cle] = in_array($request->query($cle), ['0', '1'], true) ? $request->query($cle) : null;
         }
-        $filtres['age_min'] = $entier('age_min');
-        $filtres['age_max'] = $entier('age_max');
-        $filtres['date_champ'] = array_key_exists((string) $request->query('date_champ'), self::DATES) ? $request->query('date_champ') : 'integre_at';
-        $filtres['date_du'] = $date('date_du');
-        $filtres['date_au'] = $date('date_au');
-        $filtres['tri'] = array_key_exists((string) $request->query('tri'), self::TRIS) ? $request->query('tri') : 'recent';
+        $filtres['age_min'] = self::entier($request, 'age_min');
+        $filtres['age_max'] = self::entier($request, 'age_max');
+        $filtres['date_champ'] = self::valeurConnue($request, 'date_champ', self::DATES, 'integre_at');
+        $filtres['date_du'] = self::date($request, 'date_du');
+        $filtres['date_au'] = self::date($request, 'date_au');
+        $filtres['tri'] = self::valeurConnue($request, 'tri', self::TRIS, 'recent');
 
         return $filtres;
+    }
+
+    /** Valeur du paramètre si elle fait partie de la liste, sinon $defaut. */
+    private static function valeurConnue(Request $request, string $cle, array $liste, ?string $defaut = null): ?string
+    {
+        $valeur = (string) $request->query($cle);
+
+        return array_key_exists($valeur, $liste) ? $valeur : $defaut;
+    }
+
+    private static function entier(Request $request, string $cle): ?int
+    {
+        return is_numeric($request->query($cle)) ? max(0, (int) $request->query($cle)) : null;
+    }
+
+    /** Date au format AAAA-MM-JJ, sinon null. */
+    private static function date(Request $request, string $cle): ?string
+    {
+        $valeur = (string) $request->query($cle);
+
+        return preg_match('/^\d{4}-\d{2}-\d{2}$/', $valeur) ? $valeur : null;
     }
 
     private function requete(Request $request, array $f): Builder
@@ -157,9 +254,10 @@ class ExtractionController extends Controller
         foreach (self::OUI_NON as $cle) {
             $requete->when($f[$cle] !== null, fn ($q) => $q->where($cle, $f[$cle] === '1'));
         }
-        // Listes enregistrées en JSON (["orphelin","precarite"]) : on cherche la valeur entre guillemets
-        $requete->when($f['vulnerabilite'], fn ($q, $v) => $q->where('vulnerabilites', 'like', '%"' . $v . '"%'));
-        $requete->when($f['type_handicap'], fn ($q, $v) => $q->where('types_handicap', 'like', '%"' . $v . '"%'));
+        // Listes enregistrées en JSON (["orphelin","precarite"]) : on cherche la valeur entre guillemets,
+        // dans la colonne lue comme texte (PostgreSQL refuse LIKE sur une colonne json)
+        $requete->when($f['vulnerabilite'], fn ($q, $v) => $q->whereRaw('CAST(vulnerabilites AS TEXT) LIKE ?', ['%"' . $v . '"%']));
+        $requete->when($f['type_handicap'], fn ($q, $v) => $q->whereRaw('CAST(types_handicap AS TEXT) LIKE ?', ['%"' . $v . '"%']));
 
         // Âge en années révolues
         $requete->when($f['age_min'] !== null, fn ($q) => $q->whereDate('date_naissance', '<=', now()->subYears($f['age_min'])));
@@ -171,7 +269,7 @@ class ExtractionController extends Controller
         $requete->when($f['q'], function ($q, $terme) {
             $q->where(function ($q) use ($terme) {
                 foreach (['code', 'numero_dossier', 'nom', 'prenom', 'nom_tuteur', 'prenom_tuteur', 'mere_nom', 'pere_nom', 'etablissement_actuel', 'quartier'] as $champ) {
-                    $q->orWhere($champ, 'like', "%{$terme}%");
+                    $q->orWhereLike($champ, "%{$terme}%");
                 }
                 $q->ouLocaliteContient("%{$terme}%");
             });
@@ -188,9 +286,9 @@ class ExtractionController extends Controller
     /** Colonnes du fichier exporté : libellé => valeur pour un dossier. */
     private function colonnesExport(): array
     {
-        $date = fn (?CarbonInterface $d) => $d?->format('d/m/Y') ?? '';
-        $ouiNon = fn ($v) => $v === null ? '' : ($v ? 'Oui' : 'Non');
-        $lib = fn (string $champ, array $liste) => fn (Oev $o) => $o->{$champ} === null ? '' : ($liste[$o->{$champ}] ?? $o->{$champ});
+        $date = self::jour(...);
+        $ouiNon = self::ouiNon(...);
+        $lib = self::libelle(...);
         $multi = fn (string $champ, array $liste) => fn (Oev $o) => implode(', ', $o->libelles($champ, $liste));
 
         return [
@@ -200,18 +298,18 @@ class ExtractionController extends Controller
             'Nom' => fn (Oev $o) => $o->nom,
             'Prénom(s)' => fn (Oev $o) => $o->prenom,
             'Sexe' => $lib('sexe', Oev::SEXES),
-            'Date de naissance' => fn (Oev $o) => $date($o->date_naissance) . ($o->date_naissance_estimee ? ' (estimée)' : ''),
+            'Date de naissance' => fn (Oev $o) => self::dateDeNaissance($o),
             'Âge' => fn (Oev $o) => $o->age(),
             'Lieu de naissance' => fn (Oev $o) => $o->lieuDeNaissance() ?? '',
             'Nationalité' => fn (Oev $o) => $o->nationalite ?? '',
             'Acte de naissance' => fn (Oev $o) => $ouiNon($o->a_acte_naissance),
             'N° acte de naissance' => fn (Oev $o) => $o->numero_acte_naissance ?? '',
             'Statut OEV' => $lib('statut', Oev::STATUTS),
-            'Groupe de population' => $lib('groupe_population', Oev::GROUPES_POPULATION),
+            'Groupe de population' => $lib('groupe_population', Oev::groupesPopulation()),
             'Région' => fn (Oev $o) => $o->region?->nom ?? '',
             'Province' => fn (Oev $o) => $o->province?->nom ?? '',
             'Commune' => fn (Oev $o) => $o->commune?->nom ?? '',
-            'Village / secteur' => fn (Oev $o) => $o->village?->nom ?? '',
+            'Village / ville' => fn (Oev $o) => $o->village?->nom ?? '',
             'Quartier' => fn (Oev $o) => $o->quartier ?? '',
             'Lieu de provenance' => fn (Oev $o) => $o->lieuDeProvenance() ?? '',
             'Mère' => fn (Oev $o) => trim($o->mere_nom . ' ' . $o->mere_prenoms),
@@ -220,30 +318,30 @@ class ExtractionController extends Controller
             'Père' => fn (Oev $o) => trim($o->pere_nom . ' ' . $o->pere_prenoms),
             'Père vivant' => $lib('pere_vivant', Oev::PARENT_VIVANT),
             'Décès du père' => fn (Oev $o) => $date($o->pere_date_deces),
-            'Qui s’occupe de l’enfant' => $lib('tuteur_lien', Oev::LIENS_TUTEUR),
+            'Qui s’occupe de l’enfant' => $lib('tuteur_lien', Oev::liensTuteur()),
             'Parent / tuteur' => fn (Oev $o) => trim($o->nom_tuteur . ' ' . $o->prenom_tuteur),
             'Téléphone du tuteur' => fn (Oev $o) => $o->contact_tuteur ?? '',
             'CNIB du tuteur' => fn (Oev $o) => $o->tuteur_cnib ?? '',
             'Prêt à continuer' => fn (Oev $o) => $ouiNon($o->tuteur_pret_continuer),
-            'Lieu de vie' => $lib('lieu_de_vie', Oev::LIEUX_DE_VIE),
-            'Vulnérabilités' => $multi('vulnerabilites', Oev::VULNERABILITES),
+            'Lieu de vie' => $lib('lieu_de_vie', Oev::lieuxDeVie()),
+            'Vulnérabilités' => $multi('vulnerabilites', Oev::vulnerabilites()),
             'Handicap' => fn (Oev $o) => $ouiNon($o->handicap),
             'Type de handicap' => $multi('types_handicap', Oev::TYPES_HANDICAP),
-            'Maladie' => fn (Oev $o) => $o->maladie_chronique ? ($o->maladie_nom ?: 'Oui') : $ouiNon($o->maladie_chronique),
+            'Maladie' => self::maladie(...),
             'Source de revenu' => $lib('source_revenu', Oev::SOURCES_REVENU),
             'Niveau de revenu' => $lib('niveau_revenu', Oev::NIVEAUX),
             'Logement' => $lib('logement', Oev::LOGEMENTS),
             'Situation scolaire' => $lib('situation_scolaire', Oev::SITUATIONS_SCOLAIRES),
             'Niveau d’étude' => $lib('niveau_etude', Oev::NIVEAUX_ETUDE),
             'Classe précédente' => $lib('classe_precedente', Oev::toutesLesClasses()),
-            'Moyenne annuelle' => fn (Oev $o) => $o->moyenne_annuelle !== null ? str_replace('.', ',', (string) $o->moyenne_annuelle) . ' / ' . Oev::baremeMoyenne($o->classe_precedente) : '',
+            'Moyenne annuelle' => self::moyenne(...),
             'Appréciation' => $lib('appreciation', Oev::APPRECIATIONS),
             'Établissement actuel' => fn (Oev $o) => $o->etablissement_actuel ?? '',
             'Public / privé' => $lib('type_etablissement', Oev::TYPES_ETABLISSEMENT),
             'Classe actuelle' => $lib('classe', Oev::toutesLesClasses()),
             'Frais de scolarité (FCFA)' => fn (Oev $o) => $o->frais_scolarite ?? '',
             'Performances' => $lib('performance_scolaire', Oev::PERFORMANCES_SCOLAIRES),
-            'Formation professionnelle' => fn (Oev $o) => $o->formation_professionnelle ? ($o->formation_filiere ?: 'Oui') : $ouiNon($o->formation_professionnelle),
+            'Formation professionnelle' => self::formation(...),
             'Date d’identification' => fn (Oev $o) => $date($o->date_identification),
             'Identifié par' => $lib('identifie_par', Oev::IDENTIFIE_PAR),
             'Priorité' => $lib('niveau_priorite', Oev::NIVEAUX),
@@ -253,5 +351,48 @@ class ExtractionController extends Controller
             'Soumis au DR le' => fn (Oev $o) => $date($o->soumis_at),
             'Intégré le' => fn (Oev $o) => $date($o->integre_at),
         ];
+    }
+
+    private static function jour(?CarbonInterface $d): string
+    {
+        return $d?->format('d/m/Y') ?? '';
+    }
+
+    private static function ouiNon(mixed $v): string
+    {
+        return match (true) {
+            $v === null => '',
+            (bool) $v => 'Oui',
+            default => 'Non',
+        };
+    }
+
+    /** Colonne affichant le libellé du code enregistré dans $champ (le code lui-même s'il n'est pas dans la liste). */
+    private static function libelle(string $champ, array $liste): Closure
+    {
+        return fn (Oev $o) => $o->{$champ} === null ? '' : ($liste[$o->{$champ}] ?? $o->{$champ});
+    }
+
+    private static function dateDeNaissance(Oev $o): string
+    {
+        return self::jour($o->date_naissance) . ($o->date_naissance_estimee ? ' (estimée)' : '');
+    }
+
+    /** Nom de la maladie s'il est connu, sinon Oui / Non. */
+    private static function maladie(Oev $o): string
+    {
+        return $o->maladie_chronique && $o->maladie_nom ? $o->maladie_nom : self::ouiNon($o->maladie_chronique);
+    }
+
+    /** « 12,5 / 20 » : barème selon la classe de l'année précédente. */
+    private static function moyenne(Oev $o): string
+    {
+        return $o->moyenne_annuelle !== null ? str_replace('.', ',', (string) $o->moyenne_annuelle) . ' / ' . Oev::baremeMoyenne($o->classe_precedente) : '';
+    }
+
+    /** Filière suivie si elle est connue, sinon Oui / Non. */
+    private static function formation(Oev $o): string
+    {
+        return $o->formation_professionnelle && $o->formation_filiere ? $o->formation_filiere : self::ouiNon($o->formation_professionnelle);
     }
 }

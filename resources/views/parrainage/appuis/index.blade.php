@@ -15,13 +15,12 @@
       <div>
         <p class="eyebrow mb-1">Parrainage</p>
         <h1 class="h3 mb-1">Parrains</h1>
-        <p class="text-muted mb-0">Appuis apportés par les parrains aux OEV, année par année. Un OEV ne reçoit qu’un appui de même nature par an (RG-01).</p>
       </div>
     </div>
     @can('enregistrer appuis')
       <div class="heading-actions">
         <a class="btn btn-outline-secondary btn-sm" href="{{ route('parrainage.appuis.import') }}"><i class="bi bi-file-earmark-arrow-up" aria-hidden="true"></i> Importer (Excel)</a>
-        <a class="btn btn-primary btn-sm" href="{{ route('parrainage.appuis.create') }}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nouvel appui</a>
+        <button class="btn btn-primary btn-sm" type="button" data-bs-toggle="modal" data-bs-target="#nouvelAppuiModal"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nouvel appui</button>
       </div>
     @endcan
   </div>
@@ -46,19 +45,22 @@
           <i class="bi bi-search" aria-hidden="true"></i>
           <input class="form-control" type="search" name="q" value="{{ $filtres['q'] }}" placeholder="Code, nom ou prénom de l’OEV" aria-label="Rechercher un OEV">
         </div>
-        <select class="form-select" name="annee" aria-label="Filtrer par année" onchange="this.form.submit()">
+        <label class="visually-hidden" for="filtre-annee">Filtrer par année</label>
+        <select id="filtre-annee" class="form-select" name="annee" data-auto-submit>
           <option value="">Toutes les années</option>
           @foreach ($annees as $annee)
             <option value="{{ $annee }}" @selected($filtres['annee'] === $annee)>{{ $annee }}</option>
           @endforeach
         </select>
-        <select class="form-select" name="nature" aria-label="Filtrer par nature" onchange="this.form.submit()">
+        <label class="visually-hidden" for="filtre-nature">Filtrer par nature</label>
+        <select id="filtre-nature" class="form-select" name="nature" data-auto-submit>
           <option value="">Toutes les natures</option>
           @foreach ($natures as $nature)
             <option value="{{ $nature->id }}" @selected($filtres['nature'] === $nature->id)>{{ $nature->libelle }}</option>
           @endforeach
         </select>
-        <select class="form-select" name="parrain" aria-label="Filtrer par parrain" onchange="this.form.submit()">
+        <label class="visually-hidden" for="filtre-parrain">Filtrer par parrain</label>
+        <select id="filtre-parrain" class="form-select" name="parrain" data-auto-submit>
           <option value="">Tous les parrains</option>
           @foreach ($parrains as $id => $nom)
             <option value="{{ $id }}" @selected($filtres['parrain'] === $id)>{{ $nom }}</option>
@@ -121,4 +123,18 @@
     @endif
   </section>
 </div>
+
+@if ($formulaire)
+  {{-- Rouverte aussi après l'avertissement « appui de même nature déjà reçu » --}}
+  @include('parrainage._modale-creation', [
+    'id' => 'nouvelAppuiModal',
+    'titre' => 'Nouvel appui',
+    'icone' => 'bi-gift',
+    'action' => route('parrainage.appuis.store'),
+    'vue' => 'parrainage.appuis._form',
+    'donnees' => $formulaire,
+    'bouton' => 'Enregistrer l’appui',
+    'ouvrir' => old('_modale') === 'nouvelAppuiModal' || request()->boolean('nouveau'),
+  ])
+@endif
 @endsection

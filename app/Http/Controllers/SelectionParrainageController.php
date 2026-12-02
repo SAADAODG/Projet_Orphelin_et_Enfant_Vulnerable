@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\CloisonneParZone;
 use App\Models\BeneficiaireSession;
 use App\Models\Oev;
 use App\Models\Region;
@@ -10,7 +11,7 @@ use App\Services\Parrainage\ParrainageService;
 use App\Services\Parrainage\SelectionParrainage;
 use App\Services\Parrainage\TransitionSessionInvalide;
 use App\Support\Montant;
-use App\Support\Perimetre;
+use App\Support\Permissions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -22,6 +23,8 @@ use Illuminate\View\View;
  */
 class SelectionParrainageController extends Controller
 {
+    use CloisonneParZone;
+
     private const PAR_PAGE = 50;
 
     /** Au-delà, « tout ajouter » demande d'affiner les filtres. */
@@ -37,8 +40,8 @@ class SelectionParrainageController extends Controller
     {
         $session->load('quotas');
         $utilisateur = $request->user();
-        $perimetre = Perimetre::pour($utilisateur);
-        $gere = $utilisateur->can('gérer sessions parrainage');
+        $perimetre = $this->zone();
+        $gere = $utilisateur->can(Permissions::GERER_SESSIONS_PARRAINAGE);
         $modifiable = $gere && $session->parametresModifiables();
         // Tant que la liste est modifiable, on arrive sur tous les éligibles : les filtres ne font que réduire la liste
         $onglet = match ($request->query('onglet')) {
@@ -48,11 +51,24 @@ class SelectionParrainageController extends Controller
         };
         $filtres = $this->lireFiltres($request);
 
-        $lignes = $session->beneficiaires()
-            ->whereHas('oev', fn ($q) => $perimetre->appliquer($q))
-            ->with(['oev.region', 'oev.province', 'oev.commune', 'region'])
-            ->get();
-
+        // Liste de la session : comptée par la base, affichée page par page
+        // (seules PAR_PAGE lignes sont chargées, quelle que soit la taille de la liste)
+        $rechercheListe = trim((string) $request->query('recherche')) ?: null;
+        $lignes = fn () => $session->beneficiaires()
+            ->whereHas('oev', fn ($q) => $perimetre->appliquer($q)->when($rechercheListe, fn ($q, $terme) => $q->where(fn ($q) => $q
+                ->whereLike('code', "%{$terme}%")->orWhereLike('nom', "%{$terme}%")->orWhereLike('prenom', "%{$terme}%"))));
+        // Nombre et montant total de chaque liste (zone de l'utilisateur), en une requête
+        $totaux = $session->beneficiaires()->whereHas('oev', fn ($q) => $perimetre->appliquer($q))
+            ->selectRaw('statut, count(*) as nombre, coalesce(sum(montant_retenu), 0) as montant')
+            ->groupBy('statut')
+            ->get()
+            ->keyBy('statut');
+        $nbRetenus = (int) ($totaux[BeneficiaireSession::RETENU]->nombre ?? 0);
+        $retenus = $onglet === 'liste'
+            ? $lignes()->retenus()->with(['oev.region', 'oev.province', 'oev.commune', 'region'])
+                ->orderByDesc('score')->orderBy('id')
+                ->paginate(self::PAR_PAGE, ['*'], 'page_retenus')->withQueryString()
+            : null;
         // Tous les OEV intégrés de la zone sont listés ; les non éligibles le sont avec leur motif, sans pouvoir être ajoutés
         $eligibles = $onglet === 'eligibles'
             ? $this->selection->candidats($session, $filtres)
@@ -62,6 +78,8 @@ class SelectionParrainageController extends Controller
                 ->withQueryString()
             : null;
         $motifs = $eligibles ? $this->selection->motifsInegibilite($session, $eligibles->items()) : [];
+        // Compléments : montant déjà versé par l'État cette année (autres sessions), pour les OEV de la page
+        $dejaFinance = $eligibles ? $this->selection->dejaFinance($session, collect($eligibles->items())->pluck('id')->all()) : [];
         // Résultat du dernier parrainage, pour décider d'un nouveau
         $suivis = $eligibles ? $this->selection->derniersSuivis($eligibles->items()) : collect();
         // Coût estimé des éligibles correspondant aux filtres (ceux que « Tout ajouter » ajouterait)
@@ -77,15 +95,18 @@ class SelectionParrainageController extends Controller
             'onglet' => $onglet,
             'gere' => $gere,
             'modifiable' => $modifiable,
-            'retenus' => $lignes->where('statut', BeneficiaireSession::RETENU)->sortByDesc('score')->values(),
-            'attente' => $lignes->where('statut', BeneficiaireSession::ATTENTE)->sortBy('rang')->values(),
+            'retenus' => $retenus,
+            'nbRetenus' => $nbRetenus,
+            'montantRetenus' => (int) ($totaux[BeneficiaireSession::RETENU]->montant ?? 0),
+            'rechercheListe' => $rechercheListe,
             'eligibles' => $eligibles,
             'motifs' => $motifs,
+            'dejaFinance' => $dejaFinance,
             'suivis' => $suivis,
             'nbAjoutables' => $nbAjoutables,
             'estimation' => $estimation,
             'filtres' => $filtres,
-            'nbFiltres' => count(array_filter($filtres, fn ($v) => $v !== null && $v !== '')),
+            'nbFiltres' => count(array_filter($filtres, fn ($v) => $v !== null && $v !== '' && $v !== [])),
             'budget' => $budget,
             'regions' => Region::orderBy('nom')->get(['id', 'nom']),
             'localites' => $perimetre->filtrerArborescence(Region::arborescence()),
@@ -99,10 +120,32 @@ class SelectionParrainageController extends Controller
             return $refus;
         }
 
+        [$ids, $erreur] = $this->oevsAAjouter($request, $session);
+        if ($erreur === null) {
+            // Tout ou rien : un ajout qui dépasserait l'enveloppe ou un quota est refusé en entier
+            $compte = $this->selection->ajouter($session, $ids, $request->user());
+            $erreur = $compte['refus'] ? 'Aucun OEV ajouté : ' . $compte['refus'] : null;
+        }
+        if ($erreur !== null) {
+            return back()->with('error', $erreur);
+        }
+
+        return redirect()->route('parrainage.sessions.selection', $session)->with('success', $compte['retenus'] === 0
+            ? 'Aucun OEV ajouté : ils ne sont plus éligibles à cette session.'
+            : "{$compte['retenus']} OEV retenu(s) sur la liste de la session.");
+    }
+
+    /**
+     * OEV cochés, ou tous les éligibles correspondant aux filtres (« tout ajouter »).
+     *
+     * @return array{0: array<int, int>, 1: ?string} identifiants, message d'erreur éventuel
+     */
+    private function oevsAAjouter(Request $request, SessionParrainage $session): array
+    {
         if ($request->boolean('tous')) {
             $requete = $this->selection->eligibles($session, $this->lireFiltres($request));
             if ((clone $requete)->count() > self::AJOUT_MAX) {
-                return back()->with('error', 'Trop d’OEV correspondent à ces filtres (plus de ' . self::AJOUT_MAX . ') : affinez la recherche avant de tout ajouter.');
+                return [[], 'Trop d’OEV correspondent à ces filtres (plus de ' . self::AJOUT_MAX . ') : affinez la recherche avant de tout ajouter.'];
             }
             // Le tri par score (colonne calculée) est retiré : seuls les identifiants sont lus
             $ids = $requete->reorder()->pluck('oevs.id')->all();
@@ -110,31 +153,15 @@ class SelectionParrainageController extends Controller
             $ids = array_map('intval', (array) $request->input('oev_ids', []));
         }
 
-        if (! $ids) {
-            return back()->with('error', 'Cochez au moins un OEV à ajouter.');
-        }
-
-        $compte = $this->selection->ajouter($session, $ids, $request->user());
-
-        return redirect()->route('parrainage.sessions.selection', $session)->with('success', match (true) {
-            $compte['retenus'] + $compte['attente'] === 0 => 'Aucun OEV ajouté : ils ne sont plus éligibles à cette session.',
-            $compte['attente'] === 0 => "{$compte['retenus']} OEV retenu(s) sur la liste de la session.",
-            default => "{$compte['retenus']} OEV retenu(s) ; {$compte['attente']} placé(s) en liste d’attente (enveloppe ou quota atteint).",
-        });
+        return [$ids, $ids ? null : 'Cochez au moins un OEV à ajouter.'];
     }
 
-    /** Liste d'attente → liste de la session, ou correction des frais réels. */
+    /** Correction des frais réels d'un OEV de la liste. */
     public function modifier(Request $request, SessionParrainage $session, BeneficiaireSession $ligne): RedirectResponse
     {
         abort_unless((int) $ligne->session_parrainage_id === (int) $session->id, 404);
         if ($refus = $this->refuserSiFigee($session)) {
             return $refus;
-        }
-
-        if ($request->input('action') === 'retenir') {
-            $erreur = $this->selection->retenir($session, $ligne, $request->user());
-
-            return back()->with($erreur ? 'error' : 'success', $erreur ? 'Impossible : ' . $erreur : 'OEV retenu sur la liste de la session.');
         }
 
         $request->merge(['frais_reels' => Montant::normaliserSaisie($request->input('frais_reels'))]);
@@ -203,28 +230,36 @@ class SelectionParrainageController extends Controller
             ->with('error', "La session est « {$session->libelleEtat()} » : sa liste est figée.");
     }
 
-    /** Filtres de recherche des éligibles, limités aux valeurs connues. */
+    /**
+     * Filtres de recherche des éligibles, limités aux valeurs connues. Sauf la recherche, l'âge et
+     * l'éligibilité, chaque filtre accepte plusieurs valeurs (ex : plusieurs régions ou vulnérabilités).
+     */
     private function lireFiltres(Request $request): array
     {
         $choix = fn (string $cle, array $liste) => array_key_exists((string) $request->input($cle), $liste) ? (string) $request->input($cle) : null;
+        $plusieurs = fn (string $cle, array $liste) => array_values(array_unique(array_filter(
+            array_map('strval', (array) $request->input($cle, [])),
+            fn ($v) => array_key_exists($v, $liste),
+        )));
+        $identifiants = fn (string $cle) => array_values(array_unique(array_filter(array_map('intval', (array) $request->input($cle, [])))));
         $entier = fn (string $cle, int $max) => is_numeric($request->input($cle)) ? min($max, max(0, (int) $request->input($cle))) : null;
 
         return [
             'q' => trim((string) $request->input('q')) ?: null,
-            'type' => $choix('type', [SessionParrainage::TYPE_SCOLAIRE => 1, SessionParrainage::TYPE_FORMATION => 1]),
-            'region_id' => $entier('region_id', PHP_INT_MAX) ?: null,
-            'province_id' => $entier('province_id', PHP_INT_MAX) ?: null,
-            'commune_id' => $entier('commune_id', PHP_INT_MAX) ?: null,
-            'sexe' => $choix('sexe', Oev::SEXES),
+            'type' => $plusieurs('type', [SessionParrainage::TYPE_SCOLAIRE => 1, SessionParrainage::TYPE_FORMATION => 1]),
+            // Régions entières, ou seulement certaines provinces de ces régions
+            'regions' => $identifiants('regions'),
+            'provinces' => $identifiants('provinces'),
+            'sexe' => $plusieurs('sexe', Oev::SEXES),
             'age_min' => $entier('age_min', 25),
             'age_max' => $entier('age_max', 25),
-            'statut' => $choix('statut', Oev::STATUTS),
-            'vulnerabilite' => $choix('vulnerabilite', Oev::VULNERABILITES),
-            'handicap' => $choix('handicap', ['1' => 1, '0' => 1]),
-            'niveau_priorite' => $choix('niveau_priorite', Oev::NIVEAUX),
-            'scolarite' => $choix('scolarite', SelectionParrainage::SITUATIONS),
-            'niveau_etude' => $choix('niveau_etude', Oev::NIVEAUX_ETUDE),
-            'groupe_population' => $choix('groupe_population', Oev::GROUPES_POPULATION),
+            'statut' => $plusieurs('statut', Oev::STATUTS),
+            'vulnerabilite' => $plusieurs('vulnerabilite', Oev::vulnerabilites()),
+            'handicap' => $plusieurs('handicap', ['1' => 1, '0' => 1]),
+            'niveau_priorite' => $plusieurs('niveau_priorite', Oev::NIVEAUX),
+            'scolarite' => $plusieurs('scolarite', SelectionParrainage::SITUATIONS),
+            'niveau_etude' => $plusieurs('niveau_etude', Oev::NIVEAUX_ETUDE),
+            'groupe_population' => $plusieurs('groupe_population', Oev::groupesPopulation()),
             'eligibilite' => $choix('eligibilite', ['oui' => 1, 'non' => 1]),
         ];
     }

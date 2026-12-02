@@ -21,7 +21,7 @@
   <link rel="stylesheet" href="{{ asset('assets/css/public.css') }}">
   {{-- {!! !!} : la valeur vient de la liste fermée config/fonts.php, jamais d'une saisie libre.
        Doit venir après public.css, qui définit la valeur par défaut de --public-font. --}}
-  <style>:root { --public-font: {!! $siteSetting->police_public_config['family'] !!}; }</style>
+  <style nonce="{{ $cspNonce }}">:root { --public-font: {!! $siteSetting->police_public_config['family'] !!}; }</style>
   @stack('styles')
 </head>
 
@@ -31,7 +31,7 @@
     <div class="container px-3 px-lg-4">
       <a class="navbar-brand" href="{{ route('public.home') }}">
         <div class="brand-logo-icon bg-white p-1">
-          <img src="{{ asset('assets/images/armoiries-1000x1174.png') }}" alt="Armoiries Officielles" style="height: 36px; width: auto; object-fit: contain;">
+          <img src="{{ asset('assets/images/armoiries-240.png') }}" alt="Armoiries Officielles" style="height: 36px; width: auto; object-fit: contain;">
         </div>
         <div class="brand-text">
           <span class="brand-title">{{ Str::upper($siteSetting->ministere_tutelle ?? $siteSetting->nom_site) }}</span>
@@ -46,20 +46,10 @@
       </button>
 
       <div class="collapse navbar-collapse" id="publicNavbarContent">
-        <ul class="navbar-nav ms-auto mb-2 mb-lg-0 gap-1">
+        <ul class="navbar-nav public-nav ms-auto mb-2 mb-lg-0">
           <li class="nav-item">
             <a class="public-nav-link {{ request()->routeIs('public.home') ? 'active' : '' }}" href="{{ route('public.home') }}">
               <i class="bi bi-house-door"></i> Accueil
-            </a>
-          </li>
-          <li class="nav-item">
-            <a class="public-nav-link {{ request()->routeIs('public.signaler*') ? 'active' : '' }}" href="{{ route('public.signaler') }}">
-              <i class="bi bi-megaphone"></i> Signaler un OEV
-            </a>
-          </li>
-          <li class="nav-item">
-            <a class="public-nav-link {{ request()->routeIs('public.suivi') ? 'active' : '' }}" href="{{ route('public.suivi') }}">
-              <i class="bi bi-search"></i> Suivi du signalement
             </a>
           </li>
           <li class="nav-item">
@@ -89,7 +79,7 @@
       <div class="row g-4">
         <div class="col-12 col-lg-4">
           <div class="footer-brand d-flex align-items-center gap-2">
-            <img src="{{ asset('assets/images/armoiries-1000x1174.png') }}" alt="Armoiries du Burkina Faso" style="height: 38px; width: auto; object-fit: contain;">
+            <img src="{{ asset('assets/images/armoiries-240.png') }}" alt="Armoiries du Burkina Faso" style="height: 38px; width: auto; object-fit: contain;">
             <span>{{ $siteSetting->ministere_tutelle ?? $siteSetting->nom_site }}</span>
           </div>
           @if ($siteSetting->structure_description)

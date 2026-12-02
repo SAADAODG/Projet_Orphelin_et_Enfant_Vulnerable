@@ -2,10 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\Commune;
-use App\Models\Province;
-use App\Models\Region;
-use App\Models\Signalement;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -35,6 +31,8 @@ class NotificationsEtErreursTest extends TestCase
             Route::get('/test/erreur-page', fn () => throw new RuntimeException('panne'));
             Route::post('/test/erreur-formulaire', fn () => throw new RuntimeException('panne'));
             Route::post('/test/session-expiree', fn () => throw new TokenMismatchException());
+            // Action refusée par le code de l'application, avec un message rédigé pour l'utilisateur
+            Route::patch('/test/action-impossible', fn () => abort(422, 'Ce dossier a déjà été traité.'));
         });
     }
 
@@ -42,7 +40,7 @@ class NotificationsEtErreursTest extends TestCase
     {
         $this->actingAs($this->admin)->withSession(['success' => 'Enregistré.', 'error' => 'Échec.'])
             ->get(route('dashboard'))->assertOk()
-            ->assertSee('assets/vendors/sweetalert2/sweetalert2.all.min.js', false)
+            ->assertSee('assets/vendors/sweetalert2/sweetalert2.min.js', false)
             ->assertSee('assets/js/alertes.js', false)
             // L'erreur est affichée avant le succès
             ->assertSeeInOrder(['"type":"error"', '"type":"success"'], false);
@@ -75,21 +73,10 @@ class NotificationsEtErreursTest extends TestCase
 
     public function test_le_message_d_une_action_impossible_est_transmis(): void
     {
-        $region = Region::create(['nom' => 'Centre']);
-        $province = Province::create(['region_id' => $region->id, 'nom' => 'Kadiogo']);
-        $commune = Commune::create(['province_id' => $province->id, 'nom' => 'Ouagadougou']);
-        $signalement = Signalement::forceCreate([
-            'recepisse' => Signalement::genererRecepisse(), 'enfant_nom' => 'KABORE', 'enfant_prenom' => 'Awa', 'enfant_age' => 9,
-            'vulnerabilite' => 'orphelin', 'region_id' => $region->id, 'province_id' => $province->id, 'commune_id' => $commune->id,
-            'localite' => 'Secteur 1', 'declarant_nom' => 'D', 'declarant_prenom' => 'A', 'declarant_telephone' => '70000000',
-            'declarant_adresse' => 'Secteur 1', 'declarant_profession' => 'Commerçante', 'declarant_lien' => 'voisin',
-            'statut' => Signalement::REJETE,
-        ]);
-
-        $this->actingAs($this->admin)->from(route('admin.signalements.show', $signalement))
-            ->patch(route('admin.signalements.valider', $signalement))
-            ->assertRedirect(route('admin.signalements.show', $signalement))
-            ->assertSessionHas('warning', 'Ce signalement a déjà été traité.');
+        $this->actingAs($this->admin)->from(route('dashboard'))
+            ->patch('/test/action-impossible')
+            ->assertRedirect(route('dashboard'))
+            ->assertSessionHas('warning', 'Ce dossier a déjà été traité.');
     }
 
     public function test_une_session_expiree_ramene_au_formulaire_avec_la_saisie(): void
@@ -118,5 +105,19 @@ class NotificationsEtErreursTest extends TestCase
         $this->actingAs($this->admin)->get('/test/erreur-page')
             ->assertStatus(500)
             ->assertSee('Un problème est survenu');
+    }
+
+    public function test_la_maintenance_affiche_la_page_de_maintenance(): void
+    {
+        // Mode maintenance gardé en mémoire : le test ne crée pas storage/framework/down
+        config(['app.debug' => false, 'app.maintenance.driver' => 'cache', 'app.maintenance.store' => 'array']);
+        $this->app->maintenanceMode()->activate([]);
+
+        $this->get(route('public.home'))
+            ->assertStatus(503)
+            ->assertSee('Plateforme en maintenance')
+            ->assertSee('assets/css/style.css', false);
+        $this->actingAs($this->admin)->get(route('dashboard'))->assertStatus(503)->assertSee('Plateforme en maintenance');
+        $this->assertFileDoesNotExist(storage_path('framework/down'));
     }
 }

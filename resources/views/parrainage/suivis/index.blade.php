@@ -10,7 +10,7 @@
 
 @push('styles')
 <link rel="stylesheet" href="{{ asset('assets/css/oev.css') }}">
-<style>
+<style nonce="{{ $cspNonce }}">
   .suivi-filtres { display: flex; flex-wrap: wrap; gap: .5rem; }
   .suivi-filtres .form-select { width: auto; min-width: 9rem; }
   .suivi-form { background: var(--admin-surface-soft); border: 1px solid var(--admin-border); border-radius: 14px; padding: 1rem 1.1rem; }
@@ -96,14 +96,17 @@
           <input class="form-control" name="q" type="search" value="{{ $f['q'] }}" placeholder="Code OEV, nom, prénom…" aria-label="Rechercher un OEV parrainé">
         </div>
         <div class="suivi-filtres">
-          <select class="form-select" name="annee" aria-label="Année scolaire">
+          <label class="visually-hidden" for="filtre-annee">Année scolaire</label>
+          <select id="filtre-annee" class="form-select" name="annee">
             @foreach ($annees as $annee)<option value="{{ $annee }}" @selected($f['annee'] === $annee)>{{ $annee }}</option>@endforeach
           </select>
-          <select class="form-select" name="session" aria-label="Session">
+          <label class="visually-hidden" for="filtre-session">Session</label>
+          <select id="filtre-session" class="form-select" name="session">
             <option value="">Toutes les sessions</option>
             @foreach ($sessions as $s)<option value="{{ $s->id }}" @selected($f['session'] === $s->id)>Session n°{{ $s->numero }}</option>@endforeach
           </select>
-          <select class="form-select" name="type" aria-label="Type d’appui">
+          <label class="visually-hidden" for="filtre-type">Type d’appui</label>
+          <select id="filtre-type" class="form-select" name="type">
             <option value="">Tous les appuis</option>
             <option value="{{ SessionParrainage::TYPE_SCOLAIRE }}" @selected($f['type'] === SessionParrainage::TYPE_SCOLAIRE)>Scolaire</option>
             <option value="{{ SessionParrainage::TYPE_FORMATION }}" @selected($f['type'] === SessionParrainage::TYPE_FORMATION)>Formation professionnelle</option>
@@ -206,13 +209,13 @@
                         <div class="row g-3 align-items-end">
                           <div class="col-12 col-xl-auto">
                             <span class="form-label d-block">Résultat de l’année <span class="text-danger">*</span></span>
-                            <div class="btn-group flex-wrap" role="group" aria-label="Résultat">
+                            <fieldset class="btn-group flex-wrap" aria-label="Résultat">
                               @foreach (SuiviParrainage::resultatsPour($ligne->type_appui) as $code => $libelle)
                                 <input type="radio" class="btn-check" name="resultat" id="r-{{ $ligne->id }}-{{ $code }}" value="{{ $code }}" autocomplete="off"
                                        @checked($valeur('resultat', $suivi?->resultat) === $code) required>
                                 <label class="btn btn-outline-{{ SuiviParrainage::COULEURS[$code] ?? 'secondary' }}" for="r-{{ $ligne->id }}-{{ $code }}">{{ $libelle }}</label>
                               @endforeach
-                            </div>
+                            </fieldset>
                           </div>
                           @if ($formation)
                             <div class="col-sm-6 col-xl-3" data-insertion @if ($valeur('resultat', $suivi?->resultat) !== 'achevee') hidden @endif>
@@ -245,13 +248,13 @@
                             {{-- L'année prochaine : indépendante du résultat (un admis peut partir en formation professionnelle) --}}
                             <div class="col-12 col-xl-auto">
                               <span class="form-label d-block">L’année prochaine <span class="text-danger">*</span></span>
-                              <div class="btn-group flex-wrap" role="group" aria-label="L’année prochaine">
+                              <fieldset class="btn-group flex-wrap" aria-label="L’année prochaine">
                                 @foreach (SuiviParrainage::ORIENTATIONS as $code => $libelle)
                                   <input type="radio" class="btn-check" name="orientation" id="or-{{ $ligne->id }}-{{ $code }}" value="{{ $code }}" autocomplete="off"
                                          @checked($orientation === $code) required data-orientation>
                                   <label class="btn btn-outline-secondary" for="or-{{ $ligne->id }}-{{ $code }}">{{ $libelle }}</label>
                                 @endforeach
-                              </div>
+                              </fieldset>
                               {{-- Classe calculée : supérieure si admis, la même sinon --}}
                               <span class="d-block small text-primary fw-semibold mt-1" data-classe-auto @if ($orientation !== SuiviParrainage::ECOLE || ! $classeConnue) hidden @endif></span>
                             </div>
@@ -321,7 +324,7 @@
                           @endif
                           <div class="col-12 col-xl-auto">
                             <span class="form-label d-block">Nouveau parrainage ? <span class="text-danger">*</span></span>
-                            <div class="btn-group" role="group" aria-label="Recommandé pour un nouveau parrainage">
+                            <fieldset class="btn-group" aria-label="Recommandé pour un nouveau parrainage">
                               @php
                                 $reconduire = $valeur('a_reconduire', $suivi === null ? null : ($suivi->a_reconduire ? '1' : '0'));
                               @endphp
@@ -329,7 +332,7 @@
                               <label class="btn btn-outline-success" for="a-{{ $ligne->id }}-1">Recommandé</label>
                               <input type="radio" class="btn-check" name="a_reconduire" id="a-{{ $ligne->id }}-0" value="0" autocomplete="off" @checked((string) $reconduire === '0') data-reconduire>
                               <label class="btn btn-outline-secondary" for="a-{{ $ligne->id }}-0">Non</label>
-                            </div>
+                            </fieldset>
                           </div>
                           <div class="col-12 col-md">
                             <label class="form-label" for="o-{{ $ligne->id }}">Observation <span class="fw-normal">(facultatif)</span></label>
@@ -365,7 +368,7 @@
 @endsection
 
 @push('scripts')
-<script>
+<script nonce="{{ $cspNonce }}">
   document.addEventListener('DOMContentLoaded', function () {
     // Filtres appliqués automatiquement (listes : tout de suite ; recherche : après une pause de frappe)
     var filtres = document.getElementById('formFiltresSuivi');

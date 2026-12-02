@@ -9,8 +9,11 @@
 
 @push('styles')
 <link rel="stylesheet" href="{{ asset('assets/css/oev.css') }}">
-<style>
+<style nonce="{{ $cspNonce }}">
   .sel-filtres { border: 1px solid var(--admin-border); border-radius: 14px; padding: 1rem; background: var(--admin-surface-soft); }
+  .sel-multi-menu { min-width: 100%; max-height: 18rem; overflow-y: auto; }
+  .sel-multi-menu--large { min-width: 22rem; max-height: 24rem; }
+  .sel-provinces { margin: .1rem 0 .35rem 1.5rem; }
   .sel-filtres .form-label { font-size: .8rem; font-weight: 600; color: var(--admin-muted); margin-bottom: .2rem; }
   .sel-filtres [data-localite] { padding: .25rem 2rem .25rem .5rem; font-size: .875rem; }
   .sel-filtres [data-localite] + .invalid-feedback { display: none; }
@@ -26,7 +29,8 @@
 
 @php
   $f = $filtres;
-  $reste = $session->enveloppe - $budget['engage'];
+  // Sans enveloppe : pas de reste, le total des OEV retenus (et filtrés) est affiché
+  $reste = $session->aUneEnveloppe() ? $session->enveloppe - $budget['engage'] : null;
   $lesDeux = $session->type_appui === SessionParrainage::TYPE_LES_DEUX;
   $couvreScolaire = in_array(SessionParrainage::TYPE_SCOLAIRE, $session->naturesCouvertes(), true);
   $couvreFormation = in_array(SessionParrainage::TYPE_FORMATION, $session->naturesCouvertes(), true);
@@ -54,7 +58,7 @@
         <h1 class="h3 mb-1">{{ $session->description }}</h1>
         <p class="text-muted mb-0">
           <span class="badge rounded-pill text-bg-{{ $session->couleurEtat() }}">{{ $session->libelleEtat() }}</span>
-          · {{ $session->libelleTypeAppui() }} · plafond {{ Montant::fcfa($session->plafond_beneficiaire) }} par bénéficiaire
+          · {{ $session->libelleTypeAppui() }} · {{ $session->plafond_beneficiaire === null ? 'sans plafond' : 'plafond ' . Montant::fcfa($session->plafond_beneficiaire) . ' par bénéficiaire' }}
         </p>
       </div>
     </div>
@@ -62,9 +66,9 @@
       <a class="btn btn-outline-secondary btn-sm" href="{{ route('parrainage.sessions.index') }}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Sessions</a>
       @if ($modifiable)
         <form method="POST" action="{{ route('parrainage.sessions.selection.valider', $session) }}"
-              data-confirm="Valider la liste définitive ? {{ $retenus->count() }} OEV retenu(s) pour {{ Montant::fcfa($budget['engage']) }}. La liste, l’enveloppe et les quotas seront figés.">
+              data-confirm="Valider la liste définitive ? {{ $nbRetenus }} OEV retenu(s) pour {{ Montant::fcfa($budget['engage']) }}. La liste et les quotas seront figés.">
           @csrf
-          <button class="btn btn-success btn-sm" type="submit" @disabled($retenus->isEmpty())><i class="bi bi-patch-check" aria-hidden="true"></i> Valider la liste définitive</button>
+          <button class="btn btn-success btn-sm" type="submit" @disabled($nbRetenus === 0)><i class="bi bi-patch-check" aria-hidden="true"></i> Valider la liste définitive</button>
         </form>
       @endif
     </div>
@@ -77,14 +81,13 @@
   @endunless
 
   {{-- Budget --}}
-  {{-- Budget ; les cartes « retenus » et « liste d'attente » ouvrent la liste de la session --}}
+  {{-- Budget ; la carte « retenus » ouvre la liste de la session --}}
   <section class="row g-3 mt-1 oev-stats--compact" aria-label="Budget de la session">
     @foreach ([
-      ['bi-wallet2', 'Enveloppe', Montant::fcfa($session->enveloppe), '', null],
-      ['bi-cash-coin', 'Engagé (retenus)', Montant::fcfa($budget['engage']), '', null],
-      ['bi-piggy-bank', 'Reste disponible', Montant::fcfa($reste), $reste < 0 ? 'oev-stat--danger' : 'oev-stat--success', null],
-      ['bi-person-check', 'OEV retenus', $retenus->count(), 'oev-stat--info', route('parrainage.sessions.selection', ['session' => $session, 'onglet' => 'liste'])],
-      ['bi-hourglass-split', 'En liste d’attente', $attente->count(), 'oev-stat--warning', route('parrainage.sessions.selection', ['session' => $session, 'onglet' => 'liste']) . '#liste-attente'],
+      ['bi-wallet2', 'Enveloppe', $session->aUneEnveloppe() ? Montant::fcfa($session->enveloppe) : 'Non renseignée', '', null],
+      ['bi-cash-coin', $session->aUneEnveloppe() ? 'Engagé (retenus)' : 'Total des retenus', Montant::fcfa($budget['engage']), '', null],
+      ['bi-piggy-bank', 'Reste disponible', $reste === null ? '—' : Montant::fcfa($reste), $reste === null ? '' : ($reste < 0 ? 'oev-stat--danger' : 'oev-stat--success'), null],
+      ['bi-person-check', 'OEV retenus', $nbRetenus, 'oev-stat--info', route('parrainage.sessions.selection', ['session' => $session, 'onglet' => 'liste'])],
     ] as [$icone, $libelle, $valeur, $style, $url])
       <div class="col-6 col-md-4 col-xl">
         <{{ $url ? 'a' : 'div' }} class="oev-stat {{ $style }} {{ $url && $onglet === 'liste' ? 'is-active' : '' }}" @if ($url) href="{{ $url }}" @endif>
@@ -127,28 +130,37 @@
   <ul class="nav nav-pills mt-3 gap-2">
     <li class="nav-item">
       <a class="nav-link {{ $onglet === 'liste' ? 'active' : '' }}" href="{{ route('parrainage.sessions.selection', ['session' => $session, 'onglet' => 'liste']) }}">
-        <i class="bi bi-list-check" aria-hidden="true"></i> Liste de la session <span class="badge rounded-pill text-bg-light border ms-1">{{ $retenus->count() + $attente->count() }}</span>
+        <i class="bi bi-list-check" aria-hidden="true"></i> Liste de la session <span class="badge rounded-pill text-bg-light border ms-1">{{ $nbRetenus }}</span>
       </a>
     </li>
     @if ($session->parametresModifiables())
       <li class="nav-item">
         <a class="nav-link {{ $onglet === 'eligibles' ? 'active' : '' }}" href="{{ route('parrainage.sessions.selection', ['session' => $session, 'onglet' => 'eligibles']) }}">
-          <i class="bi bi-person-plus" aria-hidden="true"></i> Ajouter des OEV
+          <i class="bi bi-search" aria-hidden="true"></i> Rechercher et ajouter des OEV
         </a>
       </li>
     @endif
   </ul>
 
   @if ($onglet === 'liste')
-    {{-- ================= Liste de la session ================= --}}
+    {{-- ================= Liste de la session : page par page, recherche par code, nom ou prénom ================= --}}
+    @if ($nbRetenus > 0)
+      <form class="d-flex flex-wrap gap-2 mt-3" method="GET" action="{{ route('parrainage.sessions.selection', $session) }}" role="search">
+        <input type="hidden" name="onglet" value="liste">
+        <input class="form-control form-control-sm w-auto" type="search" name="recherche" value="{{ $rechercheListe }}" placeholder="Code OEV, nom ou prénom" aria-label="Rechercher dans la liste de la session">
+        <button class="btn btn-outline-secondary btn-sm" type="submit"><i class="bi bi-search" aria-hidden="true"></i> Rechercher</button>
+        @if ($rechercheListe)<a class="btn btn-link btn-sm" href="{{ route('parrainage.sessions.selection', ['session' => $session, 'onglet' => 'liste']) }}">Effacer</a>@endif
+      </form>
+    @endif
+
     <section class="panel mt-3">
       <div class="panel-header">
         <div>
-          <h2 class="h5 mb-1">OEV retenus <span class="badge rounded-pill text-bg-light border ms-1">{{ $retenus->count() }}</span></h2>
-          <p class="text-muted mb-0 small">Montant retenu : le plus petit des frais réels et du plafond ({{ Montant::fcfa($session->plafond_beneficiaire) }}) ; le plafond quand les frais ne sont pas renseignés.</p>
+          <h2 class="h5 mb-1">OEV retenus <span class="badge rounded-pill text-bg-light border ms-1">{{ $rechercheListe ? $retenus->total() . ' / ' : '' }}{{ $nbRetenus }}</span></h2>
+          <p class="text-muted mb-0 small">@if ($session->plafond_beneficiaire === null)Montant retenu : les frais réels (session sans plafond).@else Montant retenu : le plus petit des frais réels et du plafond ({{ Montant::fcfa($session->plafond_beneficiaire) }}) ; le plafond quand les frais ne sont pas renseignés.@endif</p>
         </div>
       </div>
-      @if ($retenus->isEmpty())
+      @if ($nbRetenus === 0)
         <div class="oev-vide">
           <div class="oev-vide-icone"><i class="bi bi-person-plus" aria-hidden="true"></i></div>
           <h3 class="h5">Aucun OEV retenu pour le moment</h3>
@@ -157,22 +169,13 @@
             <a class="btn btn-primary" href="{{ route('parrainage.sessions.selection', ['session' => $session, 'onglet' => 'eligibles']) }}"><i class="bi bi-person-plus" aria-hidden="true"></i> Ajouter des OEV</a>
           @endif
         </div>
+      @elseif ($retenus->isEmpty())
+        <p class="text-muted mb-0">Aucun OEV retenu ne correspond à « {{ $rechercheListe }} ».</p>
       @else
-        @include('parrainage.selection._lignes', ['lignes' => $retenus, 'statut' => BeneficiaireSession::RETENU])
+        @include('parrainage.selection._lignes', ['lignes' => $retenus, 'total' => $rechercheListe ? null : $montantRetenus])
+        @include('parrainage.selection._pagination', ['liste' => $retenus])
       @endif
     </section>
-
-    @if ($attente->isNotEmpty())
-      <section class="panel mt-3" id="liste-attente">
-        <div class="panel-header">
-          <div>
-            <h2 class="h5 mb-1">Liste d’attente <span class="badge rounded-pill text-bg-light border ms-1">{{ $attente->count() }}</span></h2>
-            <p class="text-muted mb-0 small">OEV hors enveloppe ou hors quota, par rang. Ils pourront être retenus si des fonds se libèrent (retrait d’un OEV, session de rattrapage, parrain).</p>
-          </div>
-        </div>
-        @include('parrainage.selection._lignes', ['lignes' => $attente, 'statut' => BeneficiaireSession::ATTENTE])
-      </section>
-    @endif
   @else
     {{-- ================= Recherche des éligibles ================= --}}
     <section class="panel mt-3">
@@ -185,11 +188,11 @@
             <input class="form-control form-control-sm" id="s-q" name="q" type="search" value="{{ $f['q'] }}" placeholder="Code OEV, nom, prénom, établissement…">
           </div>
           @if ($lesDeux)
-            <div class="col-sm-6 col-lg-2">{!! $select('type', 'Type d’appui', [SessionParrainage::TYPE_SCOLAIRE => 'Scolaire', SessionParrainage::TYPE_FORMATION => 'Formation'], $f['type']) !!}</div>
+            <div class="col-sm-6 col-lg-2">@include('parrainage.selection._filtre-multiple', ['nom' => 'type', 'label' => 'Type d’appui', 'options' => [SessionParrainage::TYPE_SCOLAIRE => 'Scolaire', SessionParrainage::TYPE_FORMATION => 'Formation'], 'valeurs' => $f['type']])</div>
           @endif
-          <div class="col-sm-6 col-lg-2">{!! $select('niveau_priorite', 'Priorité du cas', Oev::NIVEAUX, $f['niveau_priorite'], 'Toutes') !!}</div>
-          <div class="col-sm-6 col-lg-2">{!! $select('scolarite', 'Scolarité', $situations, $f['scolarite'], 'Toutes') !!}</div>
-          <div class="col-6 col-lg-2">{!! $select('sexe', 'Sexe', Oev::SEXES, $f['sexe']) !!}</div>
+          <div class="col-sm-6 col-lg-2">@include('parrainage.selection._filtre-multiple', ['nom' => 'niveau_priorite', 'label' => 'Priorité du cas', 'options' => Oev::NIVEAUX, 'valeurs' => $f['niveau_priorite'], 'tous' => 'Toutes'])</div>
+          <div class="col-sm-6 col-lg-2">@include('parrainage.selection._filtre-multiple', ['nom' => 'scolarite', 'label' => 'Scolarité', 'options' => $situations, 'valeurs' => $f['scolarite'], 'tous' => 'Toutes'])</div>
+          <div class="col-6 col-lg-2">@include('parrainage.selection._filtre-multiple', ['nom' => 'sexe', 'label' => 'Sexe', 'options' => Oev::SEXES, 'valeurs' => $f['sexe']])</div>
 
           <div class="col-6 col-lg-1">
             <label class="form-label" for="s-age_min">Âge min.</label>
@@ -199,19 +202,14 @@
             <label class="form-label" for="s-age_max">Âge max.</label>
             <input class="form-control form-control-sm" id="s-age_max" name="age_max" type="number" min="0" max="25" value="{{ $f['age_max'] }}">
           </div>
-          <div class="col-sm-6 col-lg-2">{!! $select('statut', 'Statut OEV', Oev::STATUTS, $f['statut']) !!}</div>
-          <div class="col-sm-6 col-lg-3">{!! $select('vulnerabilite', 'Vulnérabilité', Oev::VULNERABILITES, $f['vulnerabilite'], 'Toutes') !!}</div>
-          <div class="col-6 col-lg-1">{!! $select('handicap', 'Handicap', $ouiNon, $f['handicap']) !!}</div>
-          <div class="col-6 col-lg-2">{!! $select('niveau_etude', 'Niveau d’étude', Oev::NIVEAUX_ETUDE, $f['niveau_etude']) !!}</div>
-          <div class="col-sm-6 col-lg-2">{!! $select('groupe_population', 'Groupe de population', Oev::GROUPES_POPULATION, $f['groupe_population']) !!}</div>
+          <div class="col-sm-6 col-lg-2">@include('parrainage.selection._filtre-multiple', ['nom' => 'statut', 'label' => 'Statut OEV', 'options' => Oev::STATUTS, 'valeurs' => $f['statut']])</div>
+          <div class="col-sm-6 col-lg-3">@include('parrainage.selection._filtre-multiple', ['nom' => 'vulnerabilite', 'label' => 'Vulnérabilité', 'options' => Oev::vulnerabilites(), 'valeurs' => $f['vulnerabilite'], 'tous' => 'Toutes'])</div>
+          <div class="col-6 col-lg-1">@include('parrainage.selection._filtre-multiple', ['nom' => 'handicap', 'label' => 'Handicap', 'options' => $ouiNon, 'valeurs' => $f['handicap']])</div>
+          <div class="col-6 col-lg-2">@include('parrainage.selection._filtre-multiple', ['nom' => 'niveau_etude', 'label' => 'Niveau d’étude', 'options' => Oev::NIVEAUX_ETUDE, 'valeurs' => $f['niveau_etude']])</div>
+          <div class="col-sm-6 col-lg-2">@include('parrainage.selection._filtre-multiple', ['nom' => 'groupe_population', 'label' => 'Groupe de population', 'options' => Oev::groupesPopulation(), 'valeurs' => $f['groupe_population']])</div>
 
-          <div class="col-12">
-            @include('partials.localite-selects', [
-              'localites' => $localites,
-              'requis' => false,
-              'valeurs' => ['region_id' => $f['region_id'], 'province_id' => $f['province_id'], 'commune_id' => $f['commune_id']],
-              'colonnes' => ['region_id' => 'col-sm-4', 'province_id' => 'col-sm-4', 'commune_id' => 'col-sm-4'],
-            ])
+          <div class="col-sm-6 col-lg-4">
+            @include('parrainage.selection._filtre-localites', ['localites' => $localites, 'regions' => $f['regions'], 'provinces' => $f['provinces']])
           </div>
         </div>
         <div class="d-flex flex-wrap justify-content-end align-items-center gap-2 mt-2">
@@ -229,7 +227,7 @@
               <h2 class="h6 mb-1"><i class="bi bi-calculator me-1" aria-hidden="true"></i>Estimation du coût des {{ Montant::nombre($estimation['nombre']) }} OEV éligibles {{ $nbFiltres ? 'filtrés' : '' }}</h2>
               <p class="text-muted small mb-0">
                 Scolarisés : frais de scolarité de la fiche. Non scolarisés d’âge scolaire ({{ SelectionParrainage::AGE_SCOLAIRE_MIN }} à {{ SelectionParrainage::AGE_SCOLAIRE_MAX }} ans) et OEV en formation : montant estimatif saisi ci-dessous.
-                Montant pris en charge : frais plafonnés à {{ Montant::fcfa($session->plafond_beneficiaire) }}, le plafond quand les frais manquent.
+                @if ($session->plafond_beneficiaire === null)Montant pris en charge : les frais réels (session sans plafond).@else Montant pris en charge : frais plafonnés à {{ Montant::fcfa($session->plafond_beneficiaire) }}, le plafond quand les frais manquent.@endif
               </p>
             </div>
           </div>
@@ -295,10 +293,17 @@
                   <td class="text-end">{{ Montant::fcfa($estimation['frais']) }}</td>
                   <td class="text-end">{{ Montant::fcfa($estimation['pris_en_charge']) }}</td>
                 </tr>
-                <tr>
-                  <td colspan="3" class="text-end small">Reste disponible de l’enveloppe ({{ Montant::fcfa($reste) }}) après ajout de tous ces OEV</td>
-                  <td class="text-end fw-semibold {{ $reste - $estimation['pris_en_charge'] < 0 ? 'text-danger' : 'text-success' }}">{{ Montant::fcfa($reste - $estimation['pris_en_charge']) }}</td>
-                </tr>
+                @if ($reste !== null)
+                  <tr>
+                    <td colspan="3" class="text-end small">Reste disponible de l’enveloppe ({{ Montant::fcfa($reste) }}) après ajout de tous ces OEV</td>
+                    <td class="text-end fw-semibold {{ $reste - $estimation['pris_en_charge'] < 0 ? 'text-danger' : 'text-success' }}">{{ Montant::fcfa($reste - $estimation['pris_en_charge']) }}</td>
+                  </tr>
+                @else
+                  <tr>
+                    <td colspan="3" class="text-end small">Total des retenus après ajout de tous ces OEV (aucune enveloppe renseignée)</td>
+                    <td class="text-end fw-semibold">{{ Montant::fcfa($budget['engage'] + $estimation['pris_en_charge']) }}</td>
+                  </tr>
+                @endif
               </tfoot>
             </table>
           </div>
@@ -311,11 +316,14 @@
         </p>
         @if ($modifiable && $nbAjoutables)
           <form method="POST" action="{{ route('parrainage.sessions.selection.ajouter', $session) }}"
-                data-confirm="Ajouter les {{ $nbAjoutables }} OEV éligibles correspondant aux filtres (coût estimé : {{ Montant::fcfa($estimation['pris_en_charge']) }}) ? Ils seront retenus du besoin le plus urgent au moins urgent tant que l’enveloppe et les quotas le permettent, les autres iront en liste d’attente.">
+                data-confirm="Ajouter les {{ $nbAjoutables }} OEV éligibles correspondant aux filtres (coût estimé : {{ Montant::fcfa($estimation['pris_en_charge']) }}) ? {{ $session->aUneEnveloppe() || $session->quotas_actifs ? 'Ils seront tous retenus, ou aucun si le total dépasse l’enveloppe ou un quota.' : 'Ils seront tous retenus (aucune enveloppe renseignée).' }}">
             @csrf
             <input type="hidden" name="tous" value="1">
-            @foreach (array_filter($f, fn ($v) => $v !== null && $v !== '') as $cle => $valeur)
-              <input type="hidden" name="{{ $cle }}" value="{{ $valeur }}">
+            {{-- Mêmes filtres que la recherche, y compris les choix multiples --}}
+            @foreach (array_filter($f, fn ($v) => $v !== null && $v !== '' && $v !== []) as $cle => $valeur)
+              @foreach ((array) $valeur as $element)
+                <input type="hidden" name="{{ is_array($valeur) ? $cle . '[]' : $cle }}" value="{{ $element }}">
+              @endforeach
             @endforeach
             <button class="btn btn-outline-primary btn-sm" type="submit"><i class="bi bi-plus-square-dotted" aria-hidden="true"></i> Tout ajouter ({{ $nbAjoutables }})</button>
           </form>
@@ -344,6 +352,9 @@
                   @php
                     $type = SelectionParrainage::typePour($oev, $session);
                     ['frais' => $frais, 'estime' => $estime] = SelectionParrainage::fraisPour($oev, $session, $type);
+                    // Complément : l'État a déjà versé une partie des frais cette année (session précédente)
+                    $dejaVerse = $dejaFinance[$oev->id] ?? 0;
+                    $frais = SelectionParrainage::fraisRestants($frais, $dejaVerse);
                     $montantPrevu = BeneficiaireSession::montantPour($frais, $session->plafond_beneficiaire);
                     $motif = $motifs[$oev->id] ?? null;
                   @endphp
@@ -360,6 +371,7 @@
                     <td class="sel-wrap">
                       @include('parrainage._oev', ['oev' => $oev, 'detail' => '· ' . $oev->age() . ' ans', 'nouvelOnglet' => true])
                       @if ($motif)<span class="badge rounded-pill text-bg-secondary mt-1"><i class="bi bi-slash-circle me-1" aria-hidden="true"></i>Non éligible : {{ $motif }}</span>@endif
+                      @if ($dejaVerse && ! $motif)<span class="badge rounded-pill text-bg-warning mt-1" title="Frais supérieurs au plafond d’une session précédente de l’année"><i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Complément : {{ Montant::fcfa($dejaVerse) }} déjà versés</span>@endif
                       @if ($dernierSuivi = $suivis[$oev->id] ?? null)
                         <span class="d-block small mt-1 {{ $dernierSuivi->a_reconduire ? 'text-success' : 'text-danger' }}" title="{{ $dernierSuivi->observation }}">
                           <i class="bi bi-journal-check" aria-hidden="true"></i> Déjà parrainé : {{ $dernierSuivi->resume() }}
@@ -367,7 +379,7 @@
                       @endif
                     </td>
                     <td><span class="oev-statut oev-statut--{{ $oev->statut }}">{{ $oev->libelle('statut', Oev::STATUTS) }}</span></td>
-                    <td class="sel-wrap small">{{ implode(', ', $oev->libelles('vulnerabilites', Oev::VULNERABILITES)) ?: '—' }}</td>
+                    <td class="sel-wrap small">{{ implode(', ', $oev->libelles('vulnerabilites', Oev::vulnerabilites())) ?: '—' }}</td>
                     <td>{{ $oev->niveau_priorite ? Oev::NIVEAUX[$oev->niveau_priorite] : '—' }}</td>
                     <td class="small">{{ $oev->commune?->nom }} <span class="text-muted">· {{ $oev->province?->nom }}</span></td>
                     <td class="small">
@@ -395,7 +407,7 @@
                           <span class="d-block text-muted">{{ $estime ? 'montant estimatif non saisi' : 'frais non renseignés' }} : plafond</span>
                         @elseif ($estime)
                           <span class="d-block text-muted">montant estimatif</span>
-                        @elseif ($frais > $session->plafond_beneficiaire)
+                        @elseif ($session->plafond_beneficiaire !== null && $frais > $session->plafond_beneficiaire)
                           <span class="d-block text-muted">frais {{ Montant::fcfa($frais) }}, plafonnés</span>
                         @else
                           <span class="d-block text-muted">{{ $type === SessionParrainage::TYPE_FORMATION ? 'frais de formation' : 'frais de scolarité' }}</span>
@@ -410,10 +422,17 @@
           <div class="mt-3">{{ $eligibles->links() }}</div>
           @if ($modifiable)
             {{-- Coût des OEV cochés, recalculé à chaque case --}}
-            <div class="sel-coche d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2" data-reste="{{ $reste }}">
+            {{-- Enveloppe renseignée : la somme des OEV cochés ne peut pas la dépasser (bouton désactivé au-delà) --}}
+            <div class="sel-coche d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2"
+                 @if ($reste !== null) data-reste="{{ $reste }}" @else data-engage="{{ $budget['engage'] }}" @endif>
               <span class="small">
                 <strong data-nb-coches-texte>0</strong> OEV coché(s) · coût <strong data-cout-coches>0 FCFA</strong>
-                · reste après ajout <strong data-reste-coches>{{ Montant::fcfa($reste) }}</strong>
+                @if ($reste !== null)
+                  · reste après ajout <strong data-reste-coches>{{ Montant::fcfa($reste) }}</strong>
+                  <span class="d-block text-danger" data-depassement hidden>Le total coché dépasse le reste de l’enveloppe : décochez des OEV.</span>
+                @else
+                  · total des retenus après ajout <strong data-total-coches>{{ Montant::fcfa($budget['engage']) }}</strong>
+                @endif
               </span>
               <button class="btn btn-primary" type="submit" data-bouton-ajout disabled><i class="bi bi-person-plus" aria-hidden="true"></i> Ajouter à la session <span data-nb-coches>(0)</span></button>
             </div>
@@ -426,28 +445,36 @@
 @endsection
 
 @push('scripts')
-<script>
+<script nonce="{{ $cspNonce }}">
   document.addEventListener('DOMContentLoaded', function () {
     // Cases à cocher des éligibles : tout cocher, compteur du bouton d'ajout
     var formulaire = document.getElementById('formAjout');
     if (formulaire) {
       var cases = formulaire.querySelectorAll('[data-case-oev]');
       var bouton = formulaire.querySelector('[data-bouton-ajout]');
-      var barre = formulaire.querySelector('[data-reste]');
+      var barre = formulaire.querySelector('.sel-coche');
       var format = function (n) { return new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(n).replace(/ | /g, ' ') + ' FCFA'; };
       var maj = function () {
         var cochees = formulaire.querySelectorAll('[data-case-oev]:checked');
         var cout = 0;
         cochees.forEach(function (c) { cout += Number(c.dataset.montant) || 0; });
-        if (bouton) { bouton.disabled = cochees.length === 0; bouton.querySelector('[data-nb-coches]').textContent = '(' + cochees.length + ')'; }
+        var depasse = false;
         if (barre) {
-          var reste = Number(barre.dataset.reste) - cout;
           barre.querySelector('[data-nb-coches-texte]').textContent = cochees.length;
           barre.querySelector('[data-cout-coches]').textContent = format(cout);
-          var champReste = barre.querySelector('[data-reste-coches]');
-          champReste.textContent = format(reste);
-          champReste.classList.toggle('text-danger', reste < 0);
+          if (barre.dataset.reste !== undefined) {
+            // Enveloppe : pas de sélection au-delà du reste disponible
+            var reste = Number(barre.dataset.reste) - cout;
+            depasse = reste < 0;
+            var champReste = barre.querySelector('[data-reste-coches]');
+            champReste.textContent = format(reste);
+            champReste.classList.toggle('text-danger', depasse);
+            barre.querySelector('[data-depassement]').hidden = !depasse;
+          } else {
+            barre.querySelector('[data-total-coches]').textContent = format(Number(barre.dataset.engage) + cout);
+          }
         }
+        if (bouton) { bouton.disabled = cochees.length === 0 || depasse; bouton.querySelector('[data-nb-coches]').textContent = '(' + cochees.length + ')'; }
       };
       var tout = formulaire.querySelector('[data-tout-cocher]');
       if (tout) { tout.addEventListener('change', function () { cases.forEach(function (c) { c.checked = tout.checked; }); maj(); }); }
@@ -484,6 +511,7 @@
       var minuterie;
       formulaire.addEventListener('change', function (e) {
         if (!e.target.matches('input, select')) { return; }
+        if (e.target.closest('[data-multi]')) { e.target.closest('[data-multi]').dataset.modifie = '1'; return; }
         clearTimeout(minuterie);
         envoyerAuto(formulaire, e.target);
       });
@@ -501,6 +529,20 @@
         filtres.querySelectorAll('input, select').forEach(function (c) { if (!c.value) { c.disabled = true; } });
       });
       brancherAuto(filtres, 700);
+      filtres.querySelectorAll('[data-multi]').forEach(function (liste) {
+        liste.addEventListener('hidden.bs.dropdown', function () {
+          if (liste.dataset.modifie) { envoyerAuto(filtres, liste.querySelector('[data-bs-toggle]')); }
+        });
+      });
+      // Localité : les provinces d'une région ne se choisissent qu'une fois la région cochée
+      filtres.querySelectorAll('[data-region]').forEach(function (bloc) {
+        var region = bloc.querySelector('[data-region-case]');
+        var provinces = bloc.querySelector('[data-provinces]');
+        region.addEventListener('change', function () {
+          provinces.hidden = !region.checked;
+          provinces.querySelectorAll('input').forEach(function (c) { c.disabled = !region.checked; if (!region.checked) { c.checked = false; } });
+        });
+      });
     }
 
     // Montants estimatifs : enregistrés automatiquement

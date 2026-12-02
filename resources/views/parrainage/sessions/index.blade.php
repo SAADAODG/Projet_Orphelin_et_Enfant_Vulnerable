@@ -16,12 +16,11 @@
       <div>
         <p class="eyebrow mb-1">Parrainage</p>
         <h1 class="h3 mb-1">Sessions de parrainage</h1>
-        <p class="text-muted mb-0">Chaque session fixe l’enveloppe, le plafond par bénéficiaire et les règles de sélection d’une année scolaire.</p>
       </div>
     </div>
     @can('gérer sessions parrainage')
       <div class="heading-actions">
-        <a class="btn btn-primary btn-sm" href="{{ route('parrainage.sessions.create') }}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nouvelle session</a>
+        <button class="btn btn-primary btn-sm" type="button" data-bs-toggle="modal" data-bs-target="#nouvelleSessionModal"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nouvelle session</button>
       </div>
     @endcan
   </div>
@@ -33,19 +32,22 @@
         <p class="text-muted mb-0">Cliquez sur une session pour ouvrir sa fiche et la liste de ses OEV.</p>
       </div>
       <form class="d-flex flex-wrap gap-2" method="GET" action="{{ route('parrainage.sessions.index') }}">
-        <select class="form-select form-select-sm w-auto" name="annee" aria-label="Filtrer par année" onchange="this.form.submit()">
+        <label class="visually-hidden" for="filtre-annee">Filtrer par année</label>
+        <select id="filtre-annee" class="form-select form-select-sm w-auto" name="annee" data-auto-submit>
           <option value="">Toutes les années</option>
           @foreach ($annees as $annee)
             <option value="{{ $annee }}" @selected($filtres['annee'] === $annee)>{{ $annee }}</option>
           @endforeach
         </select>
-        <select class="form-select form-select-sm w-auto" name="type_appui" aria-label="Filtrer par type d’appui" onchange="this.form.submit()">
+        <label class="visually-hidden" for="filtre-type-appui">Filtrer par type d’appui</label>
+        <select id="filtre-type-appui" class="form-select form-select-sm w-auto" name="type_appui" data-auto-submit>
           <option value="">Tous les types</option>
           @foreach (SessionParrainage::TYPES_APPUI as $cle => $libelle)
             <option value="{{ $cle }}" @selected($filtres['type_appui'] === $cle)>{{ $libelle }}</option>
           @endforeach
         </select>
-        <select class="form-select form-select-sm w-auto" name="etat" aria-label="Filtrer par état" onchange="this.form.submit()">
+        <label class="visually-hidden" for="filtre-etat">Filtrer par état</label>
+        <select id="filtre-etat" class="form-select form-select-sm w-auto" name="etat" data-auto-submit>
           <option value="">Tous les états</option>
           @foreach (SessionParrainage::ETATS as $cle => $libelle)
             <option value="{{ $cle }}" @selected($filtres['etat'] === $cle)>{{ $libelle }}</option>
@@ -77,7 +79,7 @@
               <td class="fw-semibold">n°{{ $session->numero }}</td>
               <td class="oev-nom">{{ $session->description }}</td>
               <td>{{ $session->libelleTypeAppui() }}</td>
-              <td class="text-end text-nowrap">{{ Montant::fcfa($session->enveloppe) }}</td>
+              <td class="text-end text-nowrap">{{ $session->aUneEnveloppe() ? Montant::fcfa($session->enveloppe) : "—" }}</td>
               <td class="text-end">
                 <a class="text-decoration-none" href="{{ route('parrainage.sessions.selection', ['session' => $session, 'onglet' => 'liste']) }}">{{ Montant::nombre($session->nb_retenus) }}</a>
               </td>
@@ -111,10 +113,24 @@
     @endif
   </section>
 </div>
+
+@if ($formulaire)
+  @include('parrainage._modale-creation', [
+    'id' => 'nouvelleSessionModal',
+    'titre' => 'Nouvelle session',
+    'icone' => 'bi-calendar2-plus',
+    'action' => route('parrainage.sessions.store'),
+    'vue' => 'parrainage.sessions._form',
+    'donnees' => $formulaire,
+    'bouton' => 'Ouvrir la session',
+    'taille' => 'modal-xl',
+    'ouvrir' => old('_modale') === 'nouvelleSessionModal' || request()->boolean('nouveau'),
+  ])
+@endif
 @endsection
 
 @push('scripts')
-<script>
+<script nonce="{{ $cspNonce }}">
   // Toute la ligne ouvre la session (les boutons gardent leur action)
   document.querySelectorAll('.oev-liste tr[data-href]').forEach(function (ligne) {
     ligne.addEventListener('click', function (e) {

@@ -26,7 +26,9 @@
     Oev::ETAT_INTEGRE => 'oev-stat--success',
     Oev::ETAT_REJETE => 'oev-stat--rejete',
   ];
-  $filtreActif = $filtres['statut'] || $filtres['recherche'] !== '';
+  $filtreActif = $filtres['statut'] || $filtres['recherche'] !== '' || $filtres['region_id'];
+  // Localité choisie : conservée par les onglets d'état
+  $localiteChoisie = array_filter(['region_id' => $filtres['region_id'], 'province_id' => $filtres['province_id']]) + ($parametresVue ?? []);
   $cartes = collect($etats)->map(fn ($e) => ['cle' => $e, 'label' => Oev::ETATS[$e], 'valeur' => $compteurs[$e] ?? 0, 'icone' => $iconesEtats[$e], 'style' => $stylesEtats[$e]]);
   if ($carteTous) {
     $cartes->prepend(['cle' => null, 'label' => $carteTous, 'valeur' => $compteurs->sum(), 'icone' => 'bi-folder2-open', 'style' => '']);
@@ -38,7 +40,7 @@
   @foreach ($cartes as $carte)
     <div class="{{ $colonnes }}">
       <a class="oev-stat {{ $carte['style'] }} {{ $filtres['etat'] === $carte['cle'] ? 'is-active' : '' }}"
-         href="{{ route($route, ['etat' => $carte['cle'] ?? 'tous']) }}"
+         href="{{ route($route, ['etat' => $carte['cle'] ?? 'tous'] + $localiteChoisie) }}"
          @if ($filtres['etat'] === $carte['cle']) aria-current="true" @endif>
         <span class="oev-stat-icone"><i class="bi {{ $carte['icone'] }}" aria-hidden="true"></i></span>
         <span>
@@ -59,7 +61,7 @@
       </h2>
       <p class="text-muted mb-0">
         @if ($filtreActif)
-          Résultats filtrés — <a href="{{ route($route, array_filter(['etat' => $filtres['etat']])) }}" class="text-decoration-none">retirer les filtres</a>
+          Résultats filtrés — <a href="{{ route($route, array_filter(['etat' => $filtres['etat']]) + ($parametresVue ?? [])) }}" class="text-decoration-none">retirer les filtres</a>
         @else
           Cliquez sur un dossier pour ouvrir la fiche complète de l’enfant.
         @endif
@@ -69,11 +71,14 @@
 
   <form class="oev-toolbar" method="GET" action="{{ route($route) }}" role="search">
     @if ($filtres['etat'])<input type="hidden" name="etat" value="{{ $filtres['etat'] }}">@endif
+    @foreach ($parametresVue ?? [] as $cle => $valeur)<input type="hidden" name="{{ $cle }}" value="{{ $valeur }}">@endforeach
     <div class="oev-recherche">
       <i class="bi bi-search" aria-hidden="true"></i>
       <input class="form-control" name="q" type="search" value="{{ $filtres['recherche'] }}" placeholder="N° de dossier, code OEV, nom, prénom, tuteur, localité…" aria-label="Rechercher un dossier">
     </div>
-    <select class="form-select" name="statut" aria-label="Filtrer par statut de l’enfant" onchange="this.form.submit()">
+    @include('partials.filtre-localite', ['localites' => $localites, 'regionId' => $filtres['region_id'], 'provinceId' => $filtres['province_id']])
+    <label class="visually-hidden" for="filtre-statut">Filtrer par statut de l’enfant</label>
+    <select id="filtre-statut" class="form-select" name="statut" data-auto-submit>
       <option value="">Tous les statuts</option>
       @foreach (Oev::STATUTS as $cle => $label)
         <option value="{{ $cle }}" @selected($filtres['statut'] === $cle)>{{ $label }}</option>
@@ -108,7 +113,7 @@
           @foreach ($oevs as $oev)
             <tr data-href="{{ route('oevs.show', $oev) }}">
               <td>
-                <a class="oev-code text-decoration-none {{ $oev->code ? '' : 'oev-code--dossier' }}" href="{{ route('oevs.show', $oev) }}" aria-label="Ouvrir le dossier de {{ $oev->nomComplet() }}">{{ $oev->reference() }}</a>
+                <a class="oev-code text-decoration-none {{ $oev->code ? '' : 'oev-code--dossier' }}" href="{{ route('oevs.show', $oev) }}">{{ $oev->reference() }}<span class="visually-hidden"> : ouvrir le dossier de {{ $oev->nomComplet() }}</span></a>
               </td>
               <td>
                 <div class="d-flex align-items-center gap-3">
@@ -150,7 +155,7 @@
 </section>
 
 @push('scripts')
-<script>
+<script nonce="{{ $cspNonce }}">
   // Toute la ligne ouvre la fiche (la référence reste un vrai lien pour le clavier et le clic molette)
   document.querySelectorAll('.oev-liste tr[data-href]').forEach(function (ligne) {
     ligne.addEventListener('click', function (e) {

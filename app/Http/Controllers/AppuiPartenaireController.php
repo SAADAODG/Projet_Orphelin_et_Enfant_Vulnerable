@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\CloisonneParZone;
 use App\Models\AppuiPartenaire;
 use App\Models\JournalActivite;
 use App\Models\NatureAppui;
@@ -9,8 +10,9 @@ use App\Models\Oev;
 use App\Models\Parrain;
 use App\Models\User;
 use App\Services\Parrainage\ParrainageService;
+use App\Support\CelluleExcel;
 use App\Support\Montant;
-use Carbon\Carbon;
+use App\Support\Permissions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,7 +21,6 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use PhpOffice\PhpSpreadsheet\IOFactory;
-use PhpOffice\PhpSpreadsheet\Shared\Date as DateExcel;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -27,17 +28,18 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 /**
  * Module « Parrains », vue « Appuis enregistrés » : un parrain appuie un OEV pendant une année.
  * Le DP enregistre les appuis des OEV de sa province, le niveau central ceux de tout le pays ;
- * chacun ne voit que les appuis de sa zone. Contrôle RG-01 à la saisie et à l'import.
+ * chacun ne voit que les appuis de sa zone. Un seul appui de même nature par an, sauf confirmation avec motif.
  */
 class AppuiPartenaireController extends Controller
 {
+    use CloisonneParZone;
+
     /** Colonnes du modèle d'import, dans l'ordre. */
     private const COLONNES_IMPORT = [
         'code_oev' => 'Code OEV (ex : OEV-2026-0001)',
         'parrain_id' => 'N° du parrain (feuille « Parrains »)',
         'annee' => 'Année scolaire (ex : 2026-2027)',
         'nature' => 'Code nature (feuille « Natures »)',
-        'nature_precision' => 'Précision (nature « autre »)',
         'montant' => 'Montant FCFA (vide si en nature)',
         'date_debut' => 'Date de début (jj/mm/aaaa)',
         'date_fin' => 'Date de fin (jj/mm/aaaa)',
@@ -59,11 +61,11 @@ class AppuiPartenaireController extends Controller
         ];
 
         $appuis = AppuiPartenaire::with(['oev.commune', 'parrain', 'nature'])
-            ->dansLePerimetreDe($request->user())
+            ->tap(fn ($q) => $this->cloisonner($q, 'oev'))
             ->when($filtres['q'] !== '', fn ($q) => $q->whereHas('oev', fn ($q) => $q->where(fn ($q) => $q
-                ->where('code', 'like', "%{$filtres['q']}%")
-                ->orWhere('nom', 'like', "%{$filtres['q']}%")
-                ->orWhere('prenom', 'like', "%{$filtres['q']}%"))))
+                ->whereLike('code', "%{$filtres['q']}%")
+                ->orWhereLike('nom', "%{$filtres['q']}%")
+                ->orWhereLike('prenom', "%{$filtres['q']}%"))))
             ->when($filtres['annee'] !== '', fn ($q) => $q->where('annee', $filtres['annee']))
             ->when($filtres['nature'], fn ($q) => $q->where('nature_appui_id', $filtres['nature']))
             ->when($filtres['parrain'], fn ($q) => $q->where('parrain_id', $filtres['parrain']))
@@ -77,17 +79,25 @@ class AppuiPartenaireController extends Controller
             'annees' => AppuiPartenaire::distinct()->orderByDesc('annee')->pluck('annee'),
             'natures' => NatureAppui::actives()->get(),
             'parrains' => Parrain::orderBy('nom')->pluck('nom', 'id'),
+            // Fenêtre « Nouvel appui » (?oev=… : OEV déjà choisi, ex. depuis sa fiche)
+            'formulaire' => $request->user()->can(Permissions::ENREGISTRER_APPUIS) ? $this->donneesFormulaire($this->nouvelAppui($request)) : null,
         ]);
     }
 
-    public function create(Request $request): View
+    /** La création se fait dans une fenêtre de la liste des appuis. */
+    public function create(Request $request): RedirectResponse
     {
-        $oev = $request->integer('oev') ? $this->oevsSaisissables($request->user())->find($request->integer('oev')) : null;
+        return redirect()->route('parrainage.appuis.index', array_filter(['nouveau' => 1, 'oev' => $request->integer('oev') ?: null]));
+    }
 
-        return view('parrainage.appuis.create', $this->donneesFormulaire(new AppuiPartenaire([
+    private function nouvelAppui(Request $request): AppuiPartenaire
+    {
+        $oev = $request->integer('oev') ? $this->oevsSaisissables()->find($request->integer('oev')) : null;
+
+        return (new AppuiPartenaire([
             'annee' => SessionParrainageController::anneeScolaireCourante(),
             'oev_id' => $oev?->id,
-        ])->setRelation('oev', $oev)));
+        ]))->setRelation('oev', $oev);
     }
 
     public function store(Request $request): RedirectResponse
@@ -108,16 +118,16 @@ class AppuiPartenaireController extends Controller
             ->with('success', "Appui enregistré pour {$appui->oev->nomComplet()} ({$appui->oev->reference()}).");
     }
 
-    public function edit(Request $request, AppuiPartenaire $appui): View
+    public function edit(AppuiPartenaire $appui): View
     {
-        $this->verifierAcces($request->user(), $appui);
+        $this->verifierAcces($appui);
 
         return view('parrainage.appuis.edit', $this->donneesFormulaire($appui->load('oev')));
     }
 
     public function update(Request $request, AppuiPartenaire $appui): RedirectResponse
     {
-        $this->verifierAcces($request->user(), $appui);
+        $this->verifierAcces($appui);
         $donnees = $this->valider($request, $appui);
         if ($donnees instanceof RedirectResponse) {
             return $donnees;
@@ -142,12 +152,12 @@ class AppuiPartenaireController extends Controller
         }
 
         // Chaque mot doit se retrouver dans le code, le nom ou le prénom (« ouedraogo awa »)
-        $requete = $this->oevsSaisissables($request->user())->with('commune');
+        $requete = $this->oevsSaisissables()->with('commune');
         foreach (preg_split('/\s+/', $terme) as $mot) {
             $requete->where(fn ($q) => $q
-                ->where('code', 'like', "%{$mot}%")
-                ->orWhere('nom', 'like', "%{$mot}%")
-                ->orWhere('prenom', 'like', "%{$mot}%"));
+                ->whereLike('code', "%{$mot}%")
+                ->orWhereLike('nom', "%{$mot}%")
+                ->orWhereLike('prenom', "%{$mot}%"));
         }
 
         $oevs = $requete
@@ -167,9 +177,9 @@ class AppuiPartenaireController extends Controller
         $classeur = new Spreadsheet();
         $feuille = $classeur->getActiveSheet()->setTitle('Appuis');
         $feuille->fromArray([array_keys(self::COLONNES_IMPORT), array_values(self::COLONNES_IMPORT)]);
-        $feuille->getStyle('A1:J1')->getFont()->setBold(true);
-        $feuille->getStyle('A2:J2')->getFont()->setItalic(true)->getColor()->setRGB('6B7280');
-        foreach (range('A', 'J') as $colonne) {
+        $feuille->getStyle('A1:I1')->getFont()->setBold(true);
+        $feuille->getStyle('A2:I2')->getFont()->setItalic(true)->getColor()->setRGB('6B7280');
+        foreach (range('A', 'I') as $colonne) {
             $feuille->getColumnDimension($colonne)->setAutoSize(true);
         }
 
@@ -200,7 +210,7 @@ class AppuiPartenaireController extends Controller
     }
 
     /**
-     * Import Excel : chaque ligne est contrôlée comme une saisie unitaire (OEV de la zone, RG-01…).
+     * Import Excel : chaque ligne est contrôlée comme une saisie unitaire (OEV de la zone, appui de même nature déjà reçu…).
      * Les lignes valides sont enregistrées, les autres listées dans le rapport avec leur motif de rejet.
      */
     public function import(Request $request): RedirectResponse
@@ -249,7 +259,7 @@ class AppuiPartenaireController extends Controller
     /** @return true|array<int, string> true si la ligne est enregistrée, sinon les motifs de rejet */
     private function importerLigne(User $utilisateur, array $ligne): true|array
     {
-        $oev = $ligne['code_oev'] ? $this->oevsSaisissables($utilisateur)->where('code', $ligne['code_oev'])->first() : null;
+        $oev = $ligne['code_oev'] ? $this->oevsSaisissables()->where('code', $ligne['code_oev'])->first() : null;
         $nature = $ligne['nature'] ? NatureAppui::where('code', $ligne['nature'])->where('actif', true)->first() : null;
 
         $donnees = [
@@ -257,14 +267,13 @@ class AppuiPartenaireController extends Controller
             'parrain_id' => is_numeric($ligne['parrain_id']) ? (int) $ligne['parrain_id'] : $ligne['parrain_id'],
             'annee' => (string) $ligne['annee'],
             'nature_appui_id' => $nature?->id,
-            'nature_precision' => $ligne['nature_precision'] ?: null,
             'montant' => Montant::normaliserSaisie(is_numeric($ligne['montant']) ? (string) (int) $ligne['montant'] : $ligne['montant']),
-            'date_debut' => self::dateExcel($ligne['date_debut']),
-            'date_fin' => self::dateExcel($ligne['date_fin']),
+            'date_debut' => CelluleExcel::date($ligne['date_debut']),
+            'date_fin' => CelluleExcel::date($ligne['date_fin']),
             'observations' => $ligne['observations'] ?: null,
         ];
 
-        $validateur = Validator::make($donnees, $this->regles($nature), [
+        $validateur = Validator::make($donnees, $this->regles(), [
             'oev_id.required' => $ligne['code_oev']
                 ? "OEV « {$ligne['code_oev']} » introuvable, non intégré, désactivé ou hors de votre zone."
                 : 'Code OEV manquant.',
@@ -293,7 +302,7 @@ class AppuiPartenaireController extends Controller
     }
 
     /**
-     * Validation d'une saisie unitaire. Si l'OEV a déjà un appui de même nature cette année (RG-01),
+     * Validation d'une saisie unitaire. Si l'OEV a déjà un appui de même nature cette année,
      * le formulaire revient avec un avertissement : l'agent confirme en indiquant un motif.
      *
      * @return array|RedirectResponse données à enregistrer, ou retour au formulaire pour confirmation
@@ -303,9 +312,9 @@ class AppuiPartenaireController extends Controller
         $request->merge(['montant' => Montant::normaliserSaisie($request->input('montant'))]);
         $nature = NatureAppui::find($request->integer('nature_appui_id'));
 
-        $regles = $this->regles($nature, $appui);
+        $regles = $this->regles($appui);
         // L'OEV choisi doit être intégré et dans la zone de l'utilisateur
-        $regles['oev_id'][] = Rule::in($this->oevsSaisissables($request->user())->whereKey($request->integer('oev_id'))->pluck('id'));
+        $regles['oev_id'][] = Rule::in($this->oevsSaisissables()->whereKey($request->integer('oev_id'))->pluck('id'));
         $regles['motif_doublon'] = ['nullable', 'string', 'max:2000'];
 
         $donnees = $request->validate($regles, $this->messages());
@@ -320,12 +329,11 @@ class AppuiPartenaireController extends Controller
         }
 
         return collect($donnees)->except('motif_doublon')->all() + [
-            'nature_precision' => $nature?->code === NatureAppui::AUTRE ? ($donnees['nature_precision'] ?? null) : null,
             'motif_doublon' => $doublons ? $motif : null,
         ];
     }
 
-    private function regles(?NatureAppui $nature, ?AppuiPartenaire $appui = null): array
+    private function regles(?AppuiPartenaire $appui = null): array
     {
         return [
             'oev_id' => ['required', 'integer'],
@@ -333,14 +341,13 @@ class AppuiPartenaireController extends Controller
             'parrain_id' => ['required', 'integer', Rule::exists('parrains', 'id')->where(fn ($q) => $q
                 ->where('actif', true)
                 ->when($appui, fn ($q) => $q->orWhere('id', $appui->parrain_id)))],
-            'annee' => ['required', 'regex:/^\d{4}-\d{4}$/', function (string $attribut, $valeur, \Closure $echec) {
+            'annee' => ['required', 'regex:/^\d{4}-\d{4}$/', function (string $attribut, $valeur, \Closure $echec) { // NOSONAR : $attribut imposé par Laravel (règle de validation appelée avec ses 3 paramètres par position)
                 [$debut, $fin] = array_map('intval', explode('-', (string) $valeur) + [1 => 0]);
                 if ($fin !== $debut + 1) {
                     $echec('L’année scolaire doit couvrir deux années consécutives (ex : 2026-2027).');
                 }
             }],
             'nature_appui_id' => ['required', 'integer', Rule::exists('natures_appui', 'id')->where('actif', true)],
-            'nature_precision' => [Rule::requiredIf($nature?->code === NatureAppui::AUTRE), 'nullable', 'string', 'max:150'],
             'montant' => ['nullable', 'integer', 'min:0'],
             'date_debut' => ['nullable', 'date'],
             'date_fin' => ['nullable', 'date', 'after_or_equal:date_debut'],
@@ -357,21 +364,20 @@ class AppuiPartenaireController extends Controller
             'parrain_id.exists' => 'Parrain inconnu ou désactivé.',
             'annee.regex' => 'L’année scolaire s’écrit sous la forme 2026-2027.',
             'nature_appui_id.required' => 'Choisissez la nature de l’appui.',
-            'nature_precision.required' => 'Précisez la nature de l’appui.',
             'montant.integer' => 'Le montant doit être un nombre entier de FCFA.',
             'date_fin.after_or_equal' => 'La date de fin ne peut pas précéder la date de début.',
         ];
     }
 
-    /** OEV pour lesquels l'utilisateur peut enregistrer un appui : intégrés, non désactivés, dans sa zone. */
-    private function oevsSaisissables(User $utilisateur)
+    /** OEV pour lesquels l'utilisateur connecté peut enregistrer un appui : intégrés, non désactivés, dans sa zone. */
+    private function oevsSaisissables()
     {
-        return Oev::beneficiaires()->dansLePerimetreDe($utilisateur);
+        return $this->cloisonner(Oev::beneficiaires());
     }
 
-    private function verifierAcces(User $utilisateur, AppuiPartenaire $appui): void
+    private function verifierAcces(AppuiPartenaire $appui): void
     {
-        abort_unless(AppuiPartenaire::whereKey($appui->id)->dansLePerimetreDe($utilisateur)->exists(), 403);
+        $this->verifierZone($appui, 'oev', 'Cet appui concerne un OEV hors de votre zone.');
     }
 
     private function donneesFormulaire(AppuiPartenaire $appui): array
@@ -401,21 +407,5 @@ class AppuiPartenaireController extends Controller
             $appui->oev->reference(),
             $appui->annee,
         ), $details + array_filter(['motif_doublon' => $appui->motif_doublon]), $utilisateur);
-    }
-
-    /** Date d'une cellule Excel : nombre de série Excel ou texte jj/mm/aaaa ; invalide → renvoyée telle quelle (rejetée). */
-    private static function dateExcel(mixed $valeur): mixed
-    {
-        if ($valeur === null || $valeur === '') {
-            return null;
-        }
-        if (is_numeric($valeur)) {
-            return Carbon::instance(DateExcel::excelToDateTimeObject((float) $valeur))->toDateString();
-        }
-        try {
-            return Carbon::createFromFormat('!d/m/Y', (string) $valeur)->toDateString();
-        } catch (\Throwable) {
-            return $valeur;
-        }
     }
 }

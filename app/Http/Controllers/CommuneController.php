@@ -22,7 +22,7 @@ class CommuneController extends Controller
         $provinceId = $request->query('province_id');
 
         $communes = Commune::with('province.region')
-            ->when($search !== '', fn ($query) => $query->where('nom', 'like', "%{$search}%"))
+            ->when($search !== '', fn ($query) => $query->whereLike('nom', "%{$search}%"))
             ->when($provinceId, fn ($query) => $query->where('province_id', $provinceId))
             ->when($regionId && ! $provinceId, function ($query) use ($regionId) {
                 $query->whereHas('province', fn ($q) => $q->where('region_id', $regionId));
@@ -95,14 +95,15 @@ class CommuneController extends Controller
      */
     public function destroy(Commune $commune): RedirectResponse
     {
-        if ($commune->estUtiliseeParDesDossiers()) {
+        $motif = match (true) {
+            $commune->estUtiliseeParDesDossiers() => 'elle est utilisée par des signalements, plaintes ou OEV.',
+            $commune->aDesVillages() => 'des villages y sont rattachés.',
+            $commune->aDesEcoles() => 'des écoles y sont rattachées (Paramètres > Écoles).',
+            default => null,
+        };
+        if ($motif !== null) {
             return redirect()->route('localites.communes.index')
-                ->with('error', "Impossible de supprimer « {$commune->nom} » : elle est utilisée par des signalements, plaintes ou OEV.");
-        }
-
-        if ($commune->aDesVillages()) {
-            return redirect()->route('localites.communes.index')
-                ->with('error', "Impossible de supprimer « {$commune->nom} » : des villages y sont rattachés.");
+                ->with('error', "Impossible de supprimer « {$commune->nom} » : {$motif}");
         }
 
         $commune->delete();

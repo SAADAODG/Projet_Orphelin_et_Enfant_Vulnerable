@@ -1,18 +1,16 @@
 {{--
   Champs d'un appui. Variables : $appui, $parrains, $natures, $oevChoisi
-  Si l'OEV a déjà un appui de même nature cette année (session « doublons »), l'agent confirme avec un motif (RG-01).
+  Si l'OEV a déjà un appui de même nature cette année (session « doublons »), l'agent confirme avec un motif.
 --}}
-@use('App\Models\NatureAppui')
 @use('App\Support\Montant')
 @php
   $doublons = session('doublons', []);
   $montant = old('montant', $appui->montant);
-  $codeAutre = $natures->firstWhere('code', NatureAppui::AUTRE)?->id;
 @endphp
 
 @if ($doublons)
   <div class="alert alert-warning" role="alert">
-    <p class="fw-semibold mb-1"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i> Cet OEV a déjà un appui de même nature pour cette année (RG-01) :</p>
+    <p class="fw-semibold mb-1"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i> Cet OEV a déjà un appui de même nature pour cette année :</p>
     <ul class="mb-2">
       @foreach ($doublons as $doublon)
         <li>{{ $doublon }}</li>
@@ -34,16 +32,10 @@
     <input type="hidden" name="oev_id" value="{{ old('oev_id', $appui->oev_id) }}" data-oev-id>
     <input class="form-control @error('oev_id') is-invalid @enderror" id="recherche_oev" type="search" autocomplete="off"
            placeholder="Tapez le code, le nom ou le prénom de l’enfant" value="{{ $oevChoisi ? $oevChoisi->reference() . ' — ' . $oevChoisi->nomComplet() : '' }}"
-           aria-describedby="aide_oev" data-oev-saisie @disabled($appui->exists)>
+           data-oev-saisie @disabled($appui->exists)>
     @error('oev_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
-    <div class="form-text" id="aide_oev">
-      @if ($appui->exists)
-        L’OEV d’un appui enregistré ne change pas : en cas d’erreur, enregistrez un nouvel appui.
-      @else
-        Seuls les OEV intégrés et actifs de votre zone sont proposés.
-      @endif
-    </div>
-    <div class="list-group mt-1" data-oev-resultats role="listbox" aria-label="OEV trouvés"></div>
+    {{-- Résultats : boutons ordinaires (pas de role="listbox", réservé à des éléments role="option") --}}
+    <div class="list-group mt-1" data-oev-resultats></div>
   </div>
 
   <div class="col-sm-6">
@@ -64,18 +56,13 @@
 
   <div class="col-sm-6">
     <label class="form-label" for="nature_appui_id">Nature de l’appui <span class="text-danger">*</span></label>
-    <select class="form-select @error('nature_appui_id') is-invalid @enderror" id="nature_appui_id" name="nature_appui_id" required data-nature data-code-autre="{{ $codeAutre }}">
+    <select class="form-select @error('nature_appui_id') is-invalid @enderror" id="nature_appui_id" name="nature_appui_id" required>
       <option value="">Choisir…</option>
       @foreach ($natures as $nature)
         <option value="{{ $nature->id }}" @selected((string) old('nature_appui_id', $appui->nature_appui_id) === (string) $nature->id)>{{ $nature->libelle }}</option>
       @endforeach
     </select>
     @error('nature_appui_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
-  </div>
-  <div class="col-sm-6" data-precision @if ((string) old('nature_appui_id', $appui->nature_appui_id) !== (string) $codeAutre) hidden @endif>
-    <label class="form-label" for="nature_precision">Précisez <span class="text-danger">*</span></label>
-    <input class="form-control @error('nature_precision') is-invalid @enderror" id="nature_precision" name="nature_precision" type="text" maxlength="150" value="{{ old('nature_precision', $appui->nature_precision) }}">
-    @error('nature_precision')<div class="invalid-feedback">{{ $message }}</div>@enderror
   </div>
 
   <div class="col-sm-4">
@@ -103,15 +90,8 @@
 </div>
 
 @push('scripts')
-<script>
+<script nonce="{{ $cspNonce }}">
   document.addEventListener('DOMContentLoaded', function () {
-    // Précision demandée seulement pour la nature « Autre »
-    var nature = document.querySelector('[data-nature]');
-    var precision = document.querySelector('[data-precision]');
-    if (nature && precision) {
-      nature.addEventListener('change', function () { precision.hidden = nature.value !== nature.dataset.codeAutre; });
-    }
-
     // Recherche d'un OEV : propositions sous le champ, le choix remplit oev_id
     var bloc = document.querySelector('[data-recherche-oev]');
     if (!bloc) return;

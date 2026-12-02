@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 
 /**
- * Journal d'activités commun à tous les modules (traçabilité, RG-09).
+ * Journal d'activités commun à tous les modules (traçabilité).
  *
  * Usage depuis n'importe quel module :
  *   JournalActivite::consigner('session_parrainage.creation', $session, 'Création de la session 2026-2027 n°1');
@@ -19,6 +19,24 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 class JournalActivite extends Model
 {
     public const UPDATED_AT = null;
+
+    /** Modules du journal : début du code d'action (« oev.etat » → « oev »). */
+    public const MODULES = [
+        'auth' => 'Connexions',
+        'utilisateur' => 'Utilisateurs',
+        'role' => 'Rôles et permissions',
+        'oev' => 'Dossiers OEV',
+        // Module retiré : gardé pour lire et filtrer les entrées enregistrées avant sa suppression
+        'signalement' => 'Signalements',
+        'plainte' => 'Plaintes',
+        'session_parrainage' => 'Sessions de parrainage',
+        'parrain' => 'Parrains',
+        'appui_partenaire' => 'Appuis des partenaires',
+        'parrainage' => 'Suivi des parrainés',
+        'extraction' => 'Extractions',
+        'parametres' => 'Paramètres du site',
+        'localite' => 'Localités',
+    ];
 
     protected $table = 'journal_activites';
 
@@ -43,6 +61,11 @@ class JournalActivite extends Model
      */
     public static function consigner(string $action, ?Model $sujet = null, string $description = '', array $details = [], ?User $utilisateur = null): self
     {
+        // Adresse IP de l'auteur pour les actions faites depuis le navigateur
+        if (! app()->runningInConsole()) {
+            $details += ['ip' => request()->ip()];
+        }
+
         return static::create([
             'user_id' => ($utilisateur ?? auth()->user())?->getKey(),
             'action' => $action,
@@ -51,6 +74,17 @@ class JournalActivite extends Model
             'description' => mb_substr($description !== '' ? $description : $action, 0, 500),
             'details' => $details ?: null,
         ]);
+    }
+
+    /** « oev.etat » → « oev ». */
+    public function module(): string
+    {
+        return strtok($this->action, '.');
+    }
+
+    public function libelleModule(): string
+    {
+        return self::MODULES[$this->module()] ?? $this->module();
     }
 
     public function utilisateur(): BelongsTo

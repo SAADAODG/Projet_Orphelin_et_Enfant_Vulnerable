@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Permissions;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -17,10 +18,7 @@ use Spatie\Permission\Traits\HasRoles;
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
-    use HasFactory, Notifiable, SoftDeletes;
-    use HasRoles {
-        checkPermissionTo as traitCheckPermissionTo;
-    }
+    use HasFactory, HasRoles, Notifiable, SoftDeletes;
 
     /*
      * Niveau d'intervention dans le circuit du dossier enfant, déduit des permissions du rôle :
@@ -69,24 +67,11 @@ class User extends Authenticatable
             : collect();
 
         return match (true) {
-            $permissions->contains('intégrer OEV') => self::NIVEAU_CENTRAL,
-            $permissions->contains('valider dossiers') => self::NIVEAU_REGION,
-            $permissions->contains('constituer dossiers') => self::NIVEAU_PROVINCE,
+            $permissions->contains(Permissions::INTEGRER_OEV) => self::NIVEAU_CENTRAL,
+            $permissions->contains(Permissions::VALIDER_DOSSIERS) => self::NIVEAU_REGION,
+            $permissions->contains(Permissions::CONSTITUER_DOSSIERS) => self::NIVEAU_PROVINCE,
             default => self::NIVEAU_CENTRAL,
         };
-    }
-
-    /**
-     * Vérification utilisée par can() / @can (via Spatie) : un module désactivé dans la
-     * configuration (MODULE_SIGNALEMENTS=false) n'est accessible à personne, superAdmin compris.
-     */
-    public function checkPermissionTo($permission, ?string $guardName = null): bool
-    {
-        if (! config('app.module_signalements') && in_array($permission, ['voir signalements', 'traiter signalements'], true)) {
-            return false;
-        }
-
-        return $this->traitCheckPermissionTo($permission, $guardName);
     }
 
     public function supervise(): bool
@@ -99,9 +84,9 @@ class User extends Authenticatable
     {
         return match (true) {
             $this->supervise() => self::NIVEAU_CENTRAL,
-            $this->can('intégrer OEV') => self::NIVEAU_CENTRAL,
-            $this->can('valider dossiers') => self::NIVEAU_REGION,
-            $this->can('constituer dossiers') => self::NIVEAU_PROVINCE,
+            $this->can(Permissions::INTEGRER_OEV) => self::NIVEAU_CENTRAL,
+            $this->can(Permissions::VALIDER_DOSSIERS) => self::NIVEAU_REGION,
+            $this->can(Permissions::CONSTITUER_DOSSIERS) => self::NIVEAU_PROVINCE,
             default => self::NIVEAU_CENTRAL,
         };
     }

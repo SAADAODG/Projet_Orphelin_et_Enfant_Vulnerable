@@ -4,7 +4,6 @@
 
 @use('App\Models\Oev')
 @use('App\Models\Plainte')
-@use('App\Models\Signalement')
 @use('App\Models\User')
 
 @php
@@ -14,11 +13,10 @@
     User::NIVEAU_PROVINCE => 'Direction provinciale',
   ];
   $niveau = $perimetre->niveau;
-  // Panneaux Signalements / Plaintes : seulement si l'utilisateur a accès au module
-  $avecSignalements = $signalements !== null;
+  // Panneau Plaintes : seulement si l'utilisateur a accès au module
   $avecPlaintes = $plaintes !== null;
   $maxCircuit = max(1, $circuit->max('total'));
-  $maxEvolution = max(1, $evolution->max('signalements'), $evolution->max('integres'));
+  $maxEvolution = max(1, $evolution->max('integres'));
   $maxRepartition = max(1, $repartition->max(fn ($l) => max($l['enCours'], $l['integres'])));
   $maxIntegres = max(1, $oevIntegres['total']);
   $titreATraiter = match ($niveau) {
@@ -30,7 +28,7 @@
 
 @push('styles')
 <link rel="stylesheet" href="{{ asset('assets/css/barres.css') }}">
-<style>
+<style nonce="{{ $cspNonce }}">
   .db-colonnes { display: grid; grid-template-columns: repeat({{ $evolution->count() }}, minmax(2.5rem, 1fr)); gap: 1rem; height: 15rem; align-items: end; padding-top: 1.25rem; }
   .db-mois { height: 100%; display: grid; grid-template-rows: 1fr auto; gap: .5rem; text-align: center; color: var(--admin-muted); font-size: .82rem; font-weight: 700; }
   .db-mois-barres { display: flex; align-items: flex-end; justify-content: center; gap: 4px; height: 100%; }
@@ -70,7 +68,7 @@
     @if ($niveau === User::NIVEAU_CENTRAL)
       <form class="db-filtre" method="GET" action="{{ route('dashboard') }}" aria-label="Filtrer le tableau de bord par localité">
         <label class="visually-hidden" for="filtre-region">Région</label>
-        <select class="form-select form-select-sm" id="filtre-region" name="region_id" onchange="this.form.province_id && (this.form.province_id.value = ''); this.form.submit()">
+        <select class="form-select form-select-sm" id="filtre-region" name="region_id" data-auto-submit data-vider="province_id">
           <option value="">Toutes les régions</option>
           @foreach ($regions as $region)
             <option value="{{ $region->id }}" @selected($perimetre->region?->id === $region->id)>{{ $region->nom }}</option>
@@ -78,7 +76,7 @@
         </select>
         @if ($perimetre->region)
           <label class="visually-hidden" for="filtre-province">Province</label>
-          <select class="form-select form-select-sm" id="filtre-province" name="province_id" onchange="this.form.submit()">
+          <select class="form-select form-select-sm" id="filtre-province" name="province_id" data-auto-submit>
             <option value="">Toutes les provinces</option>
             @foreach ($regions->firstWhere('id', $perimetre->region->id)->provinces as $province)
               <option value="{{ $province->id }}" @selected($perimetre->province?->id === $province->id)>{{ $province->nom }}</option>
@@ -140,7 +138,7 @@
         @foreach ($circuit as $etape)
           <div class="db-barre db-{{ $etape['couleur'] }}">
             <span class="db-barre-libelle" title="{{ $etape['libelle'] }}">{{ $etape['libelle'] }}</span>
-            <span class="db-piste" role="img" aria-label="{{ $etape['libelle'] }} : {{ $etape['total'] }}"><span style="--v: {{ round($etape['total'] / $maxCircuit * 100, 1) }}%" @if (! $etape['total']) data-zero @endif></span></span>
+            <span class="db-piste" aria-hidden="true"><span style="--v: {{ round($etape['total'] / $maxCircuit * 100, 1) }}%" @if (! $etape['total']) data-zero @endif></span></span>
             <span class="db-barre-valeur">{{ $etape['total'] }}</span>
           </div>
         @endforeach
@@ -184,20 +182,17 @@
         <div class="panel-header flex-wrap">
           <div>
             <h2 class="h5 mb-1 section-title"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i><span>Évolution sur {{ $evolution->count() }} mois</span></h2>
-            <p class="text-muted mb-0">{{ $avecSignalements ? 'Signalements reçus et enfants intégrés comme OEV' : 'Enfants intégrés comme OEV' }}, par mois.</p>
+            <p class="text-muted mb-0">Enfants intégrés comme OEV, par mois.</p>
           </div>
           <div class="db-legende" aria-hidden="true">
-            @if ($avecSignalements)<span class="db-warning"><i></i>Signalements</span>@endif
             <span class="db-success"><i></i>OEV intégrés</span>
           </div>
         </div>
-        <div class="db-colonnes" role="img" aria-label="{{ $evolution->map(fn ($m) => $m['moisComplet'] . ' : ' . ($avecSignalements ? "{$m['signalements']} signalement(s), " : '') . "{$m['integres']} OEV intégré(s)")->implode(' ; ') }}">
+        <p class="visually-hidden">{{ $evolution->map(fn ($m) => $m['moisComplet'] . ' : ' . "{$m['integres']} OEV intégré(s)")->implode(' ; ') }}</p>
+        <div class="db-colonnes" aria-hidden="true">
           @foreach ($evolution as $mois)
             <div class="db-mois" title="{{ $mois['moisComplet'] }}">
               <div class="db-mois-barres">
-                @if ($avecSignalements)
-                  <span class="db-warning" style="--v: {{ round($mois['signalements'] / $maxEvolution * 85, 1) }}%" data-valeur="{{ $mois['signalements'] }}"></span>
-                @endif
                 <span class="db-success" style="--v: {{ round($mois['integres'] / $maxEvolution * 85, 1) }}%" data-valeur="{{ $mois['integres'] }}"></span>
               </div>
               <small>{{ $mois['mois'] }}</small>
@@ -220,7 +215,7 @@
         @foreach ($oevIntegres['parSexe'] as $ligne)
           <div class="db-barre db-{{ $loop->first ? 'primary' : 'info' }}">
             <span class="db-barre-libelle">{{ $ligne['libelle'] }}</span>
-            <span class="db-piste" role="img" aria-label="{{ $ligne['libelle'] }} : {{ $ligne['total'] }}"><span style="--v: {{ round($ligne['total'] / $maxIntegres * 100, 1) }}%" @if (! $ligne['total']) data-zero @endif></span></span>
+            <span class="db-piste" aria-hidden="true"><span style="--v: {{ round($ligne['total'] / $maxIntegres * 100, 1) }}%" @if (! $ligne['total']) data-zero @endif></span></span>
             <span class="db-barre-valeur">{{ $ligne['total'] }}</span>
           </div>
         @endforeach
@@ -228,7 +223,7 @@
         @foreach ($oevIntegres['parStatut'] as $ligne)
           <div class="db-barre db-success">
             <span class="db-barre-libelle" title="{{ $ligne['libelle'] }}">{{ $ligne['libelle'] }}</span>
-            <span class="db-piste" role="img" aria-label="{{ $ligne['libelle'] }} : {{ $ligne['total'] }}"><span style="--v: {{ round($ligne['total'] / $maxIntegres * 100, 1) }}%" @if (! $ligne['total']) data-zero @endif></span></span>
+            <span class="db-piste" aria-hidden="true"><span style="--v: {{ round($ligne['total'] / $maxIntegres * 100, 1) }}%" @if (! $ligne['total']) data-zero @endif></span></span>
             <span class="db-barre-valeur">{{ $ligne['total'] }}</span>
           </div>
         @endforeach
@@ -238,7 +233,7 @@
 
   <section class="row g-3 mt-1">
     {{-- Répartition géographique --}}
-    <div class="col-12 {{ $avecSignalements || $avecPlaintes ? 'col-xl-8' : '' }}">
+    <div class="col-12 {{ $avecPlaintes ? 'col-xl-8' : '' }}">
       <div class="panel h-100">
         <div class="panel-header">
           <div>
@@ -256,17 +251,15 @@
                   <th scope="col">{{ $perimetre->libelleDetail() }}</th>
                   <th scope="col" class="text-end">Dossiers en cours</th>
                   <th scope="col" class="text-end">OEV intégrés</th>
-                  @if ($avecSignalements)<th scope="col" class="text-end">Signalements</th>@endif
                   <th scope="col" class="d-none d-md-table-cell" style="width: 30%;"><span class="visually-hidden">Graphique des OEV intégrés</span></th>
                 </tr>
               </thead>
               <tbody>
                 @foreach ($repartition as $ligne)
-                  <tr @class(['text-muted' => ! ($ligne['enCours'] + $ligne['integres'] + $ligne['signalements'])])>
+                  <tr @class(['text-muted' => ! ($ligne['enCours'] + $ligne['integres'])])>
                     <th scope="row" class="fw-semibold">{{ $ligne['nom'] }}</th>
                     <td class="text-end">{{ $ligne['enCours'] }}</td>
                     <td class="text-end fw-bold">{{ $ligne['integres'] }}</td>
-                    @if ($avecSignalements)<td class="text-end">{{ $ligne['signalements'] }}</td>@endif
                     <td class="d-none d-md-table-cell">
                       <span class="db-piste db-success d-block" aria-hidden="true"><span style="--v: {{ round($ligne['integres'] / $maxRepartition * 100, 1) }}%" @if (! $ligne['integres']) data-zero @endif></span></span>
                     </td>
@@ -279,29 +272,11 @@
       </div>
     </div>
 
-    {{-- Signalements (DP, DR) et plaintes (niveau central) --}}
-    @if ($avecSignalements || $avecPlaintes)
+    {{-- Plaintes (niveau central) --}}
+    @if ($avecPlaintes)
     <div class="col-12 col-xl-4">
       <div class="panel h-100">
-        @if ($avecSignalements)
         <div class="panel-header">
-          <div>
-            <h2 class="h5 mb-1 section-title"><i class="bi bi-megaphone" aria-hidden="true"></i><span>Signalements</span></h2>
-            <p class="text-muted mb-0">{{ $signalements->sum() }} reçu(s) @if ($signalementsNonLus) · <strong class="text-danger">{{ $signalementsNonLus }} non lu(s)</strong>@endif</p>
-          </div>
-          <a class="btn btn-outline-secondary btn-sm" href="{{ route('admin.signalements.index') }}">Voir</a>
-        </div>
-        @foreach (Signalement::STATUTS as $statut => $libelle)
-          <div class="db-barre db-{{ Signalement::STATUTS_COULEURS[$statut] }}">
-            <span class="db-barre-libelle">{{ $libelle }}</span>
-            <span class="db-piste" role="img" aria-label="{{ $libelle }} : {{ $signalements[$statut] ?? 0 }}"><span style="--v: {{ round(($signalements[$statut] ?? 0) / max(1, $signalements->max()) * 100, 1) }}%" @if (! ($signalements[$statut] ?? 0)) data-zero @endif></span></span>
-            <span class="db-barre-valeur">{{ $signalements[$statut] ?? 0 }}</span>
-          </div>
-        @endforeach
-        @endif
-
-        @if ($avecPlaintes)
-        <div @class(['panel-header', 'mt-4 mb-3' => $avecSignalements])>
           <div>
             <h2 class="h5 mb-1 section-title"><i class="bi bi-chat-left-text" aria-hidden="true"></i><span>Plaintes et avis</span></h2>
             <p class="text-muted mb-0">{{ $plaintes->sum() }} reçu(s)</p>
@@ -311,11 +286,10 @@
         @foreach (Plainte::STATUTS as $statut => $libelle)
           <div class="db-barre db-{{ [Plainte::NOUVELLE => 'danger', Plainte::EN_COURS => 'warning', Plainte::TRAITEE => 'success'][$statut] }}">
             <span class="db-barre-libelle">{{ $libelle }}</span>
-            <span class="db-piste" role="img" aria-label="{{ $libelle }} : {{ $plaintes[$statut] ?? 0 }}"><span style="--v: {{ round(($plaintes[$statut] ?? 0) / max(1, $plaintes->max()) * 100, 1) }}%" @if (! ($plaintes[$statut] ?? 0)) data-zero @endif></span></span>
+            <span class="db-piste" aria-hidden="true"><span style="--v: {{ round(($plaintes[$statut] ?? 0) / max(1, $plaintes->max()) * 100, 1) }}%" @if (! ($plaintes[$statut] ?? 0)) data-zero @endif></span></span>
             <span class="db-barre-valeur">{{ $plaintes[$statut] ?? 0 }}</span>
           </div>
         @endforeach
-        @endif
       </div>
     </div>
     @endif

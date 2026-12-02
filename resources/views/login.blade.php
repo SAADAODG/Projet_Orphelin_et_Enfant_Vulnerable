@@ -14,7 +14,7 @@
 @endphp
 
 @push('styles')
-<style>
+<style nonce="{{ $cspNonce }}">
   .mdp-champ .btn { border-color: var(--bs-border-color); color: var(--admin-muted, #6b7280); }
   .mdp-champ .btn:hover, .mdp-champ .btn:focus-visible { color: var(--admin-primary, #2563eb); }
 
@@ -34,7 +34,7 @@
 @section('content')
 <section class="auth-card">
   <a class="auth-entete" href="{{ route('public.home') }}">
-    <img src="{{ asset('assets/images/armoiries-1000x1174.png') }}" alt="Armoiries du Burkina Faso">
+    <img src="{{ asset('assets/images/armoiries-240.png') }}" alt="Armoiries du Burkina Faso">
     <span class="auth-pays">Burkina Faso</span>
     <span class="auth-devise">La Patrie ou la Mort, nous Vaincrons</span>
     <span class="auth-drapeau" aria-hidden="true"></span>
@@ -149,7 +149,7 @@
 @endif
 
 @push('scripts')
-<script>
+<script nonce="{{ $cspNonce }}">
   document.addEventListener('DOMContentLoaded', function () {
     // Icône œil : affiche / masque le mot de passe du champ associé
     document.querySelectorAll('[data-afficher-mdp]').forEach(function (bouton) {

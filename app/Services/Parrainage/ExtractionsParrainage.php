@@ -3,6 +3,7 @@
 namespace App\Services\Parrainage;
 
 use App\Models\AppuiPartenaire;
+use App\Models\Commune;
 use App\Models\NatureAppui;
 use App\Models\Oev;
 use App\Models\Parrain;
@@ -11,7 +12,10 @@ use App\Models\Region;
 use App\Models\SessionParrainage;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\LazyCollection;
 
 /**
  * Données des deux extractions du module « Pilotage » :
@@ -23,6 +27,43 @@ class ExtractionsParrainage
 {
     /** Ordre de tri des priorités : les cas les plus urgents d'abord. */
     private const ORDRE_PRIORITE = ['eleve' => 0, 'moyen' => 1, 'faible' => 2];
+
+    private const REGION = 'Région';
+
+    /**
+     * Liste pour paiement, feuille « Par établissement » : colonnes au choix. Le nombre d'OEV et le montant
+     * sont toujours extraits (ils portent les totaux).
+     */
+    public const COLONNES_ETABLISSEMENT = [
+        'region' => self::REGION, 'province' => 'Province', 'etablissement' => 'Établissement', 'type' => 'Type d’établissement',
+        'banque' => 'Banque', 'rib' => 'RIB', 'nombre_oev' => 'Nombre d’OEV', 'montant' => 'Montant total (FCFA)',
+    ];
+
+    public const COLONNES_ETABLISSEMENT_OBLIGATOIRES = ['nombre_oev', 'montant'];
+
+    /** Feuille « Nominatif » : colonnes au choix ; le montant retenu est toujours extrait. */
+    public const COLONNES_NOMINATIF = [
+        'etablissement' => 'Établissement', 'code' => 'Code OEV', 'nom' => 'Nom', 'prenom' => 'Prénom', 'sexe' => 'Sexe',
+        'date_naissance' => 'Date de naissance', 'region' => self::REGION, 'province' => 'Province', 'commune' => 'Commune',
+        'type_appui' => 'Type d’appui', 'classe' => 'Classe ou filière', 'tuteur' => 'Parent / tuteur', 'telephone_tuteur' => 'Téléphone du tuteur',
+        'frais_reels' => 'Frais réels (FCFA)', 'montant_retenu' => 'Montant retenu (FCFA)',
+    ];
+
+    public const COLONNES_NOMINATIF_OBLIGATOIRES = ['montant_retenu'];
+
+    public const NOMINATIF_PAR_DEFAUT = ['etablissement', 'nom', 'prenom', 'sexe', 'date_naissance', 'classe', 'frais_reels', 'montant_retenu'];
+
+    /**
+     * Colonnes choisies, dans l'ordre du catalogue, avec les obligatoires ; sans choix : toutes (ou celles par défaut).
+     *
+     * @return array<string, string> clé => libellé
+     */
+    public static function colonnesChoisies(array $catalogue, ?array $choix, array $obligatoires, ?array $parDefaut = null): array
+    {
+        $cles = $choix === null ? ($parDefaut ?? array_keys($catalogue)) : $choix;
+
+        return array_intersect_key($catalogue, array_flip(array_merge(array_map('strval', $cles), $obligatoires)));
+    }
 
     /** @var array<string, array<int, string|null>> noms des régions / provinces déjà lus */
     private array $nomsLocalites = [];
@@ -36,9 +77,30 @@ class ExtractionsParrainage
      *
      * @param  array{region_id?: int|null, province_id?: int|null, commune_id?: int|null, etablissement_id?: int|null, type_appui?: string}  $filtres
      * @return array{etablissements: Collection, nominatif: Collection, total_oev: int, total_montant: int, disponible: bool}
-     *   etablissements : une ligne par établissement (avec rib_manquant, RG-06), triées par région, province, nom ;
+     *   etablissements : une ligne par établissement (avec rib_manquant), triées par région, province, nom ;
      *   nominatif : une ligne par bénéficiaire, triées par établissement puis nom.
      */
+    /**
+     * Nombre de bénéficiaires de la liste pour paiement (mêmes filtres que paiement()), compté par la base
+     * quand la liste y est : permet de refuser un export trop volumineux avant de le préparer.
+     */
+    public function nombrePaiement(SessionParrainage $session, User $utilisateur, array $filtres): ?int
+    {
+        if (! $this->source instanceof SourceSelectionEnBase || ($filtres['etablissement_id'] ?? null)) {
+            return null;
+        }
+        $types = PilotageParrainage::naturesDuType($filtres['type_appui'] ?? '');
+
+        return DB::query()->fromSub($this->source->requeteListeDefinitive(collect([$session])), 'd')
+            ->when($types, fn ($q) => $q->where(fn ($q) => $q->whereNull('d.type_appui')->orWhereIn('d.type_appui', $types)))
+            ->whereExists(Oev::query()->dansLePerimetreDe($utilisateur)
+                ->when($filtres['region_id'] ?? null, fn ($q, $id) => $q->where('region_id', $id))
+                ->when($filtres['province_id'] ?? null, fn ($q, $id) => $q->where('province_id', $id))
+                ->when($filtres['commune_id'] ?? null, fn ($q, $id) => $q->where('commune_id', $id))
+                ->select(DB::raw(1))->whereColumn('oevs.id', 'd.oev_id'))
+            ->count();
+    }
+
     public function paiement(SessionParrainage $session, User $utilisateur, array $filtres): array
     {
         $types = PilotageParrainage::naturesDuType($filtres['type_appui'] ?? '');
@@ -46,52 +108,64 @@ class ExtractionsParrainage
             ->filter(fn (array $b) => ! $types || ! isset($b['type_appui']) || in_array($b['type_appui'], $types, true))
             ->when($filtres['etablissement_id'] ?? null, fn ($l, $id) => $l->where('etablissement_id', $id));
 
-        $oevs = Oev::with(['region', 'province', 'commune'])
-            ->whereIn('id', $liste->pluck('oev_id'))
-            ->dansLePerimetreDe($utilisateur)
-            ->when($filtres['region_id'] ?? null, fn ($q, $id) => $q->where('region_id', $id))
-            ->when($filtres['province_id'] ?? null, fn ($q, $id) => $q->where('province_id', $id))
-            ->when($filtres['commune_id'] ?? null, fn ($q, $id) => $q->where('commune_id', $id))
-            ->get()
-            ->keyBy('id');
+        // Fiches lues par paquets, en lignes brutes (pas de modèles) ; noms des localités par correspondance
+        $oevs = collect();
+        foreach ($liste->pluck('oev_id')->unique()->chunk(self::PAQUET) as $paquet) {
+            Oev::query()
+                ->whereIn('id', $paquet->values()->all())
+                ->dansLePerimetreDe($utilisateur)
+                ->when($filtres['region_id'] ?? null, fn ($q, $id) => $q->where('region_id', $id))
+                ->when($filtres['province_id'] ?? null, fn ($q, $id) => $q->where('province_id', $id))
+                ->when($filtres['commune_id'] ?? null, fn ($q, $id) => $q->where('commune_id', $id))
+                ->toBase()
+                ->get(['id', 'code', 'nom', 'prenom', 'sexe', 'date_naissance', 'region_id', 'province_id', 'commune_id',
+                    'classe', 'formation_filiere', 'nom_tuteur', 'prenom_tuteur', 'contact_tuteur'])
+                ->each(fn ($oev) => $oevs->put((int) $oev->id, $oev));
+        }
+        $regions = Region::pluck('nom', 'id');
+        $provinces = Province::pluck('nom', 'id');
+        $communes = Commune::whereIn('id', $oevs->pluck('commune_id')->filter()->unique()->values()->all())->pluck('nom', 'id');
         $etablissements = $this->source->etablissements()->keyBy('id');
         $liste = $liste->filter(fn (array $b) => $oevs->has($b['oev_id']));
 
-        $nominatif = $liste->map(function (array $b) use ($oevs, $etablissements) {
+        $nominatif = $liste->map(function (array $b) use ($oevs, $etablissements, $regions, $provinces, $communes) {
             $oev = $oevs[$b['oev_id']];
 
             return [
                 'etablissement' => $etablissements[$b['etablissement_id']]['nom'] ?? 'Établissement non renseigné',
+                'code' => $oev->code,
                 'nom' => $oev->nom,
                 'prenom' => $oev->prenom,
                 'sexe' => Oev::SEXES[$oev->sexe] ?? $oev->sexe,
-                'date_naissance' => $oev->date_naissance?->format('d/m/Y'),
+                'date_naissance' => $oev->date_naissance ? Carbon::parse($oev->date_naissance)->format('d/m/Y') : null,
+                'region' => $regions[$oev->region_id] ?? null,
+                'province' => $provinces[$oev->province_id] ?? null,
+                'commune' => $communes[$oev->commune_id] ?? null,
+                'type_appui' => SessionParrainage::TYPES_APPUI[$b['type_appui'] ?? ''] ?? '',
                 'classe' => $oev->classe ?: ($oev->formation_filiere ?: '—'),
+                'tuteur' => trim($oev->nom_tuteur . ' ' . $oev->prenom_tuteur),
+                'telephone_tuteur' => $oev->contact_tuteur,
                 'frais_reels' => (int) $b['frais_reels'],
                 'montant_retenu' => (int) $b['montant_retenu'],
             ];
         })->sortBy([['etablissement', 'asc'], ['nom', 'asc'], ['prenom', 'asc']])->values();
 
-        $parEtablissement = $liste->groupBy(fn (array $b) => $b['etablissement_id'] ?? 0)->map(function (Collection $beneficiaires, $id) use ($etablissements, $oevs) {
+        $parEtablissement = $liste->groupBy(fn (array $b) => $b['etablissement_id'] ?? 0)->map(function (Collection $beneficiaires, $id) use ($etablissements, $oevs, $regions, $provinces) {
             $etab = $etablissements[$id] ?? null;
-            $premier = $oevs[$beneficiaires->first()['oev_id']];
-            $rib = collect(['code_banque', 'code_guichet', 'numero_compte', 'cle_rib'])->map(fn ($champ) => $etab[$champ] ?? null);
+            $oevPremier = $oevs[$beneficiaires->first()['oev_id']];
+            $premier = (object) ['region' => $regions[$oevPremier->region_id] ?? null, 'province' => $provinces[$oevPremier->province_id] ?? null];
 
             return [
                 // Localisation de l'établissement, à défaut celle du premier bénéficiaire
-                'region' => $etab ? ($this->nomLocalite('region', $etab['region_id'] ?? null) ?? $premier->region?->nom) : $premier->region?->nom,
-                'province' => $etab ? ($this->nomLocalite('province', $etab['province_id'] ?? null) ?? $premier->province?->nom) : $premier->province?->nom,
+                'region' => $etab ? ($this->nomLocalite('region', $etab['region_id'] ?? null) ?? $premier->region) : $premier->region,
+                'province' => $etab ? ($this->nomLocalite('province', $etab['province_id'] ?? null) ?? $premier->province) : $premier->province,
                 'etablissement' => $etab['nom'] ?? 'Établissement non renseigné',
                 'type' => $etab['type'] ?? null,
                 'banque' => $etab['banque'] ?? null,
-                'code_banque' => $etab['code_banque'] ?? null,
-                'code_guichet' => $etab['code_guichet'] ?? null,
-                'numero_compte' => $etab['numero_compte'] ?? null,
-                'cle_rib' => $etab['cle_rib'] ?? null,
-                'titulaire' => $etab['titulaire'] ?? null,
+                'rib' => $etab['rib'] ?? null,
                 'nombre_oev' => $beneficiaires->count(),
                 'montant' => (int) $beneficiaires->sum('montant_retenu'),
-                'rib_manquant' => $rib->contains(fn ($v) => $v === null || $v === ''),
+                'rib_manquant' => ($etab['rib'] ?? null) === null,
             ];
         })->sortBy([['region', 'asc'], ['province', 'asc'], ['etablissement', 'asc']])->values();
 
@@ -125,108 +199,192 @@ class ExtractionsParrainage
     }
 
     /**
-     * Zone et natures proposées par défaut pour un parrain : ses zones d'intervention, les natures de ses engagements.
+     * Natures proposées par défaut pour un parrain : celles de ses engagements.
      *
-     * @return array{zones: Collection, natures: array<int>}
+     * @return array<int> identifiants de natures_appui
      */
-    public function preferencesParrain(Parrain $parrain): array
+    public function naturesParrain(Parrain $parrain): array
     {
-        return [
-            'zones' => $parrain->zones,
-            'natures' => $parrain->engagements->flatMap(fn ($e) => $e->natures_appui ?? [])->map(fn ($id) => (int) $id)->unique()->values()->all(),
-        ];
+        return $parrain->engagements->flatMap(fn ($e) => $e->natures_appui ?? [])->map(fn ($id) => (int) $id)->unique()->values()->all();
     }
 
     /**
      * OEV à proposer à un parrain, par ordre de priorité.
      *
-     * @param  array{source: string, session: SessionParrainage|null, annee: string, nature: NatureAppui|null, zone_parrain: bool, region_id: int|null, province_id: int|null, commune_id: int|null, sexe: string}  $f
-     *   source « attente » : liste d'attente de la session ; « eligibles » : OEV bénéficiaires sans appui de cette nature pour l'année.
-     * @return Collection<int, Oev>
+     * Zone d'intervention : les régions et provinces cochées (« regions », « provinces ») ; aucune cochée =
+     * toutes les régions (de la zone de l'utilisateur). Les autres filtres acceptent plusieurs valeurs
+     * (« l'une ou l'autre »).
+     *
+     * La liste n'est jamais chargée en entier : « nombre » est compté par la base et « oevs » est parcouru
+     * par paquets, dans l'ordre de priorité (tri par la base). Chaque OEV porte besoin_estime.
+     *
+     * @param  array  $f  OEV sans appui de la nature choisie pour l'année : annee, nature, regions, provinces,
+     *                    sexe, statut, vulnerabilite, niveau_priorite, niveau_etude, handicap, age_min, age_max
+     * @return array{nombre: int, oevs: LazyCollection<int, Oev>, apercu: callable(int): array<int, Oev>}
      */
-    public function listeParrain(Parrain $parrain, User $utilisateur, array $f): Collection
+    public function listeParrain(User $utilisateur, array $f): array
     {
+        $liste = fn (string $cle) => array_values(array_filter((array) ($f[$cle] ?? []), fn ($v) => $v !== null && $v !== ''));
+        $handicap = $liste('handicap');
+
         $requete = Oev::beneficiaires()
-            ->with(['commune'])
             ->dansLePerimetreDe($utilisateur)
-            ->when($f['zone_parrain'], fn ($q) => $this->dansLaZoneDuParrain($q, $parrain))
-            ->when($f['region_id'], fn ($q, $id) => $q->where('region_id', $id))
-            ->when($f['province_id'], fn ($q, $id) => $q->where('province_id', $id))
-            ->when($f['commune_id'], fn ($q, $id) => $q->where('commune_id', $id))
-            ->when($f['sexe'], fn ($q, $sexe) => $q->where('sexe', $sexe));
-
-        if ($f['source'] === 'attente') {
-            $attente = $f['session'] ? $this->source->listeAttente($f['session'])->sortBy('rang')->values() : collect();
-            $rangs = $attente->pluck('rang', 'oev_id');
-            $besoins = $attente->pluck('besoin_estime', 'oev_id');
-
-            return $requete->whereIn('id', $rangs->keys())->get()
-                ->each(fn (Oev $oev) => $oev->setAttribute('besoin_estime', $besoins[$oev->id] ?? $oev->frais_scolarite))
-                ->sortBy(fn (Oev $oev) => $rangs[$oev->id])
-                ->values();
-        }
+            ->tap(fn ($q) => $this->dansLesLocalites($q, $liste('regions'), $liste('provinces')))
+            ->when($liste('sexe'), fn ($q, $v) => $q->whereIn('sexe', $v))
+            ->when($liste('statut'), fn ($q, $v) => $q->whereIn('statut', $v))
+            ->when($liste('niveau_priorite'), fn ($q, $v) => $q->whereIn('niveau_priorite', $v))
+            ->when($liste('niveau_etude'), fn ($q, $v) => $q->whereIn('niveau_etude', $v))
+            ->when(count($handicap) === 1, fn ($q) => $q->where('handicap', (bool) $handicap[0]))
+            ->when($liste('vulnerabilite'), fn ($q, $codes) => $q->where(function ($q) use ($codes) {
+                foreach ($codes as $code) {
+                    $q->orWhereRaw('CAST(vulnerabilites AS TEXT) LIKE ?', ['%"' . $code . '"%']);
+                }
+            }))
+            ->when(isset($f['age_min']), fn ($q) => $q->whereDate('date_naissance', '<=', now()->subYears((int) $f['age_min'])))
+            ->when(isset($f['age_max']), fn ($q) => $q->whereDate('date_naissance', '>', now()->subYears((int) $f['age_max'] + 1)));
 
         if ($f['nature']) {
-            $requete->whereNotIn('id', AppuiPartenaire::where('annee', $f['annee'])->where('nature_appui_id', $f['nature']->id)->select('oev_id'));
-            // Nature financée par l'État : les bénéficiaires des sessions de l'année sont aussi exclus
-            if ($f['nature']->scolaire && $this->source->disponible()) {
-                $etat = SessionParrainage::where('annee', $f['annee'])->get()
-                    ->flatMap(fn ($s) => $this->source->listeDefinitive($s))
-                    ->filter(fn ($b) => ($b['type_appui'] ?? $f['nature']->code) === $f['nature']->code)
-                    ->pluck('oev_id');
-                $requete->whereNotIn('id', $etat->all());
-            }
+            $this->exclureDejaAppuyes($requete, $f['annee'], $f['nature']);
         }
+        $ordonnee = $this->ordonner(clone $requete);
 
-        return $requete->get()
-            ->each(fn (Oev $oev) => $oev->setAttribute('besoin_estime', $oev->frais_scolarite))
-            ->sortBy([
-                fn (Oev $a, Oev $b) => (self::ORDRE_PRIORITE[$a->niveau_priorite] ?? 3) <=> (self::ORDRE_PRIORITE[$b->niveau_priorite] ?? 3),
-                fn (Oev $a, Oev $b) => strcmp($a->nom . $a->prenom, $b->nom . $b->prenom),
-            ])
-            ->values();
+        $besoin = fn (Oev $oev) => $oev->setAttribute('besoin_estime', $oev->frais_scolarite);
+
+        return [
+            'nombre' => (clone $requete)->count(),
+            'oevs' => FichiersExtraction::dansLOrdre($ordonnee, ['commune', 'province', 'region'], self::PAQUET_LECTURE)->map($besoin),
+            // Aperçu : les premiers OEV seulement, lus directement dans l'ordre
+            'apercu' => fn (int $nombre) => (clone $ordonnee)->with(['commune', 'province', 'region'])->limit($nombre)->get()->map($besoin)->all(),
+        ];
     }
 
     /**
-     * Colonnes de la liste pour un parrain. Anonymisée : initiales, âge, sexe, commune, cycle ou filière,
-     * besoin financier estimé, priorité. Identité complète (niveau central) : code, nom, prénom, date de naissance en plus.
-     *
-     * @return array<string, callable(Oev): mixed> libellé de colonne => valeur
+     * Exclut les OEV qui ont déjà un appui partenaire de cette nature pour l'année ; pour une nature financée
+     * par l'État, aussi les bénéficiaires des sessions de l'année.
      */
-    public static function colonnesListeParrain(bool $identiteComplete): array
+    private function exclureDejaAppuyes(Builder $requete, string $annee, NatureAppui $nature): void
     {
-        $identite = $identiteComplete ? [
-            'Code OEV' => fn (Oev $o) => $o->code,
-            'Nom' => fn (Oev $o) => $o->nom,
-            'Prénom' => fn (Oev $o) => $o->prenom,
-            'Date de naissance' => fn (Oev $o) => $o->date_naissance?->format('d/m/Y'),
-        ] : [
-            'Initiales' => fn (Oev $o) => $o->initiales(),
-        ];
+        $requete->whereNotIn('id', AppuiPartenaire::where('annee', $annee)->where('nature_appui_id', $nature->id)->select('oev_id'));
+        if (! $nature->scolaire || ! $this->source->disponible()) {
+            return;
+        }
 
-        return $identite + [
-            'Âge' => fn (Oev $o) => $o->age(),
-            'Sexe' => fn (Oev $o) => Oev::SEXES[$o->sexe] ?? $o->sexe,
-            'Commune' => fn (Oev $o) => $o->commune?->nom,
-            'Cycle ou filière' => fn (Oev $o) => $o->formation_professionnelle
-                ? 'Formation professionnelle' . ($o->formation_filiere ? " ({$o->formation_filiere})" : '')
-                : (Oev::NIVEAUX_ETUDE[$o->niveau_etude] ?? 'Non scolarisé ou non précisé'),
-            'Besoin financier estimé (FCFA)' => fn (Oev $o) => (int) $o->besoin_estime,
-            'Priorité' => fn (Oev $o) => Oev::NIVEAUX[$o->niveau_priorite] ?? 'Non précisée',
+        $sessions = SessionParrainage::where('annee', $annee)->get();
+        if ($this->source instanceof SourceSelectionEnBase) {
+            // Listes dans la base : exclusion par « NOT EXISTS », sans charger les bénéficiaires
+            $requete->whereNotExists(DB::query()->fromSub($this->source->requeteListeDefinitive($sessions), 'd')
+                ->select(DB::raw(1))->whereColumn('d.oev_id', 'oevs.id')
+                ->where(fn ($q) => $q->whereNull('d.type_appui')->orWhere('d.type_appui', $nature->code)));
+        } else {
+            $etat = $sessions->flatMap(fn ($s) => $this->source->listeDefinitive($s))
+                ->filter(fn ($b) => ($b['type_appui'] ?? $nature->code) === $nature->code)
+                ->pluck('oev_id')
+                ->unique();
+            foreach ($etat->chunk(self::PAQUET) as $paquet) {
+                $requete->whereNotIn('id', $paquet->values()->all());
+            }
+        }
+    }
+
+    /** Priorité du cas (élevée d'abord), puis nom et prénom accolés, comparés octet par octet (comme strcmp). */
+    private function ordonner(Builder $requete): Builder
+    {
+        $binaire = $requete->getConnection()->getDriverName() === 'pgsql' ? 'COLLATE "C"' : 'COLLATE BINARY';
+        $priorite = collect(self::ORDRE_PRIORITE)->map(fn ($rang, $code) => "WHEN '{$code}' THEN {$rang}")->implode(' ');
+
+        return $requete
+            ->orderByRaw("CASE niveau_priorite {$priorite} ELSE 3 END")
+            ->orderByRaw("(COALESCE(nom, '') || COALESCE(prenom, '')) {$binaire}")
+            ->orderBy('id');
+    }
+
+    /** Taille des listes d'identifiants envoyées à la base, et des paquets d'OEV lus pour un export. */
+    private const PAQUET = 5000;
+    private const PAQUET_LECTURE = 500;
+
+    /**
+     * Données proposées pour la liste d'un parrain : clé => [libellé, valeur, identifiante].
+     * Les données identifiantes (nom, code, date de naissance, tuteur…) ne sont extraites que par le niveau
+     * central, après confirmation ; les initiales sont la première lettre du nom et du prénom (ex : « OA »
+     * pour OUEDRAOGO Awa).
+     *
+     * @return array<string, array{0: string, 1: callable(Oev): mixed, 2: bool}>
+     */
+    public static function donneesListeParrain(): array
+    {
+        return [
+            'initiales' => ['Initiales', fn (Oev $o) => $o->initiales(), false],
+            'code' => ['Code OEV', fn (Oev $o) => $o->code, true],
+            'nom' => ['Nom', fn (Oev $o) => $o->nom, true],
+            'prenom' => ['Prénom', fn (Oev $o) => $o->prenom, true],
+            'date_naissance' => ['Date de naissance', fn (Oev $o) => $o->date_naissance?->format('d/m/Y'), true],
+            'age' => ['Âge', fn (Oev $o) => $o->age(), false],
+            'sexe' => ['Sexe', fn (Oev $o) => Oev::SEXES[$o->sexe] ?? $o->sexe, false],
+            'statut' => ['Statut OEV', fn (Oev $o) => Oev::STATUTS[$o->statut] ?? $o->statut, false],
+            'vulnerabilites' => ['Vulnérabilités', fn (Oev $o) => implode(', ', $o->libelles('vulnerabilites', Oev::vulnerabilites())), false],
+            'handicap' => ['Handicap', fn (Oev $o) => $o->handicap ? 'Oui' : 'Non', false],
+            'region' => [self::REGION, fn (Oev $o) => $o->region?->nom, false],
+            'province' => ['Province', fn (Oev $o) => $o->province?->nom, false],
+            'commune' => ['Commune', fn (Oev $o) => $o->commune?->nom, false],
+            'cycle' => ['Cycle ou filière', fn (Oev $o) => self::cycle($o), false],
+            'classe' => ['Classe', fn (Oev $o) => Oev::toutesLesClasses()[$o->classe] ?? $o->classe, false],
+            'besoin' => ['Besoin financier estimé (FCFA)', fn (Oev $o) => (int) $o->besoin_estime, false],
+            'priorite' => ['Priorité', fn (Oev $o) => Oev::NIVEAUX[$o->niveau_priorite] ?? 'Non précisée', false],
+            'tuteur' => ['Parent / tuteur', fn (Oev $o) => trim($o->nom_tuteur . ' ' . $o->prenom_tuteur), true],
+            'telephone_tuteur' => ['Téléphone du tuteur', fn (Oev $o) => $o->contact_tuteur, true],
         ];
     }
 
-    /** Zone du parrain : régions entières, ou provinces précises. Sans zone renseignée, aucun filtre. */
-    private function dansLaZoneDuParrain(Builder $requete, Parrain $parrain): Builder
+    /** Formation professionnelle (avec sa filière) ou niveau d'étude. */
+    private static function cycle(Oev $o): string
     {
-        $zones = $parrain->zones;
-        if ($zones->isEmpty()) {
+        if (! $o->formation_professionnelle) {
+            return Oev::NIVEAUX_ETUDE[$o->niveau_etude] ?? 'Non scolarisé ou non précisé';
+        }
+
+        return 'Formation professionnelle' . ($o->formation_filiere ? " ({$o->formation_filiere})" : '');
+    }
+
+    /** Liste anonymisée par défaut. */
+    public const DONNEES_PARRAIN_PAR_DEFAUT = ['initiales', 'age', 'sexe', 'commune', 'cycle', 'besoin', 'priorite'];
+
+    /** Aperçu à l'écran (agents) : l'enfant est désigné par son nom. */
+    public const DONNEES_APERCU = ['code', 'nom', 'prenom', 'age', 'sexe', 'commune', 'cycle', 'besoin', 'priorite'];
+
+    /**
+     * Colonnes demandées, dans l'ordre du catalogue.
+     *
+     * @return array<string, callable(Oev): mixed> libellé => valeur
+     */
+    public static function colonnesListeParrain(array $cles): array
+    {
+        return collect(self::donneesListeParrain())
+            ->only($cles)
+            ->mapWithKeys(fn (array $donnee) => [$donnee[0] => $donnee[1]])
+            ->all();
+    }
+
+    /** Les données demandées comportent-elles des éléments d'identité de l'enfant ? */
+    public static function comporteIdentite(array $cles): bool
+    {
+        return collect(self::donneesListeParrain())->only($cles)->contains(fn (array $donnee) => $donnee[2]);
+    }
+
+    /**
+     * Zone d'intervention choisie : régions entières ou certaines de leurs provinces. Une province cochée
+     * limite sa région à cette province. Sans aucun choix (toutes les régions) : aucun filtre.
+     */
+    private function dansLesLocalites(Builder $requete, array $regions, array $provinces): Builder
+    {
+        $provincesChoisies = Province::whereIn('id', $provinces)->whereIn('region_id', $regions)->get(['id', 'region_id']);
+        $regionsEntieres = array_values(array_diff(array_map('intval', $regions), $provincesChoisies->pluck('region_id')->all()));
+        $provincesChoisies = $provincesChoisies->pluck('id')->all();
+
+        if (! $regionsEntieres && ! $provincesChoisies) {
             return $requete;
         }
 
-        return $requete->where(fn ($q) => $q
-            ->whereIn('region_id', $zones->whereNull('province_id')->pluck('region_id'))
-            ->orWhereIn('province_id', $zones->whereNotNull('province_id')->pluck('province_id')));
+        return $requete->where(fn ($q) => $q->whereIn('region_id', $regionsEntieres)->orWhereIn('province_id', $provincesChoisies));
     }
 
     private function nomLocalite(string $type, ?int $id): ?string

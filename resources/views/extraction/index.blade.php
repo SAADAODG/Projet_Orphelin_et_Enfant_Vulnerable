@@ -2,12 +2,13 @@
 
 @use('App\Models\Oev')
 @use('App\Http\Controllers\ExtractionController')
+@use('App\Services\Parrainage\FichiersExtraction')
 
 @section('title', 'Filtrage et extraction | OEV')
 
 @push('styles')
 <link rel="stylesheet" href="{{ asset('assets/css/oev.css') }}">
-<style>
+<style nonce="{{ $cspNonce }}">
   .ext-groupe { border: 1px solid var(--admin-border); border-radius: 14px; padding: 1rem; background: var(--admin-surface-soft); height: 100%; }
   .ext-groupe-titre { display: flex; align-items: center; gap: .5rem; font-weight: 700; font-size: .9rem; margin-bottom: .75rem; }
   .ext-groupe-titre i { color: var(--admin-primary); }
@@ -46,13 +47,12 @@
       <div>
         <p class="eyebrow mb-1">Contrôle</p>
         <h1 class="h3 mb-1">Filtrage et extraction</h1>
-        <p class="text-muted mb-0">Combinez les critères pour retrouver des dossiers d’enfants, puis exportez le résultat (fichier CSV lisible dans Excel).</p>
       </div>
     </div>
     <div class="heading-actions">
-      <a class="btn btn-success {{ ($synthese->total ?? 0) ? '' : 'disabled' }}" href="{{ route('extraction.export', $requeteActuelle) }}" @if (! ($synthese->total ?? 0)) aria-disabled="true" @endif>
-        <i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i> Exporter ({{ $synthese->total ?? 0 }})
-      </a>
+      <button class="btn btn-success" type="button" data-bs-toggle="modal" data-bs-target="#extraireModal" @disabled(! ($synthese->total ?? 0))>
+        <i class="bi bi-download" aria-hidden="true"></i> Extraire ({{ $synthese->total ?? 0 }})
+      </button>
     </div>
   </div>
 
@@ -127,10 +127,10 @@
                 <label class="form-label small fw-semibold mb-1" for="f-age_max">Âge maximum</label>
                 <input class="form-control form-control-sm {{ $f['age_max'] !== null ? 'is-filtre' : '' }}" id="f-age_max" name="age_max" type="number" min="0" max="25" value="{{ $f['age_max'] }}" placeholder="ans">
               </div>
-              <div class="col-sm-6">@include('extraction._filtre', ['nom' => 'groupe_population', 'label' => 'Groupe de population', 'options' => Oev::GROUPES_POPULATION, 'valeur' => $f['groupe_population']])</div>
+              <div class="col-sm-6">@include('extraction._filtre', ['nom' => 'groupe_population', 'label' => 'Groupe de population', 'options' => Oev::groupesPopulation(), 'valeur' => $f['groupe_population']])</div>
               <div class="col-sm-6">@include('extraction._filtre', ['nom' => 'a_acte_naissance', 'label' => 'Acte de naissance', 'options' => $ouiNon, 'valeur' => $f['a_acte_naissance']])</div>
-              <div class="col-sm-6">@include('extraction._filtre', ['nom' => 'lieu_de_vie', 'label' => 'Lieu de vie', 'options' => Oev::LIEUX_DE_VIE, 'valeur' => $f['lieu_de_vie']])</div>
-              <div class="col-sm-6">@include('extraction._filtre', ['nom' => 'vulnerabilite', 'label' => 'Situation de vulnérabilité', 'options' => Oev::VULNERABILITES, 'valeur' => $f['vulnerabilite'], 'tous' => 'Toutes'])</div>
+              <div class="col-sm-6">@include('extraction._filtre', ['nom' => 'lieu_de_vie', 'label' => 'Lieu de vie', 'options' => Oev::lieuxDeVie(), 'valeur' => $f['lieu_de_vie']])</div>
+              <div class="col-sm-6">@include('extraction._filtre', ['nom' => 'vulnerabilite', 'label' => 'Situation de vulnérabilité', 'options' => Oev::vulnerabilites(), 'valeur' => $f['vulnerabilite'], 'tous' => 'Toutes'])</div>
               <div class="col-sm-4">@include('extraction._filtre', ['nom' => 'handicap', 'label' => 'Handicap', 'options' => $ouiNon, 'valeur' => $f['handicap']])</div>
               <div class="col-sm-4">@include('extraction._filtre', ['nom' => 'type_handicap', 'label' => 'Type de handicap', 'options' => Oev::TYPES_HANDICAP, 'valeur' => $f['type_handicap']])</div>
               <div class="col-sm-4">@include('extraction._filtre', ['nom' => 'maladie_chronique', 'label' => 'Maladie', 'options' => $ouiNon, 'valeur' => $f['maladie_chronique']])</div>
@@ -144,7 +144,7 @@
             <div class="row g-2">
               <div class="col-sm-6">@include('extraction._filtre', ['nom' => 'mere_vivante', 'label' => 'Mère vivante', 'options' => Oev::PARENT_VIVANT, 'valeur' => $f['mere_vivante']])</div>
               <div class="col-sm-6">@include('extraction._filtre', ['nom' => 'pere_vivant', 'label' => 'Père vivant', 'options' => Oev::PARENT_VIVANT, 'valeur' => $f['pere_vivant']])</div>
-              <div class="col-sm-6">@include('extraction._filtre', ['nom' => 'tuteur_lien', 'label' => 'Qui s’occupe de l’enfant', 'options' => Oev::LIENS_TUTEUR, 'valeur' => $f['tuteur_lien']])</div>
+              <div class="col-sm-6">@include('extraction._filtre', ['nom' => 'tuteur_lien', 'label' => 'Qui s’occupe de l’enfant', 'options' => Oev::liensTuteur(), 'valeur' => $f['tuteur_lien']])</div>
               <div class="col-sm-3">@include('extraction._filtre', ['nom' => 'tuteur_a_cnib', 'label' => 'Tuteur avec CNIB', 'options' => $ouiNon, 'valeur' => $f['tuteur_a_cnib']])</div>
               <div class="col-sm-3">@include('extraction._filtre', ['nom' => 'tuteur_pret_continuer', 'label' => 'Prêt à continuer', 'options' => $ouiNon, 'valeur' => $f['tuteur_pret_continuer']])</div>
               <div class="col-sm-4">@include('extraction._filtre', ['nom' => 'source_revenu', 'label' => 'Source de revenu', 'options' => Oev::SOURCES_REVENU, 'valeur' => $f['source_revenu'], 'tous' => 'Toutes'])</div>
@@ -246,16 +246,114 @@
     @endif
   </section>
 </div>
+
+{{-- Extraction : choix des données à faire figurer, puis Excel ou PDF (avec les filtres de la recherche) --}}
+<div class="modal fade" id="extraireModal" tabindex="-1" aria-labelledby="extraireModalTitre" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      {{-- Exports limités (mémoire du serveur) : boutons désactivés, avec l'explication, au-delà --}}
+      <form class="modal-formulaire" method="GET" action="{{ route('extraction.export') }}" id="formExtraction"
+            data-lignes="{{ (int) ($synthese->total ?? 0) }}" data-pdf-max="{{ FichiersExtraction::PDF_LIGNES_MAX }}"
+            data-cellules-max="{{ FichiersExtraction::CELLULES_MAX }}" data-lignes-max="{{ FichiersExtraction::LIGNES_MAX }}">
+        @foreach ($requeteActuelle as $cle => $valeur)
+          @continue(in_array($cle, ['page', 'colonnes', 'format'], true))
+          @foreach ((array) $valeur as $element)
+            <input type="hidden" name="{{ is_array($valeur) ? $cle . '[]' : $cle }}" value="{{ $element }}">
+          @endforeach
+        @endforeach
+        <div class="modal-header">
+          <h2 class="modal-title h5" id="extraireModalTitre"><i class="bi bi-download me-1" aria-hidden="true"></i> Extraire {{ $synthese->total ?? 0 }} dossier(s)</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+        </div>
+        <div class="modal-body">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <span class="fw-semibold">Cochez les données à afficher</span>
+            <span class="d-flex gap-2">
+              <button class="btn btn-outline-secondary btn-sm" type="button" data-cocher="tout">Tout cocher</button>
+              <button class="btn btn-outline-secondary btn-sm" type="button" data-cocher="rien">Tout décocher</button>
+            </span>
+          </div>
+          <div class="row g-3">
+            @foreach ($groupesColonnes as $groupe => $libelles)
+              <div class="col-sm-6 col-lg-4">
+                <fieldset class="ext-groupe" data-groupe-colonnes>
+                  <legend class="ext-groupe-titre mb-2 w-100 d-flex justify-content-between">
+                    <span>{{ $groupe }}</span>
+                    <button class="btn btn-link btn-sm p-0" type="button" data-cocher-groupe>Tout</button>
+                  </legend>
+                  @foreach ($libelles as $libelle)
+                    <div class="form-check">
+                      <input class="form-check-input" type="checkbox" name="colonnes[]" value="{{ $libelle }}" id="col-{{ $loop->parent->index }}-{{ $loop->index }}"
+                             @checked(in_array($libelle, ExtractionController::COLONNES_PAR_DEFAUT, true))>
+                      <label class="form-check-label" for="col-{{ $loop->parent->index }}-{{ $loop->index }}">{{ $libelle }}</label>
+                    </div>
+                  @endforeach
+                </fieldset>
+              </div>
+            @endforeach
+          </div>
+        </div>
+        <div class="modal-footer">
+          <span class="small text-muted me-auto"><span data-nb-colonnes></span> <span class="d-block text-danger" data-limite-message hidden></span></span>
+          <button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">Annuler</button>
+          <button class="btn btn-outline-danger" type="submit" name="format" value="pdf"><i class="bi bi-filetype-pdf" aria-hidden="true"></i> PDF</button>
+          <button class="btn btn-success" type="submit" name="format" value="xlsx"><i class="bi bi-file-earmark-excel" aria-hidden="true"></i> Excel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
 @endsection
 
 @push('scripts')
-<script>
+<script nonce="{{ $cspNonce }}">
   document.querySelectorAll('.oev-liste tr[data-href]').forEach(function (ligne) {
     ligne.addEventListener('click', function (e) {
       if (e.target.closest('a')) { return; }
       if (e.ctrlKey || e.metaKey) { window.open(ligne.dataset.href, '_blank'); } else { window.location = ligne.dataset.href; }
     });
   });
+  // Fenêtre d'extraction : cocher / décocher tout ou un groupe, nombre de données choisies
+  (function () {
+    var formulaire = document.getElementById('formExtraction');
+    if (!formulaire) { return; }
+    var cases = formulaire.querySelectorAll('input[name="colonnes[]"]');
+    var compteur = formulaire.querySelector('[data-nb-colonnes]');
+    var pdf = formulaire.querySelector('button[value="pdf"]');
+    var excel = formulaire.querySelector('button[value="xlsx"]');
+    var message = formulaire.querySelector('[data-limite-message]');
+    var lignes = +formulaire.dataset.lignes;
+    var nombre = function (v) { return v.toLocaleString('fr-FR'); };
+    var maj = function () {
+      var n = formulaire.querySelectorAll('input[name="colonnes[]"]:checked').length;
+      compteur.textContent = n + ' donnée(s) choisie(s)';
+      // Limites des exports : PDF en lignes, Excel en cellules (lignes × données cochées)
+      var excelMax = Math.min(+formulaire.dataset.lignesMax, Math.floor(+formulaire.dataset.cellulesMax / Math.max(1, n)));
+      var pdfTrop = lignes > +formulaire.dataset.pdfMax;
+      var excelTrop = lignes > excelMax;
+      pdf.disabled = n === 0 || pdfTrop;
+      excel.disabled = n === 0 || excelTrop;
+      var textes = [];
+      if (pdfTrop) { textes.push('PDF limité à ' + nombre(+formulaire.dataset.pdfMax) + ' lignes.'); }
+      if (excelTrop) { textes.push('Excel limité à ' + nombre(excelMax) + ' lignes avec ' + n + ' donnée(s) cochée(s).'); }
+      if (textes.length) { textes.push(nombre(lignes) + ' dossiers : affinez les filtres' + (excelTrop ? ' ou cochez moins de données.' : '.')); }
+      message.textContent = textes.join(' ');
+      message.hidden = !textes.length;
+    };
+    formulaire.querySelectorAll('[data-cocher]').forEach(function (b) {
+      b.addEventListener('click', function () { cases.forEach(function (c) { c.checked = b.dataset.cocher === 'tout'; }); maj(); });
+    });
+    formulaire.querySelectorAll('[data-cocher-groupe]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var groupe = b.closest('[data-groupe-colonnes]').querySelectorAll('input[type="checkbox"]');
+        var toutCoche = Array.prototype.every.call(groupe, function (c) { return c.checked; });
+        groupe.forEach(function (c) { c.checked = !toutCoche; });
+        maj();
+      });
+    });
+    formulaire.addEventListener('change', maj);
+    maj();
+  })();
   // URL plus lisible : les filtres laissés vides ne sont pas envoyés
   document.getElementById('formFiltres').addEventListener('submit', function () {
     this.querySelectorAll('input, select').forEach(function (champ) { if (!champ.value) { champ.disabled = true; } });
