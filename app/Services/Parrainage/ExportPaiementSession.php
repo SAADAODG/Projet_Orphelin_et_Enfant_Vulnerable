@@ -122,7 +122,7 @@ class ExportPaiementSession
 
     private function ligneEtablissement(object $e, Collection $regions, Collection $provinces): array
     {
-        $rib = $e->rib === null || $e->rib === '' ? null : $e->rib;
+        $rib = self::ribAffiche($e);
 
         return [
             'niveau' => null,
@@ -144,6 +144,16 @@ class ExportPaiementSession
             },
             'reference' => $e->reference,
         ];
+    }
+
+    /** RIB d'un établissement payé, « Chèque trésor » s'il est payé ainsi, null s'il manque. */
+    private static function ribAffiche(object $e): ?string
+    {
+        return match (true) {
+            ($e->mode_paiement ?? null) === Ecole::PAIEMENT_CHEQUE_TRESOR => Ecole::LIBELLE_CHEQUE_TRESOR,
+            $e->rib === null || $e->rib === '' => null,
+            default => $e->rib,
+        };
     }
 
     /** Établissements avec un sous-total par province, par région, et le total général. */
@@ -213,7 +223,7 @@ class ExportPaiementSession
     /** Ligne d'un OEV retenu ($b), avec son établissement ($e). */
     private function ligneNominative(object $b, object $e, Collection $regions, Collection $provinces, Collection $communes): array
     {
-        $rib = $e->rib === null || $e->rib === '' ? null : $e->rib;
+        $rib = self::ribAffiche($e);
 
         return [
             'niveau' => null,

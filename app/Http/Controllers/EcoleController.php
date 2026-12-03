@@ -176,6 +176,7 @@ class EcoleController extends Controller
             'type' => ['nullable', Rule::in(array_keys(Ecole::TYPES))],
             'banque' => ['nullable', 'string', 'max:120'],
             'rib' => ['nullable', 'string', 'max:60'],
+            'mode_paiement' => ['nullable', Rule::in(array_keys(Ecole::MODES_PAIEMENT))],
         ], [
             'commune_id.required' => 'Choisissez la commune de l’établissement.',
             'commune_id.exists' => 'La commune choisie n’appartient pas à la province sélectionnée.',

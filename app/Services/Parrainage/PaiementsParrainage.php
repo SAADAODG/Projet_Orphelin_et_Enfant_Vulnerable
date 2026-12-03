@@ -3,6 +3,7 @@
 namespace App\Services\Parrainage;
 
 use App\Models\BeneficiaireSession;
+use App\Models\Ecole;
 use App\Models\JournalActivite;
 use App\Models\Oev;
 use App\Models\PaiementEtablissement;
@@ -83,10 +84,10 @@ class PaiementsParrainage
             ->when(($f['paiement'] ?? null) === 'recu', fn ($q) => $q->whereNotNull('pa.id'))
             ->when(($f['paiement'] ?? null) === 'a_payer', fn ($q) => $q->whereNull('pa.id'))
             ->selectRaw("beneficiaires_session.etablissement_id, {$regionEffective} as region_id, pr.id as province_id,
-                e.nom, e.nature, e.banque, e.rib, c.nom as commune,
+                e.nom, e.nature, e.banque, e.rib, e.mode_paiement, c.nom as commune,
                 count(*) as nombre_oev, sum(beneficiaires_session.montant_retenu) as montant,
                 pa.id as paiement_id, pa.recu_le, pa.reference, pa.montant as montant_paye, pa.nombre_oev as nombre_oev_paye")
-            ->groupByRaw("beneficiaires_session.etablissement_id, {$regionEffective}, pr.id, e.nom, e.nature, e.banque, e.rib, c.nom,
+            ->groupByRaw("beneficiaires_session.etablissement_id, {$regionEffective}, pr.id, e.nom, e.nature, e.banque, e.rib, e.mode_paiement, c.nom,
                 pa.id, pa.recu_le, pa.reference, pa.montant, pa.nombre_oev");
     }
 
@@ -117,7 +118,9 @@ class PaiementsParrainage
                 sum(case when x.paiement_id is not null then 1 else 0 end) as etablissements_payes,
                 coalesce(sum(case when x.paiement_id is not null then x.montant else 0 end), 0) as montant_paye,
                 coalesce(sum(case when x.etablissement_id is null then x.nombre_oev else 0 end), 0) as sans_etablissement,
-                sum(case when x.etablissement_id is not null and (x.rib is null or x.rib = \'\') then 1 else 0 end) as rib_manquants')
+                sum(case when x.etablissement_id is not null and (x.rib is null or x.rib = \'\')
+                    and (x.mode_paiement is null or x.mode_paiement != \'' . Ecole::PAIEMENT_CHEQUE_TRESOR . '\') then 1 else 0 end) as rib_manquants,
+                sum(case when x.etablissement_id is not null and x.mode_paiement = \'' . Ecole::PAIEMENT_CHEQUE_TRESOR . '\' then 1 else 0 end) as cheques_tresor')
             ->first();
     }
 

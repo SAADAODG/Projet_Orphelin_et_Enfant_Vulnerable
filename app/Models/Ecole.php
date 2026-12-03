@@ -28,7 +28,27 @@ class Ecole extends Model
         'type',
         'banque',
         'rib',
+        'mode_paiement',
     ];
+
+    /** Mode de paiement d'un parrainage : virement sur le RIB (par défaut) ou chèque trésor (établissement sans compte). */
+    public const PAIEMENT_VIREMENT = 'virement';
+    public const PAIEMENT_CHEQUE_TRESOR = 'cheque_tresor';
+
+    public const MODES_PAIEMENT = [self::PAIEMENT_VIREMENT => 'Virement (RIB)', self::PAIEMENT_CHEQUE_TRESOR => 'Chèque trésor'];
+
+    public const LIBELLE_CHEQUE_TRESOR = 'Chèque trésor';
+
+    public function paieParChequeTresor(): bool
+    {
+        return $this->mode_paiement === self::PAIEMENT_CHEQUE_TRESOR;
+    }
+
+    /** Ni RIB ni chèque trésor : le paiement ne peut pas être fait. */
+    public function ribManquant(): bool
+    {
+        return blank($this->rib) && ! $this->paieParChequeTresor();
+    }
 
     public const STATUTS = ['public' => 'Public', 'prive' => 'Privé', 'communautaire' => 'Communautaire'];
 

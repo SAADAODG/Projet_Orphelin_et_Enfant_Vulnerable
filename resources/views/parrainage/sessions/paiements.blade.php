@@ -146,7 +146,8 @@
             </thead>
             <tbody>
               @foreach ($etablissements as $e)
-                @php($ribManquant = $e->etablissement_id && ($e->rib === null || $e->rib === ''))
+                @php($chequeTresor = ($e->mode_paiement ?? null) === App\Models\Ecole::PAIEMENT_CHEQUE_TRESOR)
+                @php($ribManquant = $e->etablissement_id && ! $chequeTresor && ($e->rib === null || $e->rib === ''))
                 <tr>
                   @if ($peutEnregistrer)
                     <td>
@@ -167,10 +168,14 @@
                   <td class="small">
                     @if (! $e->etablissement_id)
                       —
+                    @elseif ($chequeTresor)
+                      <span class="badge text-bg-info">{{ App\Models\Ecole::LIBELLE_CHEQUE_TRESOR }}</span>
                     @elseif ($ribManquant)
                       <span class="badge text-bg-danger">RIB manquant</span>
-                      @can('gérer localités')
+                      @can('gérer paramètres')
                         <a class="d-block" href="{{ route('parametres.ecoles.edit', $e->etablissement_id) }}">Renseigner</a>
+                      @elsecan('valider dossiers')
+                        <a class="d-block" href="{{ route('parrainage.listes-validees', ['session' => $session->id, 'probleme' => 'rib']) }}">Compléter</a>
                       @endcan
                     @else
                       {{ $e->banque ?: 'Banque non précisée' }}<span class="d-block pai-rib">{{ $e->rib }}</span>

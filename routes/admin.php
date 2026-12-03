@@ -13,6 +13,7 @@ use App\Http\Controllers\EtablissementDossierController;
 use App\Http\Controllers\ExtractionController;
 use App\Http\Controllers\JournalController;
 use App\Http\Controllers\ListeReferenceController;
+use App\Http\Controllers\ListeValideeController;
 use App\Http\Controllers\NatureAppuiController;
 use App\Http\Controllers\OevController;
 use App\Http\Controllers\PaiementSessionController;
@@ -193,6 +194,11 @@ Route::prefix('parrainage')->name('parrainage.')->group(function () {
         // Anciennes adresses (favoris) : vers la nouvelle page, filtres conservés
         Route::get('/pilotage/extractions', fn (\Illuminate\Http\Request $request) => redirect()->route('parrainage.liste-parrain', $request->query()));
         Route::get('/suivis', [SuiviParrainageController::class, 'index'])->name('suivis.index');
+        // Listes validées (DR, DP) : OEV retenus de la zone ; établissements et RIB à compléter avant le paiement (droits contrôlés dans le contrôleur)
+        Route::get('/listes-validees', [ListeValideeController::class, 'index'])->name('listes-validees');
+        Route::post('/listes-validees/{ligne}/etablissement', [ListeValideeController::class, 'etablissement'])->name('listes-validees.etablissement');
+        Route::post('/listes-validees/etablissements/{ecole}/rib', [ListeValideeController::class, 'rib'])->name('listes-validees.rib');
+        Route::post('/listes-validees/etablissements/{ecole}/cheque-tresor', [ListeValideeController::class, 'chequeTresor'])->name('listes-validees.cheque');
     });
 });
 

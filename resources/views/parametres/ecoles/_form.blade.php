@@ -55,4 +55,14 @@
     @error('rib')<div class="invalid-feedback">{{ $message }}</div>@enderror
     <div class="form-text" id="aide-rib">Sert au paiement des OEV parrainés qui fréquentent l’établissement.</div>
   </div>
+  <div class="col-md-5">
+    <label class="form-label" for="mode_paiement">Mode de paiement</label>
+    <select class="form-select @error('mode_paiement') is-invalid @enderror" id="mode_paiement" name="mode_paiement">
+      @foreach (App\Models\Ecole::MODES_PAIEMENT as $cle => $libelle)
+        <option value="{{ $cle }}" @selected(old('mode_paiement', $ecole->mode_paiement ?? App\Models\Ecole::PAIEMENT_VIREMENT) === $cle)>{{ $libelle }}</option>
+      @endforeach
+    </select>
+    @error('mode_paiement')<div class="invalid-feedback">{{ $message }}</div>@enderror
+    <div class="form-text">Chèque trésor : établissement sans compte bancaire.</div>
+  </div>
 </div>

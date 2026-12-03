@@ -83,6 +83,10 @@ class AppServiceProvider extends ServiceProvider
             $view->with('demandesDesactivation', $utilisateur?->can(Permissions::INTEGRER_OEV)
                 ? Oev::etat(Oev::ETAT_INTEGRE)->where('desactivation_etat', Oev::DESACTIVATION_DEMANDEE)->count()
                 : 0);
+            // Listes validées : OEV sans établissement et établissements sans RIB de la zone du DR, à compléter avant le paiement
+            $view->with('listesACompleter', $utilisateur?->can(Permissions::VALIDER_DOSSIERS) && $utilisateur->can(Permissions::VOIR_PARRAINAGE)
+                ? \App\Http\Controllers\ListeValideeController::aCompleter($utilisateur)
+                : 0);
         });
 
         // Identité du site, liens rapides et services (Paramètres généraux) : partagés avec les

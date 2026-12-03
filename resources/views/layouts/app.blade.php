@@ -132,6 +132,18 @@
             <span class="nav-icon"><i class="bi bi-people" aria-hidden="true"></i></span>
             <span class="nav-text">Parrains</span>
           </a>
+          @canany(['valider dossiers', 'constituer dossiers'])
+          {{-- DR / DP : OEV retenus des listes validées de leur zone, établissements et RIB à compléter --}}
+          <a class="nav-link {{ request()->routeIs('parrainage.listes-validees*') ? 'active' : '' }}" href="{{ route('parrainage.listes-validees') }}" @if (request()->routeIs('parrainage.listes-validees*')) aria-current="page" @endif>
+            <span class="nav-icon position-relative">
+              <i class="bi bi-list-check" aria-hidden="true"></i>
+              @if ($listesACompleter)
+                <span class="notif-dot" title="Établissements ou RIB à compléter" aria-label="{{ $listesACompleter }} établissement(s) ou RIB à compléter">{{ $listesACompleter > 99 ? '99+' : $listesACompleter }}</span>
+              @endif
+            </span>
+            <span class="nav-text">Listes validées</span>
+          </a>
+          @endcanany
           <a class="nav-link {{ request()->routeIs('parrainage.suivis.*') ? 'active' : '' }}" href="{{ route('parrainage.suivis.index') }}" @if (request()->routeIs('parrainage.suivis.*')) aria-current="page" @endif>
             <span class="nav-icon"><i class="bi bi-journal-check" aria-hidden="true"></i></span>
             <span class="nav-text">Suivi des parrainés</span>

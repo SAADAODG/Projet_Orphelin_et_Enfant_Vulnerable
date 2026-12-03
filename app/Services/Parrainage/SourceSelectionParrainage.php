@@ -79,7 +79,7 @@ final class SourceSelectionParrainage implements SourceSelectionEnBase
             ->join('communes as c', 'c.id', '=', 'ecoles.commune_id')
             ->join('provinces as p', 'p.id', '=', 'c.province_id')
             ->toBase()
-            ->get(['ecoles.id', 'ecoles.nom', 'ecoles.nature', 'ecoles.statut', 'p.region_id', 'c.province_id', 'ecoles.commune_id', 'ecoles.banque', 'ecoles.rib'])
+            ->get(['ecoles.id', 'ecoles.nom', 'ecoles.nature', 'ecoles.statut', 'p.region_id', 'c.province_id', 'ecoles.commune_id', 'ecoles.banque', 'ecoles.rib', 'ecoles.mode_paiement'])
             ->mapWithKeys(fn ($e) => [(int) $e->id => [
                 'id' => (int) $e->id,
                 'nom' => $e->nom,
@@ -88,7 +88,8 @@ final class SourceSelectionParrainage implements SourceSelectionEnBase
                 'province_id' => (int) $e->province_id,
                 'commune_id' => (int) $e->commune_id,
                 'banque' => $e->banque,
-                'rib' => $e->rib === '' ? null : $e->rib,
+                // Payé par chèque trésor : indiqué à la place du RIB (qui n'est alors pas « manquant »)
+                'rib' => $e->mode_paiement === Ecole::PAIEMENT_CHEQUE_TRESOR ? Ecole::LIBELLE_CHEQUE_TRESOR : ($e->rib === '' ? null : $e->rib),
             ]]);
     }
 
