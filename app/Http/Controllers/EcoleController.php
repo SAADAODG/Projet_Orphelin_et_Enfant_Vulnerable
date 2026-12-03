@@ -24,13 +24,26 @@ class EcoleController extends Controller
 
     /**
      * Écoles (ou centres de formation : ?nature=centre_formation) d'une commune, chargées à la demande par le
-     * formulaire OEV (tout agent connecté).
+     * formulaire OEV (tout agent connecté). Les centres étant rares, ceux des autres communes de la province
+     * suivent ceux de la commune (champ « commune » renseigné). « a_rib » : RIB enregistré ou non (paiement).
      */
     public function parCommune(Request $request, Commune $commune): JsonResponse
     {
         $nature = $request->query('nature') === Ecole::NATURE_CENTRE ? Ecole::NATURE_CENTRE : Ecole::NATURE_ECOLE;
+        $colonnes = ['ecoles.id', 'ecoles.nom', 'ecoles.ceb', 'ecoles.statut', 'ecoles.type', 'ecoles.commune_id', 'ecoles.rib'];
 
-        return response()->json($commune->ecoles()->where('nature', $nature)->orderBy('ceb')->orderBy('nom')->get(['id', 'nom', 'ceb', 'statut', 'type']));
+        $etablissements = $commune->ecoles()->where('nature', $nature)->orderBy('ceb')->orderBy('nom')->get($colonnes);
+        if ($nature === Ecole::NATURE_CENTRE) {
+            $etablissements = $etablissements->concat(
+                Ecole::where('nature', $nature)->join('communes', 'communes.id', '=', 'ecoles.commune_id')
+                    ->where('communes.province_id', $commune->province_id)->where('ecoles.commune_id', '!=', $commune->id)
+                    ->orderBy('communes.nom')->orderBy('ecoles.nom')->get([...$colonnes, 'communes.nom as commune'])
+            );
+        }
+
+        return response()->json($etablissements->map(fn (Ecole $e) => $e->only(['id', 'nom', 'ceb', 'statut', 'type', 'commune_id'])
+            // « commune » lu dans les colonnes (et non la relation du même nom) : centres d'une autre commune seulement
+            + ['a_rib' => filled($e->rib)] + array_intersect_key($e->getAttributes(), ['commune' => true]))->values());
     }
 
     public function index(Request $request): View

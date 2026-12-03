@@ -132,7 +132,63 @@ class EcoleTest extends TestCase
         $this->ecole(['commune_id' => Commune::where('nom', 'Saaba')->value('id'), 'nom' => 'École de Saaba']);
 
         $this->actingAs($this->dp)->getJson(route('localites.ecoles-commune', $this->ouagadougou))
-            ->assertOk()->assertExactJson([['id' => $ecole->id, 'nom' => 'École Koulouba A', 'ceb' => 'OUAGA N°1', 'statut' => 'public', 'type' => 'classique']]);
+            ->assertOk()->assertExactJson([['id' => $ecole->id, 'nom' => 'École Koulouba A', 'ceb' => 'OUAGA N°1', 'statut' => 'public', 'type' => 'classique',
+                'commune_id' => $this->ouagadougou->id, 'a_rib' => false]]);
+    }
+
+    public function test_les_centres_de_formation_de_la_province_sont_proposes(): void
+    {
+        $centre = fn (string $commune, string $nom) => Ecole::create(['nature' => Ecole::NATURE_CENTRE, 'commune_id' => Commune::where('nom', $commune)->value('id'), 'nom' => $nom, 'rib' => 'BF00 1']);
+        $centre('Saaba', 'Centre de Saaba');
+        $local = $centre('Ouagadougou', 'Centre de Ouaga');
+        $centre('Bobo-Dioulasso', 'Centre de Bobo');
+
+        $reponse = $this->actingAs($this->dp)->getJson(route('localites.ecoles-commune', ['commune' => $this->ouagadougou, 'nature' => Ecole::NATURE_CENTRE]))->assertOk();
+
+        // La commune de l'enfant d'abord, puis les autres communes de la province (Saaba, Kadiogo), pas Bobo
+        $this->assertSame(['Centre de Ouaga', 'Centre de Saaba'], array_column($reponse->json(), 'nom'));
+        $this->assertSame([null, 'Saaba'], array_map(fn ($c) => $c['commune'] ?? null, $reponse->json()));
+        $this->assertTrue($reponse->json('0.a_rib'));
+        $this->assertSame($local->id, $reponse->json('0.id'));
+    }
+
+    public function test_le_dp_ajoute_un_etablissement_avec_son_rib_depuis_le_dossier(): void
+    {
+        $this->actingAs($this->dp)->get(route('oevs.create'))->assertOk()->assertSee('id="modaleEtablissement"', false);
+
+        $this->postJson(route('etablissements.store'), [
+            'nature' => Ecole::NATURE_CENTRE, 'commune_id' => $this->ouagadougou->id, 'nom' => 'Centre Sainte Famille', 'statut' => 'prive',
+            'banque' => 'Coris Bank', 'rib' => 'BF042 01001 000123456789 12',
+        ])->assertCreated()->assertJson(['nom' => 'Centre Sainte Famille', 'a_rib' => true, 'commune_id' => $this->ouagadougou->id]);
+
+        $centre = Ecole::where('nom', 'Centre Sainte Famille')->firstOrFail();
+        $this->assertSame([Ecole::NATURE_CENTRE, 'prive', 'Coris Bank', 'BF042 01001 000123456789 12'], [$centre->nature, $centre->statut, $centre->banque, $centre->rib]);
+
+        // Doublon dans la même commune : refusé
+        $this->postJson(route('etablissements.store'), ['nature' => Ecole::NATURE_CENTRE, 'commune_id' => $this->ouagadougou->id, 'nom' => 'Centre Sainte Famille', 'statut' => 'prive'])
+            ->assertUnprocessable()->assertJsonValidationErrors('nom');
+        // Hors de la province du DP : refusé
+        $this->postJson(route('etablissements.store'), ['nature' => Ecole::NATURE_ECOLE, 'commune_id' => Commune::where('nom', 'Bobo-Dioulasso')->value('id'), 'nom' => 'École X', 'statut' => 'public'])
+            ->assertForbidden();
+        $this->assertFalse(Ecole::where('nom', 'École X')->exists());
+    }
+
+    public function test_le_dp_complete_le_rib_manquant_sans_remplacer_un_rib_existant(): void
+    {
+        $ecole = $this->ecole();
+
+        $this->actingAs($this->dp)->patchJson(route('etablissements.rib', $ecole), ['rib' => ''])->assertJsonValidationErrors('rib');
+        $this->patchJson(route('etablissements.rib', $ecole), ['banque' => 'BOA', 'rib' => 'BF001 1'])->assertOk()->assertJson(['a_rib' => true]);
+        $this->assertSame(['BOA', 'BF001 1'], [$ecole->fresh()->banque, $ecole->fresh()->rib]);
+
+        // Un RIB déjà enregistré ne se modifie que dans les paramètres
+        $this->patchJson(route('etablissements.rib', $ecole), ['rib' => 'AUTRE'])->assertStatus(422);
+        $this->assertSame('BF001 1', $ecole->fresh()->rib);
+
+        // Le niveau central n'agit pas depuis le dossier (droits réservés au DP et au DR)
+        $central = User::factory()->create()->assignRole('agent DGFE');
+        $this->actingAs($central)->postJson(route('etablissements.store'), ['nature' => Ecole::NATURE_ECOLE, 'commune_id' => $this->ouagadougou->id, 'nom' => 'École Y', 'statut' => 'public'])
+            ->assertForbidden();
     }
 
     public function test_l_oev_choisit_son_ecole_dans_la_liste_de_sa_commune(): void

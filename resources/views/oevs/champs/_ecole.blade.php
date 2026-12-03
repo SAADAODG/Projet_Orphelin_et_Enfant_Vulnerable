@@ -14,5 +14,10 @@
     <option value="autre" @selected($valeur === 'autre')>Autre établissement (non répertorié)</option>
   </select>
   <div class="form-text" data-aide-ecoles></div>
+  {{-- École choisie sans RIB (paiement d'un parrainage) : à compléter par le DP / DR --}}
+  <div class="small text-warning-emphasis mt-1" data-rib-manquant hidden>
+    <i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Cette école n’a pas de RIB enregistré.
+    <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-renseigner-rib>Renseigner le RIB</button>
+  </div>
   <div class="invalid-feedback">{{ $errors->first($nom) ?: 'L’établissement est obligatoire.' }}</div>
 </div>

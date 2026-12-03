@@ -36,6 +36,8 @@ class JournalActivite extends Model
         'extraction' => 'Extractions',
         'parametres' => 'Paramètres du site',
         'localite' => 'Localités',
+        // Écoles et centres ajoutés, ou RIB renseignés, depuis un dossier enfant
+        'etablissement' => 'Écoles et centres',
     ];
 
     protected $table = 'journal_activites';

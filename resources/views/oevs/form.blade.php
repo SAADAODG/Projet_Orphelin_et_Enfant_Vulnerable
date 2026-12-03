@@ -140,6 +140,9 @@
         ],
         5 => array_keys(Oev::DOCUMENTS),
     ];
+    // Établissement absent de la liste ou sans RIB : ajouté / complété depuis le formulaire (DP, DR pour un complément)
+    $peutAjouterEtablissement = auth()->user()->canAny(['constituer dossiers', 'valider dossiers']);
+
     // Brouillon repris (création seulement) : le formulaire s'ouvre à l'étape enregistrée
     $brouillon ??= null;
     $avecBrouillon = !$edition && auth()->user()->can('constituer dossiers');
@@ -1491,8 +1494,12 @@
                                                 @error('centre_formation_id')
                                                     <div class="invalid-feedback">{{ $message }}</div>
                                                 @enderror
-                                                <div class="form-text">Centres enregistrés pour la commune de l’enfant.
-                                                    Absent de la liste : à ajouter dans Paramètres &gt; Écoles et centres.
+                                                <div class="form-text">Centres de la commune de l’enfant, puis des autres communes de la province.
+                                                    @if ($peutAjouterEtablissement) Absent de la liste : choisissez « Ajouter un centre ». @else Absent de la liste : à ajouter dans Paramètres &gt; Écoles et centres. @endif
+                                                </div>
+                                                <div class="small text-warning-emphasis mt-1" data-rib-manquant hidden>
+                                                    <i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Ce centre n’a pas de RIB enregistré.
+                                                    <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-renseigner-rib>Renseigner le RIB</button>
                                                 </div>
                                             </div>
                                             <div class="col-sm-4">
@@ -1927,6 +1934,52 @@
                 </div>
             </section>
         </form>
+
+        @if ($peutAjouterEtablissement)
+            {{-- Ajout d'un établissement au référentiel, ou RIB d'un établissement qui n'en a pas (hors du formulaire du dossier) --}}
+            <div class="modal fade" id="modaleEtablissement" tabindex="-1" aria-labelledby="modaleEtablissementTitre" aria-hidden="true"
+                data-url-ajout="{{ route('etablissements.store') }}" data-url-rib="{{ route('etablissements.rib', '__ID__') }}">
+                <div class="modal-dialog modal-dialog-centered">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h2 class="modal-title h5" id="modaleEtablissementTitre" data-titre>Ajouter un établissement</h2>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+                        </div>
+                        <div class="modal-body">
+                            <div class="alert alert-danger small" data-erreurs hidden></div>
+                            <p class="small text-muted" data-explication></p>
+                            <div class="row g-3">
+                                <div class="col-12" data-mode-ajout>
+                                    <label class="form-label" for="etab-nom">Nom de l’établissement <span class="text-danger">*</span></label>
+                                    <input class="form-control" id="etab-nom" type="text" maxlength="255" data-champ="nom">
+                                </div>
+                                <div class="col-12" data-mode-ajout>
+                                    <span class="form-label d-block">Public ou privé <span class="text-danger">*</span></span>
+                                    <div class="oev-choix" role="radiogroup" aria-label="Public ou privé">
+                                        @foreach (Oev::TYPES_ETABLISSEMENT as $cle => $libelle)
+                                            <input class="btn-check" type="radio" name="etab-statut" id="etab-statut-{{ $cle }}" value="{{ $cle }}" data-champ-statut>
+                                            <label class="btn btn-outline-secondary" for="etab-statut-{{ $cle }}">{{ $libelle }}</label>
+                                        @endforeach
+                                    </div>
+                                </div>
+                                <div class="col-sm-5">
+                                    <label class="form-label" for="etab-banque">Banque</label>
+                                    <input class="form-control" id="etab-banque" type="text" maxlength="120" data-champ="banque" placeholder="ex : Coris Bank">
+                                </div>
+                                <div class="col-sm-7">
+                                    <label class="form-label" for="etab-rib">RIB <span class="text-danger" data-rib-obligatoire hidden>*</span></label>
+                                    <input class="form-control" id="etab-rib" type="text" maxlength="60" data-champ="rib" placeholder="Code banque, guichet, n° de compte, clé">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">Annuler</button>
+                            <button class="btn btn-primary" type="button" data-enregistrer-etablissement><i class="bi bi-check-lg" aria-hidden="true"></i> Enregistrer</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        @endif
     </div>
 @endsection
 
@@ -1934,6 +1987,142 @@
     <script nonce="{{ $cspNonce }}">
         document.addEventListener('DOMContentLoaded', function() {
             var form = document.getElementById('oevWizard');
+
+            /* ----- Établissements : ajout au référentiel et RIB manquant, depuis le formulaire (fenêtre #modaleEtablissement) ----- */
+            var etablissements = (function() {
+                var modaleEl = document.getElementById('modaleEtablissement');
+                var api = {
+                    AJOUTER: '__ajouter',
+                    ajoutPermis: !!modaleEl,
+                    ouvrirAjout: function() {},
+                    ouvrirRib: function() {},
+                    // Alerte « pas de RIB » sous l'école de l'année en cours ou le centre de formation choisis
+                    majRib: function(select, connus) {
+                        var alerte = select.parentElement.querySelector('[data-rib-manquant]');
+                        if (!alerte) {
+                            return;
+                        }
+                        var etab = connus[select.value];
+                        alerte.hidden = !(api.ajoutPermis && select.id !== 'ecole_precedente_id' && etab && etab.a_rib === false);
+                        alerte.querySelector('[data-renseigner-rib]').onclick = function() {
+                            api.ouvrirRib(select, etab, connus);
+                        };
+                    }
+                };
+                if (!modaleEl) {
+                    return api;
+                }
+                var modale = bootstrap.Modal.getOrCreateInstance(modaleEl);
+                var erreurs = modaleEl.querySelector('[data-erreurs]');
+                var contexte = null;
+                var enregistre = false;
+                var champ = function(nom) {
+                    return modaleEl.querySelector('[data-champ="' + nom + '"]');
+                };
+
+                function preparer(c, titre, explication) {
+                    contexte = c;
+                    enregistre = false;
+                    modaleEl.querySelector('[data-titre]').textContent = titre;
+                    modaleEl.querySelector('[data-explication]').textContent = explication;
+                    modaleEl.querySelectorAll('[data-mode-ajout]').forEach(function(b) {
+                        b.hidden = c.mode !== 'ajout';
+                    });
+                    modaleEl.querySelector('[data-rib-obligatoire]').hidden = c.mode !== 'rib';
+                    ['nom', 'banque', 'rib'].forEach(function(n) {
+                        champ(n).value = '';
+                    });
+                    modaleEl.querySelectorAll('[data-champ-statut]').forEach(function(r) {
+                        r.checked = false;
+                    });
+                    erreurs.hidden = true;
+                    modale.show();
+                }
+
+                api.ouvrirAjout = function(select, nature, apres) {
+                    var centre = nature === @json(Ecole::NATURE_CENTRE);
+                    preparer({ mode: 'ajout', select: select, nature: nature, apres: apres },
+                        centre ? 'Ajouter un centre de formation' : 'Ajouter une école',
+                        'L’établissement est ajouté à la liste de la commune de l’enfant. Son RIB sert au paiement d’un parrainage : renseignez-le si vous l’avez.');
+                };
+                api.ouvrirRib = function(select, etab, connus) {
+                    preparer({ mode: 'rib', select: select, etab: etab, connus: connus }, 'RIB de « ' + etab.nom + ' »',
+                        'Ce RIB sert au paiement des parrainages des enfants qui fréquentent cet établissement.');
+                };
+                modaleEl.addEventListener('shown.bs.modal', function() {
+                    (contexte && contexte.mode === 'ajout' ? champ('nom') : champ('banque')).focus();
+                });
+                // Ajout abandonné : la liste revient au choix précédent
+                modaleEl.addEventListener('hidden.bs.modal', function() {
+                    if (contexte && contexte.mode === 'ajout' && !enregistre) {
+                        contexte.select.value = contexte.select.dataset.precedent || '';
+                    }
+                    contexte = null;
+                });
+
+                modaleEl.querySelector('[data-enregistrer-etablissement]').addEventListener('click', function() {
+                    var c = contexte;
+                    if (!c) {
+                        return;
+                    }
+                    var donnees = new FormData();
+                    var jeton = form.querySelector('input[name="_token"]').value;
+                    donnees.append('_token', jeton);
+                    donnees.append('banque', champ('banque').value);
+                    donnees.append('rib', champ('rib').value);
+                    var url;
+                    if (c.mode === 'ajout') {
+                        var statut = modaleEl.querySelector('[data-champ-statut]:checked');
+                        donnees.append('nature', c.nature);
+                        donnees.append('commune_id', champCommune.value);
+                        donnees.append('nom', champ('nom').value);
+                        donnees.append('statut', statut ? statut.value : '');
+                        url = modaleEl.dataset.urlAjout;
+                    } else {
+                        donnees.append('_method', 'PATCH');
+                        url = modaleEl.dataset.urlRib.replace('__ID__', encodeURIComponent(c.etab.id));
+                    }
+                    var bouton = this;
+                    bouton.disabled = true;
+                    fetch(url, {
+                            method: 'POST',
+                            headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': jeton },
+                            body: donnees,
+                            credentials: 'same-origin'
+                        })
+                        .then(function(r) {
+                            return r.json().catch(function() { return {}; }).then(function(d) {
+                                return { ok: r.ok, d: d };
+                            });
+                        })
+                        .then(function(res) {
+                            bouton.disabled = false;
+                            if (!res.ok) {
+                                var messages = res.d.errors ? Object.values(res.d.errors).flat() : [res.d.message ||
+                                    'L’enregistrement a échoué. Réessayez.'];
+                                erreurs.textContent = messages.join(' ');
+                                erreurs.hidden = false;
+                                return;
+                            }
+                            enregistre = true;
+                            if (c.mode === 'ajout') {
+                                c.apres(res.d);
+                            } else {
+                                c.etab.a_rib = true;
+                                api.majRib(c.select, c.connus);
+                            }
+                            modale.hide();
+                        })
+                        .catch(function() {
+                            bouton.disabled = false;
+                            erreurs.textContent = 'Connexion impossible. Vérifiez la connexion puis réessayez.';
+                            erreurs.hidden = false;
+                        });
+                });
+
+                return api;
+            })();
+
             var total = {{ count($etapes) }};
             var etapeFichiers = {{ $etapeFichiers }};
             var courante = 1;
@@ -2207,13 +2396,40 @@
                     });
                     champ.appendChild(optionAutre);
                     optionAutre.selected = valeur === 'autre';
+                    // École de l'année en cours absente : ajoutée au référentiel (avec son RIB) depuis le formulaire
+                    if (etablissements.ajoutPermis && champ.id === 'ecole_id' && champCommune.value) {
+                        champ.appendChild(new Option('+ Ajouter l’école à la liste (avec son RIB)…', etablissements.AJOUTER));
+                    }
                     filtre.value = '';
                     filtre.hidden = ecoles.length < 15;
                     aide.textContent = ecoles.length ? ecoles.length +
-                        ' école(s) dans la commune. Établissement absent de la liste (lycée, autre commune…) : choisissez « Autre ».' :
+                        ' école(s) dans la commune. Établissement absent de la liste (lycée, autre commune…) : choisissez « Autre »' +
+                        (etablissements.ajoutPermis && champ.id === 'ecole_id' ? ' ou ajoutez-le à la liste.' : '.') :
                         '';
+                    champ.dataset.precedent = champ.value;
+                    etablissements.majRib(champ, ecolesConnues);
                     majCoherence();
                 }
+                champ._recharger = function(valeur) {
+                    charger(valeur);
+                };
+                champ.addEventListener('change', function() {
+                    if (champ.value === etablissements.AJOUTER) {
+                        etablissements.ouvrirAjout(champ, @json(Ecole::NATURE_ECOLE), function(ecole) {
+                            ecolesConnues[ecole.id] = ecole;
+                            ecolesDe(String(ecole.commune_id)).then(function(liste) {
+                                liste.push(ecole);
+                                form.querySelectorAll('[data-ecoles]').forEach(function(autre) {
+                                    autre._recharger(autre === champ ? String(ecole.id) : autre.value);
+                                });
+                                champ.dispatchEvent(new Event('change', { bubbles: true }));
+                            });
+                        });
+                        return;
+                    }
+                    champ.dataset.precedent = champ.value;
+                    etablissements.majRib(champ, ecolesConnues);
+                });
 
                 function charger(valeur) {
                     var commune = champCommune.value;
@@ -2275,21 +2491,40 @@
                 }
             });
 
-            // Centre de formation : centres de la commune de l'enfant, chargés à la demande (une requête par commune)
+            // Centre de formation : centres de la commune de l'enfant, puis des autres communes de la province,
+            // chargés à la demande (une requête par commune)
             var champCentre = form.querySelector('[data-centres]');
             if (champCentre) {
                 var centresParCommune = {};
+                var centresConnus = {};
                 var chargerCentres = function(valeur) {
                     var commune = champCommune.value;
                     var remplir = function(centres) {
                         champCentre.innerHTML = '';
                         champCentre.add(new Option(centres.length ? 'Non répertorié' : (commune ?
-                            'Aucun centre enregistré pour cette commune' :
+                            'Aucun centre enregistré dans la province' :
                             'Choisissez d’abord la commune de l’enfant (étape 1)'), ''));
+                        var autres = null;
                         centres.forEach(function(c) {
-                            champCentre.add(new Option(c.nom, c.id, false, String(c.id) === String(
-                                valeur)));
+                            centresConnus[c.id] = c;
+                            var option = new Option(c.commune ? c.nom + ' — ' + c.commune : c.nom, c.id, false,
+                                String(c.id) === String(valeur));
+                            if (c.commune) {
+                                if (!autres) {
+                                    autres = document.createElement('optgroup');
+                                    autres.label = 'Autres communes de la province';
+                                    champCentre.appendChild(autres);
+                                }
+                                autres.appendChild(option);
+                            } else {
+                                champCentre.insertBefore(option, autres);
+                            }
                         });
+                        if (etablissements.ajoutPermis && commune) {
+                            champCentre.appendChild(new Option('+ Ajouter un centre de formation (avec son RIB)…', etablissements.AJOUTER));
+                        }
+                        champCentre.dataset.precedent = champCentre.value;
+                        etablissements.majRib(champCentre, centresConnus);
                     };
                     if (!commune) {
                         remplir([]);
@@ -2320,6 +2555,19 @@
                     if (['region_id', 'province_id', 'commune_id'].indexOf(e.target.id) !== -1) {
                         chargerCentres('');
                     }
+                });
+                champCentre.addEventListener('change', function() {
+                    if (champCentre.value === etablissements.AJOUTER) {
+                        etablissements.ouvrirAjout(champCentre, @json(Ecole::NATURE_CENTRE), function(centre) {
+                            centresParCommune[String(centre.commune_id)].then(function(liste) {
+                                liste.unshift(centre);
+                                chargerCentres(String(centre.id));
+                            });
+                        });
+                        return;
+                    }
+                    champCentre.dataset.precedent = champCentre.value;
+                    etablissements.majRib(champCentre, centresConnus);
                 });
             }
 

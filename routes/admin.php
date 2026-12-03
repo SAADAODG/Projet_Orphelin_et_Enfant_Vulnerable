@@ -9,6 +9,7 @@ use App\Http\Controllers\CommuneController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DesactivationOevController;
 use App\Http\Controllers\EcoleController;
+use App\Http\Controllers\EtablissementDossierController;
 use App\Http\Controllers\ExtractionController;
 use App\Http\Controllers\JournalController;
 use App\Http\Controllers\ListeReferenceController;
@@ -239,6 +240,9 @@ Route::middleware('can:' . Permissions::VOIR_JOURNAL)->group(function () {
 Route::get('/localites/communes/{commune}/villages', [VillageController::class, 'parCommune'])->name('localites.villages-commune');
 // Écoles d'une commune, chargées à la demande par le formulaire OEV (tout agent connecté)
 Route::get('/localites/communes/{commune}/ecoles', [EcoleController::class, 'parCommune'])->name('localites.ecoles-commune');
+// Depuis le dossier enfant : le DP (ou le DR) ajoute un établissement de sa zone, ou complète un RIB manquant (droits contrôlés dans le contrôleur)
+Route::post('/etablissements', [EtablissementDossierController::class, 'store'])->name('etablissements.store');
+Route::patch('/etablissements/{ecole}/rib', [EtablissementDossierController::class, 'rib'])->name('etablissements.rib');
 
 Route::get('/profile', [ProfileController::class, 'show'])->name('profile');
 Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
