@@ -3,8 +3,14 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
+/**
+ * Profil de l'utilisateur connecté : informations personnelles et mot de passe, sur une seule page.
+ */
 class ProfileController extends Controller
 {
     public function show(Request $request)
@@ -25,11 +31,16 @@ class ProfileController extends Controller
         return back()->with('success', 'Profil mis à jour avec succès.');
     }
 
+    /** Ancienne page « Paramètres du compte » : réunie au profil. */
     public function settings()
     {
-        return view('settings');
+        return redirect()->route('profile');
     }
 
+    /**
+     * Nouveau mot de passe, puis déconnexion : l'utilisateur se reconnecte avec le nouveau mot de passe.
+     * Ses autres sessions (autres navigateurs, « Se souvenir de moi ») sont fermées aussi.
+     */
     public function updatePassword(Request $request)
     {
         $validated = $request->validate([
@@ -37,8 +48,22 @@ class ProfileController extends Controller
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ]);
 
-        $request->user()->update(['password' => Hash::make($validated['password'])]);
+        $user = $request->user();
+        $user->forceFill([
+            'password' => Hash::make($validated['password']),
+            'remember_token' => Str::random(60),
+        ])->save();
 
-        return back()->with('success', 'Mot de passe mis à jour avec succès.');
+        Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        if (config('session.driver') === 'database') {
+            DB::connection(config('session.connection'))->table(config('session.table', 'sessions'))
+                ->where('user_id', $user->id)->delete();
+        }
+
+        return redirect()->route('login')
+            ->with('success', 'Mot de passe modifié. Reconnectez-vous avec votre nouveau mot de passe.');
     }
 }

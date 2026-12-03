@@ -87,7 +87,7 @@ class AppServiceProvider extends ServiceProvider
         // @section('title', ...) des pages).
         View::composer([
             'layouts.*', 'public.*', 'admin.*', 'oevs.*', 'localites.*', 'parametres.*', 'parrainage.*',
-            'index', 'login', 'profile', 'settings', 'users', 'roles-permissions', 'errors.*',
+            'index', 'login', 'profile', 'users', 'roles-permissions', 'errors.*',
         ], function ($view) {
             // Lu une seule fois par requête : le composer s'applique aussi à chaque vue partielle
             // incluse (champs du formulaire OEV…), qui relançait sinon les trois requêtes à chaque fois.

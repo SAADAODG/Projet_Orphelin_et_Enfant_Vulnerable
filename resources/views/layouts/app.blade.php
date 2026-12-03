@@ -223,7 +223,7 @@
                   <span class="notification-time">Il y a 32 minutes</span>
                 </a>
                 @endif
-                <a class="dropdown-item" href="{{ route('settings') }}">
+                <a class="dropdown-item" href="{{ route('profile') }}">
                   <span class="notification-title">Security review completed</span>
                   <span class="notification-time">1 hour ago</span>
                 </a>
@@ -237,7 +237,6 @@
               </button>
               <ul class="dropdown-menu dropdown-menu-end">
                 <li><a class="dropdown-item" href="{{ route('profile') }}">Profil</a></li>
-                <li><a class="dropdown-item" href="{{ route('settings') }}">Paramètres du compte</a></li>
                 <li><hr class="dropdown-divider"></li>
                 <li>
                   <form action="{{ route('logout') }}" method="POST">
