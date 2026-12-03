@@ -17,12 +17,6 @@
         <h1 class="h3 mb-1">Parrains</h1>
       </div>
     </div>
-    @can('enregistrer appuis')
-      <div class="heading-actions">
-        <a class="btn btn-outline-secondary btn-sm" href="{{ route('parrainage.appuis.import') }}"><i class="bi bi-file-earmark-arrow-up" aria-hidden="true"></i> Importer (Excel)</a>
-        <button class="btn btn-primary btn-sm" type="button" data-bs-toggle="modal" data-bs-target="#nouvelAppuiModal"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nouvel appui</button>
-      </div>
-    @endcan
   </div>
 
   <div class="mt-3">@include('parrainage.parrains._onglets')</div>
@@ -35,7 +29,7 @@
           @if (array_filter($filtres))
             Résultats filtrés — <a href="{{ route('parrainage.appuis.index') }}" class="text-decoration-none">retirer les filtres</a>
           @else
-            Appuis des parrains aux OEV de votre zone.
+            Appuis des parrains aux OEV de votre zone. Ils s’enregistrent depuis la fiche d’un parrain, au téléchargement de sa liste d’OEV.
           @endif
         </p>
       </div>
@@ -123,18 +117,4 @@
     @endif
   </section>
 </div>
-
-@if ($formulaire)
-  {{-- Rouverte aussi après l'avertissement « appui de même nature déjà reçu » --}}
-  @include('parrainage._modale-creation', [
-    'id' => 'nouvelAppuiModal',
-    'titre' => 'Nouvel appui',
-    'icone' => 'bi-gift',
-    'action' => route('parrainage.appuis.store'),
-    'vue' => 'parrainage.appuis._form',
-    'donnees' => $formulaire,
-    'bouton' => 'Enregistrer l’appui',
-    'ouvrir' => old('_modale') === 'nouvelAppuiModal' || request()->boolean('nouveau'),
-  ])
-@endif
 @endsection

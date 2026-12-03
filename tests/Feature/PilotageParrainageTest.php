@@ -260,6 +260,38 @@ class PilotageParrainageTest extends TestCase
         $this->assertSame(1, JournalActivite::where('action', 'extraction.liste_parrain')->sole()->details['lignes']);
     }
 
+    public function test_la_liste_telechargee_est_enregistree_comme_appuis_du_parrain(): void
+    {
+        $scolaire = NatureAppui::where('code', 'scolaire')->firstOrFail();
+        $a = $this->oev($this->ouagadougou, ['nom' => 'KABORE']);
+        $b = $this->oev($this->ouagadougou, ['nom' => 'SAWADOGO']);
+        $parametres = ['parrain_id' => $this->parrain->id, 'format' => 'xlsx', 'filtre' => 1, 'source' => 'eligibles', 'annee' => '2026-2027', 'enregistrer_appuis' => 1];
+
+        // Option proposée au DP ; la nature d'appui est obligatoire
+        $this->actingAs($this->dp)->get(route('parrainage.liste-parrain', ['parrain_id' => $this->parrain->id, 'filtre' => 1, 'annee' => '2026-2027', 'nature_id' => $scolaire->id]))
+            ->assertOk()->assertSee('name="enregistrer_appuis"', false);
+        $this->get(route('parrainage.liste-parrain.export', $parametres))->assertSessionHasErrors('nature_id');
+        $this->assertSame(0, AppuiPartenaire::count());
+
+        $reponse = $this->get(route('parrainage.liste-parrain.export', $parametres + ['nature_id' => $scolaire->id, 'montant_appui' => '15 000']));
+        // Le fichier reprend les OEV appuyés (ils ne sont pas exclus de leur propre liste), avec la mention des appuis
+        $contenu = $this->contenu($this->feuilles($reponse), 'OEV proposés');
+        $this->assertStringContainsString('2 appui(s)', $contenu);
+        $this->assertSame(2, substr_count($contenu, 'Ouagadougou'), 'Une ligne par OEV appuyé');
+
+        $appuis = AppuiPartenaire::orderBy('oev_id')->get();
+        $this->assertSame([$a->id, $b->id], $appuis->pluck('oev_id')->all());
+        $this->assertSame([$this->parrain->id, '2026-2027', $scolaire->id, 15_000], [$appuis[0]->parrain_id, $appuis[0]->annee, $appuis[0]->nature_appui_id, $appuis[0]->montant]);
+        $this->assertTrue(JournalActivite::where('action', 'appui_partenaire.liste')->exists());
+
+        // Désormais appuyés pour cette nature et cette année : plus proposés
+        $this->get(route('parrainage.liste-parrain', ['parrain_id' => $this->parrain->id, 'filtre' => 1, 'annee' => '2026-2027', 'nature_id' => $scolaire->id]))
+            ->assertOk()->assertViewHas('nombreListe', 0);
+
+        // Le DR ne peut pas enregistrer d'appuis
+        $this->actingAs($this->dr)->get(route('parrainage.liste-parrain.export', $parametres + ['nature_id' => $scolaire->id]))->assertSessionHasErrors('enregistrer_appuis');
+    }
+
     public function test_l_identite_complete_est_reservee_au_niveau_central_avec_confirmation(): void
     {
         $this->oev($this->ouagadougou, ['nom' => 'KABORE', 'prenom' => 'Alice']);
@@ -333,19 +365,22 @@ class PilotageParrainageTest extends TestCase
     public function test_les_ecrans_d_extraction_s_affichent_selon_les_droits(): void
     {
         // La liste pour paiement se consulte dans l'onglet « Paiement » de la session : l'écran ne garde que la liste pour un parrain
-        $this->actingAs($this->central)->get(route('parrainage.liste-parrain', ['vue' => 'paiement']))
-            ->assertOk()->assertSee('Liste d’OEV à proposer à un parrain', false)->assertDontSee('Choisir une session validée');
-        $this->actingAs($this->dp)->get(route('parrainage.liste-parrain'))->assertOk()->assertSee('Liste d’OEV à proposer à un parrain', false);
+        // Sans parrain : la liste s'ouvre depuis la fiche d'un parrain
+        $this->actingAs($this->central)->get(route('parrainage.liste-parrain', ['vue' => 'paiement']))->assertRedirect(route('parrainage.parrains.index'));
+        $this->actingAs($this->dp)->get(route('parrainage.liste-parrain', ['parrain_id' => $this->parrain->id]))->assertOk()
+            ->assertSee('OEV à proposer à ' . $this->parrain->nom, false)->assertDontSee('Choisir une session validée')
+            ->assertDontSee('Choisir un parrain');
         $this->actingAs($this->dp)->get(route('parrainage.liste-parrain.export', ['parrain_id' => $this->parrain->id, 'format' => 'pdf', 'filtre' => 1]))
             ->assertOk()->assertHeader('content-type', 'application/pdf');
     }
 
     public function test_la_liste_pour_un_parrain_est_dans_parrains(): void
     {
-        // Onglet de « Parrains » (menu Parrains actif), et plus dans « Pilotage »
-        $this->actingAs($this->dp)->get(route('parrainage.liste-parrain'))->assertOk()
-            ->assertSee('Liste d’OEV pour un parrain', false)
+        // Sous « Parrains » (menu Parrains actif), plus dans « Pilotage » ; plus d'onglet propre
+        $this->actingAs($this->dp)->get(route('parrainage.liste-parrain', ['parrain_id' => $this->parrain->id]))->assertOk()
+            ->assertSee('Liste d’OEV pour ce parrain', false)
             ->assertSee('<a class="nav-link active" href="' . route('parrainage.parrains.index') . '"', false);
+        $this->get(route('parrainage.parrains.index'))->assertOk()->assertDontSee(route('parrainage.liste-parrain'), false);
         $this->get(route('parrainage.pilotage.index'))->assertOk()->assertDontSee('Extractions');
         // Ancienne adresse : redirigée, filtres conservés
         $this->get('/admin/parrainage/pilotage/extractions?parrain_id=' . $this->parrain->id)

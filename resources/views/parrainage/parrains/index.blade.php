@@ -31,8 +31,7 @@
     <strong><i class="bi bi-signpost-split me-1" aria-hidden="true"></i> Avec un parrain :</strong>
     <span><span class="badge rounded-pill text-bg-primary">1</span> Enregistrer le parrain</span>
     <span><span class="badge rounded-pill text-bg-primary">2</span> Saisir son engagement</span>
-    <span><span class="badge rounded-pill text-bg-primary">3</span> Lui proposer une liste d’OEV</span>
-    <span><span class="badge rounded-pill text-bg-primary">4</span> Enregistrer les appuis apportés</span>
+    <span><span class="badge rounded-pill text-bg-primary">3</span> Lui remettre une liste d’OEV (enregistrée comme appuis)</span>
     <span class="text-muted">La fiche de chaque parrain guide ces étapes.</span>
   </div>
 

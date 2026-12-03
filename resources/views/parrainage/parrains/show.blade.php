@@ -51,17 +51,17 @@
         ['fait' => true, 'titre' => 'Fiche du parrain', 'texte' => 'Nom, type et contact enregistrés.', 'lien' => $gere ? [route('parrainage.parrains.edit', $parrain), 'Modifier'] : null],
         ['fait' => $nbEngagements > 0, 'titre' => 'Son engagement', 'texte' => $nbEngagements ? "{$nbEngagements} engagement(s) : natures d’appui, nombre d’OEV, convention." : 'Ce que le parrain s’engage à financer (natures d’appui, nombre d’OEV, convention).',
             'lien' => $gere ? ['#formEngagement', $nbEngagements ? 'Ajouter un engagement' : 'Saisir l’engagement'] : null],
-        ['fait' => false, 'titre' => 'Liste d’OEV à lui proposer', 'texte' => 'Les OEV prioritaires de la zone, pas encore appuyés pour la nature choisie.',
+        ['fait' => $nbAppuis > 0, 'titre' => 'Liste d’OEV à lui proposer', 'texte' => $nbAppuis
+                ? "{$nbAppuis} appui(s) enregistré(s) à partir des listes remises."
+                : 'Les OEV prioritaires de la zone, pas encore appuyés : la liste téléchargée est enregistrée comme appuis du parrain.',
             'lien' => [route('parrainage.liste-parrain', ['parrain_id' => $parrain->id]), 'Préparer la liste']],
-        ['fait' => $nbAppuis > 0, 'titre' => 'Appuis apportés', 'texte' => $nbAppuis ? "{$nbAppuis} appui(s) enregistré(s)." : 'Les appuis reçus par les OEV (montant, nature, année).',
-            'lien' => auth()->user()->can('enregistrer appuis') ? [route('parrainage.appuis.create'), 'Enregistrer un appui'] : [route('parrainage.appuis.index', ['parrain' => $parrain->id]), 'Voir ses appuis']],
     ];
   @endphp
   <section class="panel mt-3" aria-labelledby="titre-etapes-parrain">
     <h2 class="h6 mb-3" id="titre-etapes-parrain"><i class="bi bi-signpost-split me-1" aria-hidden="true"></i> Marche à suivre</h2>
     <ol class="row g-3 list-unstyled mb-0">
       @foreach ($etapesParrain as $i => $etape)
-        <li class="col-sm-6 col-xl-3">
+        <li class="col-sm-6 col-xl-4">
           <div class="h-100 d-flex gap-2">
             <span class="badge rounded-pill {{ $etape['fait'] ? 'text-bg-success' : 'text-bg-light border' }} align-self-start" aria-hidden="true">
               @if ($etape['fait'])<i class="bi bi-check-lg"></i>@else{{ $i + 1 }}@endif

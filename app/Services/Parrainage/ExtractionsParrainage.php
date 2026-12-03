@@ -243,7 +243,10 @@ class ExtractionsParrainage
             ->when(isset($f['age_min']), fn ($q) => $q->whereDate('date_naissance', '<=', now()->subYears((int) $f['age_min'])))
             ->when(isset($f['age_max']), fn ($q) => $q->whereDate('date_naissance', '>', now()->subYears((int) $f['age_max'] + 1)));
 
-        if ($f['nature']) {
+        // Liste figée (appuis enregistrés au téléchargement) : ces OEV exactement, sans réexclure ceux qui viennent d'être appuyés
+        if (isset($f['ids'])) {
+            $requete->whereIn('oevs.id', $f['ids']);
+        } elseif ($f['nature']) {
             $this->exclureDejaAppuyes($requete, $f['annee'], $f['nature']);
         }
         $ordonnee = $this->ordonner(clone $requete);
@@ -252,6 +255,8 @@ class ExtractionsParrainage
 
         return [
             'nombre' => (clone $requete)->count(),
+            // Identifiants des OEV de la liste (enregistrement des appuis au téléchargement)
+            'ids' => fn () => (clone $requete)->pluck('oevs.id'),
             'oevs' => FichiersExtraction::dansLOrdre($ordonnee, ['commune', 'province', 'region'], self::PAQUET_LECTURE)->map($besoin),
             // Aperçu : les premiers OEV seulement, lus directement dans l'ordre
             'apercu' => fn (int $nombre) => (clone $ordonnee)->with(['commune', 'province', 'region'])->limit($nombre)->get()->map($besoin)->all(),

@@ -35,27 +35,28 @@
 <div class="container-fluid px-3 px-lg-4 py-4">
   <div class="page-heading">
     <div class="page-heading-copy">
-      <span class="page-icon"><i class="bi bi-people" aria-hidden="true"></i></span>
+      <span class="page-icon"><i class="bi bi-person-heart" aria-hidden="true"></i></span>
       <div>
-        <p class="eyebrow mb-1">Parrainage</p>
-        <h1 class="h3 mb-1">Parrains</h1>
+        <p class="eyebrow mb-1">Parrainage · Parrains · {{ $parrain->nom }}</p>
+        <h1 class="h3 mb-1">Liste d’OEV pour ce parrain</h1>
       </div>
+    </div>
+    <div class="heading-actions">
+      <a class="btn btn-outline-secondary btn-sm" href="{{ route('parrainage.parrains.show', $parrain) }}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Fiche du parrain</a>
     </div>
   </div>
 
-  <div class="mt-3">@include('parrainage.parrains._onglets')</div>
-
   {{-- La liste pour paiement se consulte dans l'onglet « Paiement » de chaque session validée --}}
-    {{-- ================= Liste d'OEV pour un parrain ================= --}}
+    {{-- ================= Liste d'OEV pour ce parrain (ouverte depuis sa fiche) ================= --}}
     <form class="panel mt-3" method="GET" action="{{ route('parrainage.liste-parrain') }}" id="formParrain">
       <input type="hidden" name="filtre" value="1">
+      <input type="hidden" name="parrain_id" value="{{ $parrain->id }}">
       <div class="panel-header">
         <div>
-          <h2 class="h5 mb-1 section-title"><i class="bi bi-person-heart" aria-hidden="true"></i><span>Liste d’OEV à proposer à un parrain</span></h2>
+          <h2 class="h5 mb-1 section-title"><i class="bi bi-person-heart" aria-hidden="true"></i><span>OEV à proposer à {{ $parrain->nom }}</span></h2>
           <p class="text-muted mb-0">
-            <strong>1.</strong> Choisissez le parrain.
-            <strong>2.</strong> Ajustez si besoin l’année, la nature d’appui et la zone (les OEV déjà appuyés pour cette nature sont exclus).
-            <strong>3.</strong> Téléchargez la liste en Excel ou en PDF.
+            <strong>1.</strong> Ajustez si besoin l’année, la nature d’appui et la zone (les OEV déjà appuyés pour cette nature sont exclus).
+            <strong>2.</strong> Téléchargez la liste en Excel ou en PDF@if ($peutEnregistrerAppuis), en l’enregistrant comme appuis du parrain@endif.
           </p>
         </div>
       </div>
@@ -64,16 +65,6 @@
       @endif
 
       <div class="row g-3">
-        <div class="col-md-6">
-          <label class="form-label" for="parrain_id">Parrain <span class="text-danger">*</span></label>
-          <select class="form-select" id="parrain_id" name="parrain_id" required data-auto-submit data-desactiver="filtre">
-            <option value="">Choisir un parrain…</option>
-            @foreach ($parrains as $p)
-              <option value="{{ $p->id }}" @selected($parrain?->id === $p->id)>{{ $p->nom }}</option>
-            @endforeach
-          </select>
-        </div>
-
         @if ($parrain)
           <div class="col-sm-4 col-lg-2">
             <label class="form-label" for="annee">Année scolaire</label>
@@ -144,6 +135,31 @@
                   <label class="form-check-label" for="confirmation_identite">
                     Des données d’identité des enfants sont cochées. Je confirme qu’elles sont transmises dans le cadre d’une convention avec ce parrain. L’extraction sera tracée.
                   </label>
+                </div>
+              </div>
+            </div>
+          @endif
+
+          {{-- La liste remise au parrain vaut appui : les OEV ne sont plus proposés pour cette nature cette année (ni par l'État) --}}
+          @if ($peutEnregistrerAppuis)
+            <div class="col-12">
+              <div class="border rounded-3 p-3">
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" id="enregistrer_appuis" name="enregistrer_appuis" value="1" @checked(old('enregistrer_appuis')) @disabled(! $f['nature'])>
+                  <label class="form-check-label fw-semibold" for="enregistrer_appuis">
+                    Enregistrer ces {{ Montant::nombre($nombreListe) }} OEV comme appuis de {{ $parrain->nom }} au téléchargement
+                  </label>
+                </div>
+                <p class="small text-muted mb-2 ms-4">
+                  @if ($f['nature'])
+                    Appui « {{ $f['nature']->libelle }} » {{ $f['annee'] }} : ces OEV ne seront plus proposés pour cette nature cette année, ni par un autre parrain, ni par l’État.
+                  @else
+                    Choisissez d’abord la nature d’appui (puis « Actualiser l’aperçu »).
+                  @endif
+                </p>
+                <div class="ms-4 col-sm-6 col-lg-3">
+                  <label class="form-label small" for="montant_appui">Montant par OEV (FCFA, facultatif)</label>
+                  <input class="form-control form-control-sm" id="montant_appui" name="montant_appui" type="text" inputmode="numeric" value="{{ old('montant_appui') }}" placeholder="Vide : appui en nature">
                 </div>
               </div>
             </div>

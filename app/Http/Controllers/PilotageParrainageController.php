@@ -17,7 +17,10 @@ use App\Services\Parrainage\PilotageParrainage;
 use App\Services\Parrainage\SourceSelection;
 use App\Support\Montant;
 use App\Support\Perimetre;
+use App\Support\Permissions;
+use App\Models\AppuiPartenaire;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -57,10 +60,15 @@ class PilotageParrainageController extends Controller
         ]);
     }
 
-    public function extractions(Request $request): View
+    /** « Liste d'OEV pour ce parrain » : ouverte depuis la fiche d'un parrain (le parrain n'est plus choisi ici). */
+    public function extractions(Request $request): View|RedirectResponse
     {
         $utilisateur = $request->user();
         $parrain = Parrain::with('engagements')->find($request->integer('parrain_id'));
+        if (! $parrain) {
+            return redirect()->route('parrainage.parrains.index')
+                ->with('info', 'Ouvrez la fiche d’un parrain, puis « Liste d’OEV pour ce parrain ».');
+        }
         $filtresParrain = $parrain ? $this->filtresListeParrain($request, $parrain) : null;
         // Liste comptée par la base ; seuls les 10 premiers OEV sont lus pour l'aperçu
         $liste = $parrain ? $this->extractions->listeParrain($utilisateur, $filtresParrain) : ['nombre' => 0, 'apercu' => fn () => []];
@@ -69,8 +77,8 @@ class PilotageParrainageController extends Controller
             'central' => $utilisateur->niveau() === User::NIVEAU_CENTRAL,
             'disponible' => $this->source->disponible(),
             'localites' => Perimetre::pour($utilisateur)->filtrerArborescence(Region::arborescence()),
-            'parrains' => Parrain::actifs()->orderBy('nom')->get(['id', 'nom']),
             'parrain' => $parrain,
+            'peutEnregistrerAppuis' => $utilisateur->can(Permissions::ENREGISTRER_APPUIS),
             'f' => $filtresParrain,
             'natures' => NatureAppui::actives()->get(),
             'nombreListe' => $liste['nombre'],
@@ -172,6 +180,17 @@ class PilotageParrainageController extends Controller
         if ($refus = $this->refuserSiTropGrand($liste['nombre'], count($colonnes), $format)) {
             return $refus;
         }
+        // La liste remise au parrain vaut appui : les OEV ne sont plus proposés pour cette nature cette année
+        $appuis = null;
+        if ($request->boolean('enregistrer_appuis')) {
+            $ids = ($liste['ids'])();
+            $appuis = $this->enregistrerAppuis($request, $parrain, $f, $ids);
+            if ($appuis instanceof RedirectResponse) {
+                return $appuis;
+            }
+            // Le fichier reprend exactement ces OEV (désormais appuyés, ils seraient sinon exclus de la liste)
+            $liste = $this->extractions->listeParrain($utilisateur, ['ids' => $ids->all()] + $f);
+        }
 
         $resume = collect([
             'annee' => $f['annee'],
@@ -195,10 +214,49 @@ class PilotageParrainageController extends Controller
             ]),
         ];
         $nom = 'oev-' . Str::slug($parrain->nom) . '-' . now()->format('Ymd-His') . '.' . $format;
+        if ($appuis !== null) {
+            $entete['lignes'][] = "{$appuis} appui(s) « {$f['nature']->libelle} » {$f['annee']} enregistré(s) pour ces OEV.";
+            session()->flash('success', "{$appuis} appui(s) de {$parrain->nom} enregistré(s) pour les OEV de la liste.");
+        }
 
         return $format === 'pdf'
             ? $this->fichiers->listePdf($liste['oevs']->collect(), $colonnes, $entete, $nom)
             : $this->fichiers->listeExcel($liste['oevs'], $colonnes, $entete, $nom);
+    }
+
+    /**
+     * Appuis du parrain pour les OEV de la liste téléchargée (DP pour sa province, niveau central) : nature choisie
+     * obligatoire, montant par OEV facultatif. La liste exclut déjà les OEV appuyés pour cette nature cette année :
+     * pas de double appui. Tracé dans le journal.
+     *
+     * @param  \Illuminate\Support\Collection<int, int>  $ids
+     */
+    private function enregistrerAppuis(Request $request, Parrain $parrain, array $f, $ids): int|RedirectResponse
+    {
+        if (! $request->user()->can(Permissions::ENREGISTRER_APPUIS)) {
+            return back()->withInput()->withErrors(['enregistrer_appuis' => 'Vous ne pouvez pas enregistrer d’appuis.']);
+        }
+        if (! $f['nature']) {
+            return back()->withInput()->withErrors(['nature_id' => 'Choisissez la nature d’appui pour enregistrer les appuis.']);
+        }
+        $montant = Montant::normaliserSaisie($request->input('montant_appui'));
+        if ($montant !== null && (! is_numeric($montant) || (int) $montant < 0)) {
+            return back()->withInput()->withErrors(['montant_appui' => 'Le montant par OEV doit être un nombre entier en FCFA.']);
+        }
+
+        $observation = 'Liste d’OEV remise au parrain le ' . now()->format('d/m/Y');
+        DB::transaction(function () use ($ids, $parrain, $f, $montant, $observation, $request) {
+            foreach ($ids as $oevId) {
+                AppuiPartenaire::create([
+                    'oev_id' => $oevId, 'parrain_id' => $parrain->id, 'annee' => $f['annee'], 'nature_appui_id' => $f['nature']->id,
+                    'montant' => $montant === null ? null : (int) $montant, 'observations' => $observation, 'created_by' => $request->user()->id,
+                ]);
+            }
+        });
+        JournalActivite::consigner('appui_partenaire.liste', $parrain, "Appuis de {$parrain->nom} enregistrés pour la liste d’OEV téléchargée",
+            ['nombre' => $ids->count(), 'nature' => $f['nature']->code, 'annee' => $f['annee'], 'montant' => $montant]);
+
+        return $ids->count();
     }
 
     /**

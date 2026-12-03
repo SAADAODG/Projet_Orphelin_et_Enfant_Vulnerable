@@ -80,24 +80,17 @@ class AppuiPartenaireController extends Controller
             'natures' => NatureAppui::actives()->get(),
             'parrains' => Parrain::orderBy('nom')->pluck('nom', 'id'),
             // Fenêtre « Nouvel appui » (?oev=… : OEV déjà choisi, ex. depuis sa fiche)
-            'formulaire' => $request->user()->can(Permissions::ENREGISTRER_APPUIS) ? $this->donneesFormulaire($this->nouvelAppui($request)) : null,
         ]);
     }
 
-    /** La création se fait dans une fenêtre de la liste des appuis. */
+    /**
+     * Les appuis ne se saisissent plus un par un (ni par import Excel depuis l'écran) : ils s'enregistrent depuis la
+     * fiche d'un parrain, au téléchargement de sa liste d'OEV (case « Enregistrer comme appuis »).
+     */
     public function create(Request $request): RedirectResponse
     {
-        return redirect()->route('parrainage.appuis.index', array_filter(['nouveau' => 1, 'oev' => $request->integer('oev') ?: null]));
-    }
-
-    private function nouvelAppui(Request $request): AppuiPartenaire
-    {
-        $oev = $request->integer('oev') ? $this->oevsSaisissables()->find($request->integer('oev')) : null;
-
-        return (new AppuiPartenaire([
-            'annee' => SessionParrainageController::anneeScolaireCourante(),
-            'oev_id' => $oev?->id,
-        ]))->setRelation('oev', $oev);
+        return redirect()->route('parrainage.parrains.index')
+            ->with('info', 'Les appuis s’enregistrent depuis la fiche d’un parrain : « Liste d’OEV pour ce parrain », case « Enregistrer comme appuis ».');
     }
 
     public function store(Request $request): RedirectResponse
