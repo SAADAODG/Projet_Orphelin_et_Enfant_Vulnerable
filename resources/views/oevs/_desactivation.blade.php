@@ -1,12 +1,13 @@
 {{--
   Désactivation d'un OEV intégré (décès, majorité…) : il ne bénéficie plus d'aucune aide.
-  Le DP la demande, le niveau central la valide ou la refuse, désactive directement et réactive.
+  Le DR la demande directement au niveau central ; le niveau central la valide ou la refuse, désactive
+  directement et réactive.
   Variables : $oev, $utilisateur
 --}}
 @use('App\Models\Oev')
 @php
   $central = $utilisateur->can('intégrer OEV');
-  $peutDemander = $central || ($utilisateur->can('constituer dossiers') && $oev->estDansLePerimetreDe($utilisateur));
+  $peutDemander = $central || ($utilisateur->can('valider dossiers') && $oev->estDansLePerimetreDe($utilisateur));
   $motifAffiche = $oev->libelleMotifDesactivation() . ($oev->desactivation_commentaire ? ' — ' . $oev->desactivation_commentaire : '');
 @endphp
 
@@ -80,6 +81,7 @@
     <div class="w-100">
       <p class="small mb-2">
         Un OEV désactivé ne bénéficie plus d’aucune aide (décès, majorité, sortie de la vulnérabilité…).
+        @if ($oev->ageLimiteAtteint()) <strong>Il a atteint l’âge de sortie ({{ $oev->ageLimite() }} ans) : motif « Devenu majeur ».</strong> @endif
         @unless ($central) La désactivation prend effet après validation par le niveau central. @endunless
       </p>
       <div class="row g-2">
@@ -88,7 +90,7 @@
           <select class="form-select @error('desactivation_motif') is-invalid @enderror" id="desactivation_motif" name="desactivation_motif" required>
             <option value="">Choisir…</option>
             @foreach (Oev::MOTIFS_DESACTIVATION as $cle => $libelle)
-              <option value="{{ $cle }}" @selected(old('desactivation_motif') === $cle)>{{ $libelle }}</option>
+              <option value="{{ $cle }}" @selected(old('desactivation_motif', $oev->ageLimiteAtteint() ? 'majorite' : null) === $cle)>{{ $libelle }}</option>
             @endforeach
           </select>
           @error('desactivation_motif')<div class="invalid-feedback">{{ $message }}</div>@enderror

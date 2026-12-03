@@ -47,16 +47,24 @@ class DesactivationOevTest extends TestCase
         ]);
     }
 
-    public function test_le_dp_demande_et_le_central_valide_la_desactivation(): void
+    public function test_le_dr_demande_et_le_central_valide_la_desactivation(): void
     {
-        $this->actingAs($this->dp)->post(route('oevs.desactiver', $this->oev), ['desactivation_motif' => 'deces', 'desactivation_commentaire' => 'Décédé le 02/10/2026'])
+        $this->actingAs($this->dr)->get(route('oevs.show', $this->oev))->assertOk()->assertSee('Demander la désactivation');
+        $this->actingAs($this->dr)->post(route('oevs.desactiver', $this->oev), ['desactivation_motif' => 'deces', 'desactivation_commentaire' => 'Décédé le 02/10/2026'])
             ->assertSessionHasNoErrors();
         $this->assertSame(Oev::DESACTIVATION_DEMANDEE, $this->oev->refresh()->desactivation_etat);
+        $this->assertSame($this->dr->id, $this->oev->desactivation_demandee_par);
         // Tant que la demande n'est pas validée, l'OEV reste bénéficiaire
         $this->assertSame(1, Oev::beneficiaires()->count());
 
-        // Le DP ne décide pas lui-même
-        $this->actingAs($this->dp)->post(route('oevs.desactivation.decider', $this->oev), ['decision' => 'valider'])->assertRedirect();
+        // Notification du niveau central : pastille sur « Liste des OEV », qui mène aux demandes
+        $this->actingAs($this->central)->get(route('dashboard'))->assertOk()
+            ->assertSee('1 demande(s) de désactivation à traiter')
+            ->assertSee(route('oevs.sortants', ['vue' => 'demandes']), false);
+        $this->actingAs($this->dr)->get(route('dashboard'))->assertOk()->assertDontSee('demande(s) de désactivation à traiter');
+
+        // Le DR ne décide pas lui-même
+        $this->actingAs($this->dr)->post(route('oevs.desactivation.decider', $this->oev), ['decision' => 'valider'])->assertRedirect();
         $this->assertSame(Oev::DESACTIVATION_DEMANDEE, $this->oev->refresh()->desactivation_etat);
 
         $this->actingAs($this->central)->post(route('oevs.desactivation.decider', $this->oev), ['decision' => 'valider'])
@@ -75,7 +83,7 @@ class DesactivationOevTest extends TestCase
 
     public function test_l_ecran_des_oev_sortants_liste_les_desactives_et_les_demandes(): void
     {
-        $this->actingAs($this->dp)->post(route('oevs.desactiver', $this->oev), ['desactivation_motif' => 'majorite']);
+        $this->actingAs($this->dr)->post(route('oevs.desactiver', $this->oev), ['desactivation_motif' => 'majorite']);
 
         $this->actingAs($this->central)->get(route('oevs.sortants', ['vue' => 'demandes']))
             ->assertOk()->assertSee('OUEDRAOGO Awa')->assertSee('Devenu majeur')->assertSee('Valider');
@@ -97,7 +105,7 @@ class DesactivationOevTest extends TestCase
 
     public function test_le_central_refuse_une_demande_avec_un_motif(): void
     {
-        $this->actingAs($this->dp)->post(route('oevs.desactiver', $this->oev), ['desactivation_motif' => 'majorite']);
+        $this->actingAs($this->dr)->post(route('oevs.desactiver', $this->oev), ['desactivation_motif' => 'majorite']);
 
         $this->actingAs($this->central)->post(route('oevs.desactivation.decider', $this->oev), ['decision' => 'refuser'])
             ->assertSessionHasErrors('motif_refus');
@@ -108,13 +116,58 @@ class DesactivationOevTest extends TestCase
         $this->assertSame('L’enfant a 16 ans', JournalActivite::de($this->oev)->first()->details['motif']);
     }
 
-    public function test_le_motif_autre_exige_une_precision_et_le_dr_ne_desactive_pas(): void
+    public function test_le_motif_autre_exige_une_precision_et_le_dp_ne_demande_plus(): void
     {
-        $this->actingAs($this->dp)->post(route('oevs.desactiver', $this->oev), ['desactivation_motif' => 'autre'])
+        $this->actingAs($this->dr)->post(route('oevs.desactiver', $this->oev), ['desactivation_motif' => 'autre'])
             ->assertSessionHasErrors('desactivation_commentaire');
-        $this->actingAs($this->dr)->post(route('oevs.desactiver', $this->oev), ['desactivation_motif' => 'deces'])->assertRedirect();
+        // Le DP ne demande plus la désactivation : c'est le DR
+        $this->actingAs($this->dp)->get(route('oevs.show', $this->oev))->assertOk()->assertDontSee('Demander la désactivation');
+        $this->actingAs($this->dp)->post(route('oevs.desactiver', $this->oev), ['desactivation_motif' => 'deces'])->assertRedirect();
 
         $this->assertNull($this->oev->refresh()->desactivation_etat);
+    }
+
+    public function test_les_oev_ayant_atteint_l_age_de_sortie_sont_listes_pour_le_dr(): void
+    {
+        // Âge de sortie par défaut dépassé (né il y a 25 ans) : exclu des aides, à désactiver
+        $this->oev->update(['date_naissance' => now()->subYears(25)->toDateString()]);
+        $this->assertSame(0, Oev::beneficiaires()->count());
+
+        $this->actingAs($this->dr)->get(route('oevs.liste'))->assertOk()->assertSee('1 âge atteint');
+        $this->actingAs($this->dr)->get(route('oevs.sortants', ['vue' => 'age']))->assertOk()
+            ->assertSee('OUEDRAOGO Awa')->assertSee('Âge de sortie atteint')->assertSee('À faire');
+        // Sur la fiche, le motif « Devenu majeur » est proposé d'office
+        $this->actingAs($this->dr)->get(route('oevs.show', $this->oev))->assertOk()
+            ->assertSee('Il a atteint l’âge de sortie', false)
+            ->assertSee('<option value="majorite" selected', false);
+
+        $this->actingAs($this->dr)->post(route('oevs.desactiver', $this->oev), ['desactivation_motif' => 'majorite'])->assertSessionHasNoErrors();
+        $this->get(route('oevs.sortants', ['vue' => 'age']))->assertOk()->assertSee('Demandée');
+
+        $this->actingAs($this->central)->post(route('oevs.desactivation.decider', $this->oev), ['decision' => 'valider']);
+        $this->actingAs($this->dr)->get(route('oevs.sortants', ['vue' => 'age']))->assertOk()
+            ->assertDontSee('OUEDRAOGO Awa')->assertSee('Aucun OEV actif n’a atteint l’âge de sortie', false);
+    }
+
+    public function test_le_menu_d_une_fiche_suit_l_etape_du_dossier(): void
+    {
+        $actif = fn (string $route) => '<a class="nav-link active" href="' . route($route) . '"';
+
+        // OEV intégré : « Liste des OEV » (et non « Constituer dossier enfant ») pour le DP, le DR et le central
+        foreach ([$this->dp, $this->dr, $this->central] as $utilisateur) {
+            $this->actingAs($utilisateur)->get(route('oevs.show', $this->oev))->assertOk()
+                ->assertSee($actif('oevs.liste'), false)
+                ->assertDontSee('<a class="nav-link active" href="' . route('oevs.index') . '"', false);
+        }
+
+        // Dossier soumis : « Validation des dossiers » pour le DR, « Constituer dossier enfant » pour le DP
+        $this->oev->update(['statut_dossier' => Oev::ETAT_SOUMIS, 'code' => null]);
+        $this->actingAs($this->dr)->get(route('oevs.show', $this->oev))->assertOk()->assertSee($actif('oevs.validation'), false);
+        $this->actingAs($this->dp)->get(route('oevs.show', $this->oev))->assertOk()->assertSee($actif('oevs.index'), false);
+
+        // Dossier validé par le DR : « Intégration des OEV » pour le niveau central
+        $this->oev->update(['statut_dossier' => Oev::ETAT_VALIDE]);
+        $this->actingAs($this->central)->get(route('oevs.show', $this->oev))->assertOk()->assertSee($actif('oevs.integration'), false);
     }
 
     public function test_un_oev_desactive_ne_beneficie_plus_d_aucune_aide_puis_est_reactive(): void

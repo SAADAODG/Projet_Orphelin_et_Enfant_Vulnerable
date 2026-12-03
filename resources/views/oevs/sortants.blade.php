@@ -21,7 +21,7 @@
 
   <div class="mt-3">@include('oevs._onglets_liste')</div>
 
-  {{-- OEV sortants : désactivés / demandes de désactivation en attente --}}
+  {{-- OEV sortants : désactivés / demandes de désactivation en attente / âge de sortie atteint --}}
   <nav class="btn-group mt-3" aria-label="OEV sortants">
     <a class="btn btn-sm {{ $vue === 'desactives' ? 'btn-primary' : 'btn-outline-primary' }}" href="{{ route('oevs.sortants') }}" @if ($vue === 'desactives') aria-current="page" @endif>
       <i class="bi bi-person-slash" aria-hidden="true"></i> Désactivés <span class="badge rounded-pill text-bg-light ms-1">{{ $nbDesactives }}</span>
@@ -29,22 +29,35 @@
     <a class="btn btn-sm {{ $vue === 'demandes' ? 'btn-warning' : 'btn-outline-warning' }}" href="{{ route('oevs.sortants', ['vue' => 'demandes']) }}" @if ($vue === 'demandes') aria-current="page" @endif>
       <i class="bi bi-hourglass-split" aria-hidden="true"></i> Demandes en attente <span class="badge rounded-pill {{ $nbDemandes ? 'text-bg-danger' : 'text-bg-light' }} ms-1">{{ $nbDemandes }}</span>
     </a>
+    <a class="btn btn-sm {{ $vue === 'age' ? 'btn-warning' : 'btn-outline-warning' }}" href="{{ route('oevs.sortants', ['vue' => 'age']) }}" @if ($vue === 'age') aria-current="page" @endif>
+      <i class="bi bi-hourglass-bottom" aria-hidden="true"></i> Âge de sortie atteint <span class="badge rounded-pill {{ $nbAgeAtteint ? 'text-bg-danger' : 'text-bg-light' }} ms-1">{{ $nbAgeAtteint }}</span>
+    </a>
   </nav>
+
+  @if ($vue === 'age')
+    <p class="small text-muted mt-2 mb-0">
+      <i class="bi bi-info-circle" aria-hidden="true"></i>
+      Ces OEV ont atteint l’âge de sortie (Paramètres &gt; Âge des OEV) : ils sont déjà exclus des aides, automatiquement.
+      Ouvrez la fiche pour {{ $central ? 'les désactiver' : 'demander leur désactivation au niveau central' }} (motif « Devenu majeur »).
+    </p>
+  @endif
 
   <section class="panel mt-3">
     <form class="d-flex flex-wrap gap-2 mb-3" method="GET" action="{{ route('oevs.sortants') }}" role="search">
-      @if ($vue === 'demandes')<input type="hidden" name="vue" value="demandes">@endif
+      @if ($vue !== 'desactives')<input type="hidden" name="vue" value="{{ $vue }}">@endif
       <input class="form-control form-control-sm w-auto" type="search" name="q" value="{{ $filtres['q'] }}" placeholder="Code OEV, nom ou prénom" aria-label="Rechercher un OEV">
-      <label class="visually-hidden" for="filtre-motif">Filtrer par motif</label>
-      <select id="filtre-motif" class="form-select form-select-sm w-auto" name="motif" data-auto-submit>
-        <option value="">Tous les motifs</option>
-        @foreach (Oev::MOTIFS_DESACTIVATION as $cle => $libelle)
-          <option value="{{ $cle }}" @selected($filtres['motif'] === $cle)>{{ $libelle }}</option>
-        @endforeach
-      </select>
+      @if ($vue !== 'age')
+        <label class="visually-hidden" for="filtre-motif">Filtrer par motif</label>
+        <select id="filtre-motif" class="form-select form-select-sm w-auto" name="motif" data-auto-submit>
+          <option value="">Tous les motifs</option>
+          @foreach (Oev::MOTIFS_DESACTIVATION as $cle => $libelle)
+            <option value="{{ $cle }}" @selected($filtres['motif'] === $cle)>{{ $libelle }}</option>
+          @endforeach
+        </select>
+      @endif
       <button class="btn btn-outline-secondary btn-sm" type="submit"><i class="bi bi-search" aria-hidden="true"></i> Rechercher</button>
       @if (array_filter($filtres))
-        <a class="btn btn-link btn-sm" href="{{ route('oevs.sortants', $vue === 'demandes' ? ['vue' => 'demandes'] : []) }}">Effacer</a>
+        <a class="btn btn-link btn-sm" href="{{ route('oevs.sortants', $vue !== 'desactives' ? ['vue' => $vue] : []) }}">Effacer</a>
       @endif
     </form>
 
@@ -54,8 +67,8 @@
           <tr>
             <th scope="col">OEV</th>
             <th scope="col">Localité</th>
-            <th scope="col">Motif</th>
-            <th scope="col">{{ $vue === 'demandes' ? 'Demandée' : 'Désactivé' }}</th>
+            <th scope="col">{{ $vue === 'age' ? 'Âge de sortie' : 'Motif' }}</th>
+            <th scope="col">{{ match ($vue) { 'demandes' => 'Demandée', 'age' => 'Désactivation', default => 'Désactivé' } }}</th>
             <th scope="col" class="text-end">Actions</th>
           </tr>
         </thead>
@@ -68,11 +81,22 @@
               </td>
               <td class="small">{{ $oev->commune?->nom }} <span class="text-muted">· {{ $oev->province?->nom }}</span></td>
               <td>
-                {{ $oev->libelleMotifDesactivation() }}
-                @if ($oev->desactivation_commentaire)<span class="d-block small text-muted">{{ $oev->desactivation_commentaire }}</span>@endif
+                @if ($vue === 'age')
+                  {{ $oev->ageLimite() }} ans{{ $oev->handicap ? ' (handicap)' : '' }}
+                  <span class="d-block small text-muted">Né(e) le {{ $oev->date_naissance?->format('d/m/Y') }}</span>
+                @else
+                  {{ $oev->libelleMotifDesactivation() }}
+                  @if ($oev->desactivation_commentaire)<span class="d-block small text-muted">{{ $oev->desactivation_commentaire }}</span>@endif
+                @endif
               </td>
               <td class="small text-nowrap">
-                @if ($vue === 'demandes')
+                @if ($vue === 'age')
+                  @if ($oev->desactivationDemandee())
+                    <span class="badge rounded-pill text-bg-warning">Demandée</span>
+                  @else
+                    <span class="text-muted">À faire</span>
+                  @endif
+                @elseif ($vue === 'demandes')
                   {{ $oev->desactivation_demandee_at?->format('d/m/Y') }}
                   <span class="d-block text-muted">{{ $oev->demandeurDesactivation?->name }}</span>
                 @else
@@ -92,7 +116,7 @@
                             data-action="{{ route('oevs.desactivation.decider', $oev) }}" data-mode="refuser" data-oev="{{ $oev->nomComplet() }}">
                       <i class="bi bi-x-lg" aria-hidden="true"></i> Refuser
                     </button>
-                  @elseif ($central)
+                  @elseif ($central && $vue === 'desactives')
                     <button class="btn btn-outline-primary btn-sm" type="button" data-bs-toggle="modal" data-bs-target="#motifModal"
                             data-action="{{ route('oevs.reactiver', $oev) }}" data-mode="reactiver" data-oev="{{ $oev->nomComplet() }}">
                       <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Réactiver
@@ -105,7 +129,7 @@
           @empty
             <tr>
               <td colspan="5" class="text-center text-muted py-4">
-                {{ $vue === 'demandes' ? 'Aucune demande de désactivation en attente.' : 'Aucun OEV désactivé.' }}
+                {{ match ($vue) { 'demandes' => 'Aucune demande de désactivation en attente.', 'age' => 'Aucun OEV actif n’a atteint l’âge de sortie.', default => 'Aucun OEV désactivé.' } }}
               </td>
             </tr>
           @endforelse

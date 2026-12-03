@@ -101,6 +101,9 @@ class OevController extends Controller implements HasMiddleware
             // Onglet « OEV sortants » : désactivés, et demandes en attente (signalées en orange)
             'nbDesactives' => $this->cloisonner(Oev::etat(Oev::ETAT_INTEGRE)->where('desactivation_etat', Oev::DESACTIVE))->count(),
             'nbDemandes' => $this->cloisonner(Oev::etat(Oev::ETAT_INTEGRE)->where('desactivation_etat', Oev::DESACTIVATION_DEMANDEE))->count(),
+            // Âge de sortie atteint, pas encore désactivés
+            'nbAgeAtteint' => $this->cloisonner(Oev::etat(Oev::ETAT_INTEGRE)
+                ->where(fn ($q) => $q->whereNull('desactivation_etat')->orWhere('desactivation_etat', '!=', Oev::DESACTIVE))->sortisParAge())->count(),
         ]);
     }
 

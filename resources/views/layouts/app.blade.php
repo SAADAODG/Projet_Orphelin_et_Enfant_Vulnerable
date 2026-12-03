@@ -45,14 +45,36 @@
           </a>
         </div>
 
-        @php($ecranOev = match (true) {
-            request()->routeIs('oevs.validation') => 'validation',
-            request()->routeIs('oevs.integration') => 'integration',
-            request()->routeIs('oevs.liste') => 'liste',
-            request()->routeIs('oevs.sortants') => 'liste',
-            request()->routeIs('oevs.*') => 'dossiers',
-            default => null,
-        })
+        @php
+          // Fiche, modification, pièces d'un dossier : l'entrée du menu suit l'étape du dossier et les droits de
+          // l'utilisateur (un OEV intégré ouvert depuis la liste ne doit pas allumer « Constituer dossier enfant »)
+          $oevCourant = request()->route('oev');
+          $ecranFiche = null;
+          if ($oevCourant instanceof \App\Models\Oev) {
+              $utilisateurMenu = auth()->user();
+              $candidats = match ($oevCourant->statut_dossier) {
+                  \App\Models\Oev::ETAT_INTEGRE => ['liste' => 'voir OEV', 'integration' => 'intégrer OEV'],
+                  \App\Models\Oev::ETAT_BROUILLON => ['dossiers' => 'constituer dossiers'],
+                  \App\Models\Oev::ETAT_VALIDE => ['integration' => 'intégrer OEV', 'validation' => 'valider dossiers', 'dossiers' => 'constituer dossiers'],
+                  default => ['validation' => 'valider dossiers', 'integration' => 'intégrer OEV', 'dossiers' => 'constituer dossiers'],
+              };
+              foreach ($candidats as $ecran => $permission) {
+                  if ($utilisateurMenu->can($permission)) {
+                      $ecranFiche = $ecran;
+                      break;
+                  }
+              }
+          }
+          $ecranOev = match (true) {
+              request()->routeIs('oevs.validation') => 'validation',
+              request()->routeIs('oevs.integration') => 'integration',
+              request()->routeIs('oevs.liste') => 'liste',
+              request()->routeIs('oevs.sortants') => 'liste',
+              $ecranFiche !== null => $ecranFiche,
+              request()->routeIs('oevs.*') => 'dossiers',
+              default => null,
+          };
+        @endphp
 
         {{-- Constitution et validation des dossiers : DP (province) et DR (région) --}}
         @canany(['constituer dossiers', 'valider dossiers'])
@@ -83,8 +105,13 @@
           </a>
           @endcan
           @can('voir OEV')
-          <a class="nav-link {{ $ecranOev === 'liste' ? 'active' : '' }}" href="{{ route('oevs.liste') }}" @if ($ecranOev === 'liste') aria-current="page" @endif>
-            <span class="nav-icon"><i class="bi bi-person-lines-fill" aria-hidden="true"></i></span>
+          <a class="nav-link {{ $ecranOev === 'liste' ? 'active' : '' }}" href="{{ $demandesDesactivation ? route('oevs.sortants', ['vue' => 'demandes']) : route('oevs.liste') }}" @if ($ecranOev === 'liste') aria-current="page" @endif>
+            <span class="nav-icon position-relative">
+              <i class="bi bi-person-lines-fill" aria-hidden="true"></i>
+              @if ($demandesDesactivation)
+                <span class="notif-dot" title="Demandes de désactivation à traiter" aria-label="{{ $demandesDesactivation }} demande(s) de désactivation à traiter">{{ $demandesDesactivation > 99 ? '99+' : $demandesDesactivation }}</span>
+              @endif
+            </span>
             <span class="nav-text">Liste des OEV</span>
           </a>
           {{-- « Suivi des OEV » : à réafficher quand l'écran sera réalisé --}}

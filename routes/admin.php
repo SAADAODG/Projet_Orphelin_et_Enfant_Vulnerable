@@ -88,7 +88,7 @@ Route::prefix('oevs/{oev}')->name('oevs.')->group(function () {
         Route::delete('/documents/{document}', [OevController::class, 'destroyDocument'])->name('documents.destroy');
         // Rejet définitif : DR ou niveau central selon l'étape (contrôlé dans le contrôleur)
         Route::post('/rejeter', [CircuitOevController::class, 'rejeter'])->name('rejeter');
-        // Désactivation d'un OEV intégré : demandée par le DP, décidée par le niveau central (contrôlé dans le contrôleur)
+        // Désactivation d'un OEV intégré : demandée par le DR, décidée par le niveau central (contrôlé dans le contrôleur)
         Route::post('/desactiver', [DesactivationOevController::class, 'desactiver'])->name('desactiver');
         Route::post('/desactivation/decision', [DesactivationOevController::class, 'decider'])->name('desactivation.decider');
         Route::post('/reactiver', [DesactivationOevController::class, 'reactiver'])->name('reactiver');

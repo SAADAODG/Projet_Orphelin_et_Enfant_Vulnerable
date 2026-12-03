@@ -14,33 +14,39 @@ use Illuminate\View\View;
 /**
  * Désactivation d'un OEV intégré (décès, majorité…) : il ne bénéficie plus d'aucune aide.
  *
- * Le DP la demande pour un OEV de sa province ; le niveau central la valide ou la refuse, peut
- * désactiver directement et réactiver un OEV désactivé par erreur. Chaque étape est tracée.
+ * Le DR la demande pour un OEV de sa région, directement au niveau central (le DP ne la demande plus) ;
+ * le niveau central la valide ou la refuse, peut désactiver directement et réactiver un OEV désactivé
+ * par erreur. Chaque étape est tracée.
  */
 class DesactivationOevController extends Controller
 {
     use CloisonneParZone;
 
+    public const VUES = ['desactives', 'demandes', 'age'];
+
     /**
-     * « OEV sortants » : OEV désactivés et demandes de désactivation en attente, dans la zone de l'utilisateur.
-     * Le niveau central y réactive un OEV ou décide d'une demande ; les autres consultent.
+     * « OEV sortants », dans la zone de l'utilisateur : OEV désactivés, demandes de désactivation en attente,
+     * et OEV actifs ayant atteint l'âge de sortie (Paramètres > Âge des OEV), déjà exclus des aides,
+     * à désactiver (motif « Devenu majeur »). Le niveau central y réactive un OEV ou décide d'une demande.
      */
     public function index(Request $request): View
     {
-        $vue = $request->query('vue') === 'demandes' ? 'demandes' : 'desactives';
+        $vue = in_array($request->query('vue'), self::VUES, true) ? $request->query('vue') : 'desactives';
         $filtres = [
             'q' => trim((string) $request->query('q')) ?: null,
-            'motif' => array_key_exists((string) $request->query('motif'), Oev::MOTIFS_DESACTIVATION) ? (string) $request->query('motif') : null,
+            'motif' => $vue !== 'age' && array_key_exists((string) $request->query('motif'), Oev::MOTIFS_DESACTIVATION) ? (string) $request->query('motif') : null,
         ];
         $zone = fn () => $this->cloisonner(Oev::etat(Oev::ETAT_INTEGRE));
+        // Âge de sortie atteint : pas encore désactivés (une demande en cours y figure aussi)
+        $ageAtteint = fn ($q) => $q->where(fn ($q) => $q->whereNull('desactivation_etat')->orWhere('desactivation_etat', '!=', Oev::DESACTIVE))->sortisParAge();
 
         $oevs = $zone()
-            ->where('desactivation_etat', $vue === 'demandes' ? Oev::DESACTIVATION_DEMANDEE : Oev::DESACTIVE)
+            ->when($vue === 'age', $ageAtteint, fn ($q) => $q->where('desactivation_etat', $vue === 'demandes' ? Oev::DESACTIVATION_DEMANDEE : Oev::DESACTIVE))
             ->when($filtres['motif'], fn ($q, $motif) => $q->where('desactivation_motif', $motif))
             ->when($filtres['q'], fn ($q, $terme) => $q->where(fn ($q) => $q
                 ->whereLike('code', "%{$terme}%")->orWhereLike('nom', "%{$terme}%")->orWhereLike('prenom', "%{$terme}%")))
             ->with(['commune', 'province', 'auteurDesactivation', 'demandeurDesactivation'])
-            ->orderByDesc($vue === 'demandes' ? 'desactivation_demandee_at' : 'desactive_at')
+            ->when($vue === 'age', fn ($q) => $q->orderBy('date_naissance'), fn ($q) => $q->orderByDesc($vue === 'demandes' ? 'desactivation_demandee_at' : 'desactive_at'))
             ->paginate(25)
             ->withQueryString();
 
@@ -50,16 +56,17 @@ class DesactivationOevController extends Controller
             'filtres' => $filtres,
             'nbDesactives' => $zone()->where('desactivation_etat', Oev::DESACTIVE)->count(),
             'nbDemandes' => $zone()->where('desactivation_etat', Oev::DESACTIVATION_DEMANDEE)->count(),
+            'nbAgeAtteint' => $zone()->tap($ageAtteint)->count(),
             'central' => $request->user()->can(Permissions::INTEGRER_OEV),
         ]);
     }
 
-    /** DP : demande avec motif. Niveau central : désactivation immédiate. */
+    /** DR : demande avec motif, transmise au niveau central. Niveau central : désactivation immédiate. */
     public function desactiver(Request $request, Oev $oev): RedirectResponse
     {
         $utilisateur = $request->user();
         $central = $utilisateur->can(Permissions::INTEGRER_OEV);
-        abort_unless($central || $utilisateur->can(Permissions::CONSTITUER_DOSSIERS), 403);
+        abort_unless($central || $utilisateur->can(Permissions::VALIDER_DOSSIERS), 403);
         $this->verifierZone($oev, message: 'Cet OEV n’est pas dans votre zone.');
 
         if (! $oev->estIntegre() || $oev->desactivation_etat !== null) {
@@ -94,7 +101,7 @@ class DesactivationOevController extends Controller
             : 'Demande de désactivation transmise au niveau central.');
     }
 
-    /** Niveau central : valide ou refuse la demande du DP. */
+    /** Niveau central : valide ou refuse la demande du DR. */
     public function decider(Request $request, Oev $oev): RedirectResponse
     {
         abort_unless($request->user()->can(Permissions::INTEGRER_OEV), 403);
@@ -106,7 +113,7 @@ class DesactivationOevController extends Controller
         $donnees = $request->validate([
             'decision' => ['required', Rule::in(['valider', 'refuser'])],
             'motif_refus' => ['required_if:decision,refuser', 'nullable', 'string', 'max:2000'],
-        ], ['motif_refus.required_if' => 'Indiquez le motif du refus, transmis au DP.']);
+        ], ['motif_refus.required_if' => 'Indiquez le motif du refus, transmis au DR.']);
 
         if ($donnees['decision'] === 'valider') {
             $oev->update(['desactivation_etat' => Oev::DESACTIVE, 'desactive_at' => now(), 'desactive_par' => $request->user()->id]);

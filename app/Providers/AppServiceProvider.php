@@ -79,6 +79,10 @@ class AppServiceProvider extends ServiceProvider
             /** @var \App\Models\User|null $utilisateur */
             $utilisateur = Auth::user();
             $view->with('plaintesNonLues', $utilisateur?->can(Permissions::VOIR_PLAINTES) ? Plainte::nonLues()->count() : 0);
+            // Demandes de désactivation des DR en attente de décision : pastille du niveau central sur « Liste des OEV »
+            $view->with('demandesDesactivation', $utilisateur?->can(Permissions::INTEGRER_OEV)
+                ? Oev::etat(Oev::ETAT_INTEGRE)->where('desactivation_etat', Oev::DESACTIVATION_DEMANDEE)->count()
+                : 0);
         });
 
         // Identité du site, liens rapides et services (Paramètres généraux) : partagés avec les

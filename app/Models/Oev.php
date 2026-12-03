@@ -64,7 +64,7 @@ class Oev extends Model
     public const REJET_DR = 'DR';
     public const REJET_CENTRAL = 'Central';
 
-    /** Désactivation d'un OEV intégré : demandée par le DP, validée par le niveau central. */
+    /** Désactivation d'un OEV intégré : demandée par le DR, validée par le niveau central. */
     public const DESACTIVATION_DEMANDEE = 'demandee';
     public const DESACTIVE = 'desactive';
 
