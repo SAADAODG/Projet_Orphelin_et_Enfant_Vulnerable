@@ -21,8 +21,9 @@
         </include>
     </source>
     <php>
-        <!-- Suite complète : base SQLite en mémoire et import des ~21 000 écoles (EcoleTest) -->
-        <ini name="memory_limit" value="512M"/>
+        <!-- Suite complète (un seul processus) : base SQLite en mémoire et import des ~21 000 écoles (EcoleTest) ;
+             512M ne suffisent plus depuis 285 tests -->
+        <ini name="memory_limit" value="1G"/>
         <env name="APP_ENV" value="testing"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
