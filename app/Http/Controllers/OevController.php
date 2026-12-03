@@ -6,6 +6,8 @@ use App\Http\Controllers\Concerns\CircuitDuDossier;
 use App\Http\Controllers\Concerns\CloisonneParZone;
 use App\Models\BeneficiaireSession;
 use App\Models\BrouillonOev;
+use App\Models\JournalActivite;
+use App\Services\Oev\DoublonsOev;
 use App\Services\Oev\ValidationOev;
 use App\Services\Parrainage\ParcoursScolaire;
 use App\Models\Oev;
@@ -144,6 +146,10 @@ class OevController extends Controller implements HasMiddleware
     public function store(Request $request)
     {
         $validated = $this->validation->valider($request);
+        [$semblables, $refus] = $this->controlerDoublons($request, $validated);
+        if ($refus) {
+            return $refus;
+        }
 
         $oev = DB::transaction(function () use ($request, $validated) {
             $oev = Oev::create($validated + [
@@ -157,6 +163,7 @@ class OevController extends Controller implements HasMiddleware
 
             return $oev;
         });
+        $this->tracerDoublonConfirme($request, $oev, $semblables);
 
         return $this->apresEnregistrement($request, $oev, "Dossier {$oev->numero_dossier} enregistré.");
     }
@@ -193,17 +200,61 @@ class OevController extends Controller implements HasMiddleware
             return $refus;
         }
         $validated = $this->validation->valider($request);
+        [$semblables, $refus] = $this->controlerDoublons($request, $validated, $oev);
+        if ($refus) {
+            return $refus;
+        }
 
         DB::transaction(function () use ($request, $oev, $validated) {
             $oev->update($validated);
             $this->enregistrerDocuments($request, $oev);
         });
+        $this->tracerDoublonConfirme($request, $oev, $semblables);
 
         if ($oev->statut_dossier === Oev::ETAT_COMPLEMENT) {
             return redirect()->route('oevs.show', $oev)->with('success', 'Dossier complété. Vous pouvez maintenant le valider et le renvoyer au niveau central.');
         }
 
         return $this->apresEnregistrement($request, $oev, 'Dossier mis à jour.');
+    }
+
+    /**
+     * Dossiers semblables (homonyme : mêmes nom et prénoms, et même date de naissance ou même nom de parent) :
+     * le formulaire revient avec la liste, tant que l'agent n'a pas confirmé, avec un motif, qu'il s'agit d'un
+     * autre enfant. Seul un changement des données comparées (ou une première saisie) déclenche le contrôle.
+     *
+     * @return array{0: \Illuminate\Support\Collection, 1: \Illuminate\Http\RedirectResponse|null}
+     */
+    private function controlerDoublons(Request $request, array $validated, ?Oev $oev = null): array
+    {
+        $champs = ['nom', 'prenom', 'date_naissance', 'mere_nom', 'pere_nom'];
+        $comparees = fn (array $v) => array_map(fn ($c) => mb_strtolower(trim((string) ($v[$c] ?? ''))), $champs);
+        if ($oev && $comparees($validated) === $comparees(array_merge($oev->only($champs), ['date_naissance' => $oev->date_naissance?->toDateString()]))) {
+            return [collect(), null];
+        }
+
+        $semblables = app(DoublonsOev::class)->semblables($validated, $oev?->id);
+        $motif = trim((string) $request->input('motif_doublon'));
+        if ($semblables->isEmpty() || ($request->boolean('confirmer_doublon') && $motif !== '')) {
+            return [$semblables, null];
+        }
+
+        return [$semblables, back()->withInput()
+            ->with('doublonsOev', $semblables->map(fn (Oev $o) => DoublonsOev::libelle($o))->all())
+            ->withErrors(['doublon' => $request->boolean('confirmer_doublon')
+                ? 'Indiquez pourquoi il s’agit d’un autre enfant (motif obligatoire).'
+                : 'Un dossier semblable existe déjà (mêmes nom et prénoms, et même date de naissance ou même nom de parent). Vérifiez, puis confirmez s’il s’agit d’un autre enfant.'])];
+    }
+
+    /** Homonyme confirmé par l'agent : tracé dans le journal avec son motif. */
+    private function tracerDoublonConfirme(Request $request, Oev $oev, \Illuminate\Support\Collection $semblables): void
+    {
+        if ($semblables->isNotEmpty()) {
+            JournalActivite::consigner('oev.doublon_confirme', $oev, "Dossier {$oev->numero_dossier} enregistré malgré " . $semblables->count() . ' dossier(s) semblable(s)', [
+                'semblables' => $semblables->map(fn (Oev $o) => $o->reference())->all(),
+                'motif' => trim((string) $request->input('motif_doublon')),
+            ]);
+        }
     }
 
     /**

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\BrouillonOev;
 use App\Models\Commune;
+use App\Models\JournalActivite;
 use App\Models\Oev;
 use App\Models\ParametreOev;
 use App\Models\User;
@@ -155,6 +156,53 @@ class OevTest extends TestCase
 
         $this->actingAs($this->dp)->delete(route('oevs.brouillons.destroy', $brouillon))->assertRedirect(route('oevs.index'));
         $this->assertModelMissing($brouillon);
+    }
+
+    // ---------- Doublons (homonymes) ----------
+
+    public function test_un_dossier_semblable_demande_une_confirmation_motivee(): void
+    {
+        $premier = $this->dossierComplet(['mere_nom' => 'KABORE', 'mere_prenoms' => 'Mariam']);
+        $this->assertSame(1, Oev::count());
+
+        // Mêmes nom, prénom et date de naissance (casse et espaces ignorés) : bloqué, avec le dossier semblable
+        $meme = $this->donneesOev(['nom' => ' ouedraogo ', 'prenom' => 'AWA']);
+        $this->actingAs($this->dp)->post(route('oevs.store'), $meme)
+            ->assertSessionHasErrors('doublon')
+            ->assertSessionHas('doublonsOev', fn ($liste) => count($liste) === 1 && str_contains($liste[0], $premier->numero_dossier));
+        $this->assertSame(1, Oev::count());
+
+        // Autre date de naissance mais même nom de mère : semblable aussi ; confirmation sans motif : refusée
+        $memeMere = $this->donneesOev(['date_naissance' => now()->subYears(9)->toDateString(), 'mere_nom' => 'Kaboré', 'mere_prenoms' => 'Mariam']);
+        $memeMere['mere_nom'] = 'kabore';
+        $this->post(route('oevs.store'), $memeMere + ['confirmer_doublon' => '1'])->assertSessionHasErrors('doublon');
+
+        // Confirmé avec un motif : enregistré, et tracé dans le journal
+        $this->post(route('oevs.store'), $meme + ['confirmer_doublon' => '1', 'motif_doublon' => 'Homonyme : parents différents'])->assertSessionHasNoErrors();
+        $this->assertSame(2, Oev::count());
+        $journal = JournalActivite::where('action', 'oev.doublon_confirme')->sole();
+        $this->assertSame([$premier->numero_dossier], $journal->details['semblables']);
+        $this->assertSame('Homonyme : parents différents', $journal->details['motif']);
+
+        // Le formulaire affiche les dossiers semblables au récapitulatif, avec la confirmation
+        $this->from(route('oevs.create'))->post(route('oevs.store'), $meme);
+        $this->get(route('oevs.create'))->assertOk()->assertSee('Dossier(s) semblable(s) déjà enregistré(s)', false)->assertSee('name="confirmer_doublon"', false);
+    }
+
+    public function test_pas_de_doublon_pour_un_autre_enfant_ou_un_dossier_rejete(): void
+    {
+        $premier = $this->dossierComplet();
+
+        // Même nom, autre date de naissance et parents inconnus : pas semblable
+        $this->actingAs($this->dp)->post(route('oevs.store'), $this->donneesOev(['date_naissance' => now()->subYears(8)->toDateString()]))->assertSessionHasNoErrors();
+        // Dossier rejeté : ne compte pas
+        Oev::query()->update(['statut_dossier' => Oev::ETAT_REJETE]);
+        $this->post(route('oevs.store'), $this->donneesOev())->assertSessionHasNoErrors();
+
+        // Modifier un dossier sans toucher aux noms ni à la date : pas de contrôle
+        $dernier = Oev::latest('id')->firstOrFail();
+        $premier->update(['statut_dossier' => Oev::ETAT_BROUILLON]);
+        $this->put(route('oevs.update', $dernier), $this->donneesOev(['quartier' => 'Secteur 12']))->assertSessionHasNoErrors();
     }
 
     // ---------- Constitution (DP) ----------

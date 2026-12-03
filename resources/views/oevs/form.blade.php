@@ -139,6 +139,8 @@
             'souhait_avenir_precision',
         ],
         5 => array_keys(Oev::DOCUMENTS),
+        // Dossier semblable (homonyme) : confirmation au récapitulatif
+        6 => ['doublon'],
     ];
     // Établissement absent de la liste ou sans RIB : ajouté / complété depuis le formulaire (DP, DR pour un complément)
     $peutAjouterEtablissement = auth()->user()->canAny(['constituer dossiers', 'valider dossiers']);
@@ -1656,6 +1658,25 @@
 
                 {{-- ================= ÉTAPE 6 : Récapitulatif ================= --}}
                 <div data-etape="6" hidden>
+                    {{-- Dossier semblable déjà enregistré (homonyme) : l'agent vérifie, puis confirme avec un motif --}}
+                    @if (session('doublonsOev'))
+                        <div class="alert alert-warning" role="alert" data-alerte-doublon>
+                            <div class="fw-bold mb-1"><i class="bi bi-people-fill me-1" aria-hidden="true"></i> Dossier(s) semblable(s) déjà enregistré(s)</div>
+                            <p class="small mb-2">Mêmes nom et prénom(s), et même date de naissance ou même nom de parent. S’il s’agit du même enfant, n’enregistrez pas ce dossier.</p>
+                            <ul class="small mb-3">
+                                @foreach (session('doublonsOev') as $semblable)
+                                    <li>{{ $semblable }}</li>
+                                @endforeach
+                            </ul>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="confirmer_doublon" name="confirmer_doublon" value="1" @checked(old('confirmer_doublon'))>
+                                <label class="form-check-label fw-semibold" for="confirmer_doublon">Je confirme qu’il s’agit d’un autre enfant</label>
+                            </div>
+                            <label class="form-label small mt-2" for="motif_doublon">Motif <span class="text-danger">*</span></label>
+                            <textarea class="form-control form-control-sm @error('doublon') is-invalid @enderror" id="motif_doublon" name="motif_doublon" rows="2" maxlength="1000"
+                                placeholder="ex : homonyme, parents et village différents">{{ old('motif_doublon') }}</textarea>
+                        </div>
+                    @endif
                     <div class="alert alert-info d-flex gap-2 align-items-center">
                         <i class="bi bi-eye fs-5" aria-hidden="true"></i>
                         <span>Vérifiez les informations ci-dessous. Utilisez « Modifier » pour revenir sur une étape. Les
