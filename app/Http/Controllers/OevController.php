@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Controllers\Concerns\CircuitDuDossier;
 use App\Http\Controllers\Concerns\CloisonneParZone;
 use App\Models\BeneficiaireSession;
+use App\Models\BrouillonOev;
 use App\Services\Oev\ValidationOev;
 use App\Services\Parrainage\ParcoursScolaire;
 use App\Models\Oev;
@@ -42,7 +43,9 @@ class OevController extends Controller implements HasMiddleware
         return $this->lister($request, 'oevs.index', $integres ? [Oev::ETAT_INTEGRE] : $enCours, null, $integres ? ['vue' => 'integres'] : [])
             ->with('vue', $integres ? 'integres' : 'en_cours')
             ->with('nbEnCours', $compter($enCours))
-            ->with('nbIntegres', $compter([Oev::ETAT_INTEGRE]));
+            ->with('nbIntegres', $compter([Oev::ETAT_INTEGRE]))
+            // Brouillons du formulaire, propres à l'utilisateur : à reprendre ou supprimer
+            ->with('brouillons', $integres ? collect() : BrouillonOev::where('user_id', $request->user()->id)->latest('updated_at')->get());
     }
 
     /** DR — « Validation des dossiers » : dossiers soumis ou revenus du central (complément), et ceux déjà traités. */
@@ -113,7 +116,16 @@ class OevController extends Controller implements HasMiddleware
         $perimetre = Perimetre::pour($request->user());
         $oev = new Oev(['region_id' => $perimetre->region?->id, 'province_id' => $perimetre->province?->id]);
 
-        return view('oevs.form', ['oev' => $oev, 'documents' => collect()] + $this->localitesDuFormulaire($request));
+        // Reprise d'un brouillon de l'utilisateur : sa saisie remplit le formulaire, ouvert à l'étape enregistrée
+        // (une saisie renvoyée après une erreur de validation reste prioritaire)
+        $brouillon = $request->filled('brouillon')
+            ? BrouillonOev::where('user_id', $request->user()->id)->find((int) $request->query('brouillon'))
+            : null;
+        if ($brouillon && ! $request->session()->hasOldInput()) {
+            $request->session()->now('_old_input', $brouillon->donnees);
+        }
+
+        return view('oevs.form', ['oev' => $oev, 'documents' => collect(), 'brouillon' => $brouillon] + $this->localitesDuFormulaire($request));
     }
 
     /**
@@ -140,6 +152,8 @@ class OevController extends Controller implements HasMiddleware
                 'created_by' => $request->user()->id,
             ]);
             $this->enregistrerDocuments($request, $oev);
+            // Dossier créé à partir d'un brouillon : le brouillon n'a plus lieu d'être
+            BrouillonOev::where('user_id', $request->user()->id)->whereKey((int) $request->input('brouillon_id'))->delete();
 
             return $oev;
         });

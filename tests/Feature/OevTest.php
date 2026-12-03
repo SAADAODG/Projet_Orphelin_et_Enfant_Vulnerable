@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\BrouillonOev;
 use App\Models\Commune;
 use App\Models\Oev;
 use App\Models\ParametreOev;
@@ -100,6 +101,60 @@ class OevTest extends TestCase
             ->assertSessionHasNoErrors();
 
         return Oev::latest('id')->firstOrFail();
+    }
+
+    // ---------- Brouillons du formulaire (DP) ----------
+
+    public function test_le_dp_enregistre_un_brouillon_a_une_etape_et_le_reprend(): void
+    {
+        // Saisie incomplète (étape 2), avec une pièce : enregistrée sans vérification, la pièce n'est pas gardée
+        $this->actingAs($this->dp)->post(route('oevs.brouillons.store'), [
+            'nom' => 'COMPAORE', 'prenom' => 'Moussa', 'mere_vivante' => 'oui', 'vulnerabilites' => ['precarite'],
+            'etape_brouillon' => '2', 'photo' => UploadedFile::fake()->image('photo.jpg'),
+        ])->assertSessionHasNoErrors()->assertSessionHas('success', fn ($m) => str_contains($m, 'étape 2') && str_contains($m, 'pièces jointes'));
+
+        $brouillon = BrouillonOev::sole();
+        $this->assertSame('COMPAORE Moussa', $brouillon->libelle);
+        $this->assertSame(2, $brouillon->etape);
+        $this->assertArrayNotHasKey('photo', $brouillon->donnees);
+        $this->assertSame(0, Oev::count());
+
+        // Liste « Brouillons à terminer » et reprise à l'étape enregistrée, saisie remise dans le formulaire
+        $this->get(route('oevs.index'))->assertOk()->assertSee('Brouillons à terminer')->assertSee('COMPAORE Moussa')
+            ->assertSee(route('oevs.create', ['brouillon' => $brouillon->id]), false);
+        $this->get(route('oevs.create', ['brouillon' => $brouillon->id]))->assertOk()
+            ->assertSee('data-etape-initiale="2"', false)
+            ->assertSee('value="COMPAORE"', false)
+            ->assertSee('name="brouillon_id" value="' . $brouillon->id . '"', false);
+
+        // Nouvel enregistrement du même brouillon : mis à jour, pas dupliqué
+        $this->post(route('oevs.brouillons.store'), ['brouillon_id' => $brouillon->id, 'nom' => 'COMPAORE', 'prenom' => 'Moussa Junior', 'etape_brouillon' => '3']);
+        $this->assertSame(1, BrouillonOev::count());
+        $this->assertSame(3, $brouillon->refresh()->etape);
+
+        // Enregistrement final, vérifié en entier : le dossier est créé et le brouillon supprimé
+        $this->post(route('oevs.store'), $this->donneesOev(['nom' => 'COMPAORE', 'brouillon_id' => $brouillon->id]))->assertSessionHasNoErrors();
+        $this->assertSame(1, Oev::where('nom', 'COMPAORE')->count());
+        $this->assertSame(0, BrouillonOev::count());
+    }
+
+    public function test_un_brouillon_n_est_visible_que_de_son_auteur(): void
+    {
+        $brouillon = BrouillonOev::create(['user_id' => $this->dp->id, 'libelle' => 'COMPAORE Moussa', 'etape' => 2, 'donnees' => ['nom' => 'COMPAORE']]);
+        $province = $this->ouagadougou->province;
+        $autreDp = User::factory()->create(['region_id' => $province->region_id, 'province_id' => $province->id])->assignRole('DP');
+
+        $this->actingAs($autreDp)->get(route('oevs.index'))->assertOk()->assertDontSee('COMPAORE Moussa');
+        $this->get(route('oevs.create', ['brouillon' => $brouillon->id]))->assertOk()->assertDontSee('value="COMPAORE"', false);
+        $this->delete(route('oevs.brouillons.destroy', $brouillon))->assertRedirect();
+        $this->assertModelExists($brouillon);
+
+        // Le DR ne constitue pas de dossier, ni de brouillon
+        $this->actingAs($this->dr)->post(route('oevs.brouillons.store'), ['nom' => 'X'])->assertRedirect();
+        $this->assertSame(1, BrouillonOev::count());
+
+        $this->actingAs($this->dp)->delete(route('oevs.brouillons.destroy', $brouillon))->assertRedirect(route('oevs.index'));
+        $this->assertModelMissing($brouillon);
     }
 
     // ---------- Constitution (DP) ----------

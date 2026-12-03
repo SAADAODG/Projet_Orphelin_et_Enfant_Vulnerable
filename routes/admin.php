@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\PlainteController as AdminPlainteController;
 use App\Http\Controllers\AgeOevController;
 use App\Http\Controllers\AppuiPartenaireController;
+use App\Http\Controllers\BrouillonOevController;
 use App\Http\Controllers\CircuitOevController;
 use App\Http\Controllers\CommuneController;
 use App\Http\Controllers\DashboardController;
@@ -65,6 +66,9 @@ Route::middleware('can:' . Permissions::CONSTITUER_DOSSIERS)->group(function () 
     Route::get('/oevs', [OevController::class, 'index'])->name('oevs.index');
     Route::get('/oevs/create', [OevController::class, 'create'])->name('oevs.create');
     Route::post('/oevs', [OevController::class, 'store'])->name('oevs.store');
+    // Brouillons du formulaire : saisie enregistrée à n'importe quelle étape, reprise par son auteur (oevs.create?brouillon=…)
+    Route::post('/oevs/brouillons', [BrouillonOevController::class, 'store'])->name('oevs.brouillons.store');
+    Route::delete('/oevs/brouillons/{brouillon}', [BrouillonOevController::class, 'destroy'])->name('oevs.brouillons.destroy');
 });
 Route::get('/validation-dossiers', [OevController::class, 'validation'])->middleware('can:' . Permissions::VALIDER_DOSSIERS)->name('oevs.validation');
 Route::middleware('can:' . Permissions::INTEGRER_OEV)->group(function () {

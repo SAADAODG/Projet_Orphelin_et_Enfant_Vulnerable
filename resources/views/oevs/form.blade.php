@@ -140,7 +140,10 @@
         ],
         5 => array_keys(Oev::DOCUMENTS),
     ];
-    $etapeInitiale = 1;
+    // Brouillon repris (création seulement) : le formulaire s'ouvre à l'étape enregistrée
+    $brouillon ??= null;
+    $avecBrouillon = !$edition && auth()->user()->can('constituer dossiers');
+    $etapeInitiale = $brouillon && !$errors->any() ? $brouillon->etape : 1;
     foreach ($champsParEtape as $numero => $champs) {
         if ($errors->hasAny($champs)) {
             $etapeInitiale = $numero;
@@ -1893,6 +1896,15 @@
                 <div class="oev-nav d-flex justify-content-between align-items-center gap-2 mt-4 pt-3 pb-1">
                     <button type="button" class="btn btn-outline-secondary" data-precedent hidden><i
                             class="bi bi-arrow-left" aria-hidden="true"></i> Précédent</button>
+                    @if ($avecBrouillon)
+                        {{-- Brouillon : la saisie est enregistrée telle quelle, à reprendre plus tard (sans les pièces jointes) --}}
+                        <input type="hidden" name="brouillon_id" value="{{ old('brouillon_id', $brouillon?->id) }}">
+                        <input type="hidden" name="etape_brouillon" value="1" data-etape-brouillon>
+                        <button type="submit" class="btn btn-outline-secondary" formaction="{{ route('oevs.brouillons.store') }}"
+                            formnovalidate data-brouillon
+                            title="Enregistre la saisie pour la reprendre plus tard (les pièces jointes ne sont pas conservées)"><i
+                                class="bi bi-floppy" aria-hidden="true"></i> Enregistrer le brouillon</button>
+                    @endif
                     <span class="text-muted small ms-auto me-2 d-none d-sm-inline" data-compteur></span>
                     <button type="button" class="btn btn-primary px-4" data-suivant>Suivant <i class="bi bi-arrow-right"
                             aria-hidden="true"></i></button>
@@ -2647,6 +2659,17 @@
                 }
             });
             form.addEventListener('submit', function(e) {
+                // Brouillon : envoi sans vérification, à l'étape courante ; les fichiers ne sont pas envoyés
+                if (e.submitter && e.submitter.hasAttribute('data-brouillon')) {
+                    form.querySelector('[data-etape-brouillon]').value = courante;
+                    Object.keys(pieces).forEach(function(type) {
+                        document.getElementById(type).value = '';
+                    });
+                    e.submitter.disabled = true;
+                    e.submitter.innerHTML =
+                        '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> Enregistrement…';
+                    return;
+                }
                 for (var i = 1; i < total; i++) {
                     // Les étapes non affichées sont masquées : on les révèle le temps de la vérification
                     var panneau = form.querySelector('[data-etape="' + i + '"]');
