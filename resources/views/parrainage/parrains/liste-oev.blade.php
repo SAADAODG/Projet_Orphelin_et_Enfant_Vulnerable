@@ -5,7 +5,7 @@
 @use('App\Services\Parrainage\FichiersExtraction')
 @use('App\Support\Montant')
 
-@section('title', 'Extractions du parrainage | ' . $siteSetting->structure_nom)
+@section('title', 'Liste d’OEV pour un parrain | ' . $siteSetting->structure_nom)
 
 @push('styles')
 <link rel="stylesheet" href="{{ asset('assets/css/oev.css') }}">
@@ -35,22 +35,29 @@
 <div class="container-fluid px-3 px-lg-4 py-4">
   <div class="page-heading">
     <div class="page-heading-copy">
-      <span class="page-icon"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i></span>
+      <span class="page-icon"><i class="bi bi-people" aria-hidden="true"></i></span>
       <div>
         <p class="eyebrow mb-1">Parrainage</p>
-        <h1 class="h3 mb-1">Pilotage</h1>
+        <h1 class="h3 mb-1">Parrains</h1>
       </div>
     </div>
   </div>
 
-  <div class="mt-3">@include('parrainage.pilotage._onglets')</div>
+  <div class="mt-3">@include('parrainage.parrains._onglets')</div>
 
   {{-- La liste pour paiement se consulte dans l'onglet « Paiement » de chaque session validée --}}
-    {{-- ================= Liste pour un parrain ================= --}}
-    <form class="panel mt-3" method="GET" action="{{ route('parrainage.pilotage.extractions') }}" id="formParrain">
+    {{-- ================= Liste d'OEV pour un parrain ================= --}}
+    <form class="panel mt-3" method="GET" action="{{ route('parrainage.liste-parrain') }}" id="formParrain">
       <input type="hidden" name="filtre" value="1">
       <div class="panel-header">
-        <div><h2 class="h5 mb-1 section-title"><i class="bi bi-person-heart" aria-hidden="true"></i><span>Liste pour un parrain</span></h2></div>
+        <div>
+          <h2 class="h5 mb-1 section-title"><i class="bi bi-person-heart" aria-hidden="true"></i><span>Liste d’OEV à proposer à un parrain</span></h2>
+          <p class="text-muted mb-0">
+            <strong>1.</strong> Choisissez le parrain.
+            <strong>2.</strong> Ajustez si besoin l’année, la nature d’appui et la zone (les OEV déjà appuyés pour cette nature sont exclus).
+            <strong>3.</strong> Téléchargez la liste en Excel ou en PDF.
+          </p>
+        </div>
       </div>
       @if ($errors->any())
         <div class="alert alert-danger small">{{ $errors->first() }}</div>
@@ -153,8 +160,8 @@
             @if ($pdfTropGrand) PDF limité à {{ Montant::nombre(FichiersExtraction::PDF_LIGNES_MAX) }} lignes : exportez en Excel ou affinez les filtres. @endif
           </p>
           <button class="btn btn-outline-secondary" type="submit"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Actualiser l’aperçu</button>
-          <button class="btn btn-outline-primary" type="submit" formaction="{{ route('parrainage.pilotage.liste-parrain') }}" name="format" value="pdf" @disabled($pdfTropGrand)><i class="bi bi-filetype-pdf" aria-hidden="true"></i> PDF</button>
-          <button class="btn btn-primary" type="submit" formaction="{{ route('parrainage.pilotage.liste-parrain') }}" name="format" value="xlsx" data-export-excel><i class="bi bi-file-earmark-excel" aria-hidden="true"></i> Excel</button>
+          <button class="btn btn-outline-primary" type="submit" formaction="{{ route('parrainage.liste-parrain.export') }}" name="format" value="pdf" @disabled($pdfTropGrand)><i class="bi bi-filetype-pdf" aria-hidden="true"></i> PDF</button>
+          <button class="btn btn-primary" type="submit" formaction="{{ route('parrainage.liste-parrain.export') }}" name="format" value="xlsx" data-export-excel><i class="bi bi-file-earmark-excel" aria-hidden="true"></i> Excel</button>
         </div>
       @endif
     </form>

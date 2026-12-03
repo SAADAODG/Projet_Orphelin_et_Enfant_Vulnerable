@@ -243,12 +243,12 @@ class PilotageParrainageTest extends TestCase
         AppuiPartenaire::create(['oev_id' => $dejaAppuye->id, 'parrain_id' => $this->parrain->id, 'annee' => '2026-2027', 'nature_appui_id' => $scolaire->id]);
 
         // Aperçu : préfiltré sur la nature du parrain, dans toutes les régions (de la zone du DP)
-        $this->actingAs($this->dp)->get(route('parrainage.pilotage.extractions', ['parrain_id' => $this->parrain->id, 'annee' => '2026-2027']))
+        $this->actingAs($this->dp)->get(route('parrainage.liste-parrain', ['parrain_id' => $this->parrain->id, 'annee' => '2026-2027']))
             ->assertOk()
             ->assertViewHas('nombreListe', 1)
             ->assertViewHas('apercu', fn ($apercu) => collect($apercu)->pluck('id')->all() === [$propose->id]);
 
-        $reponse = $this->actingAs($this->dp)->get(route('parrainage.pilotage.liste-parrain', [
+        $reponse = $this->actingAs($this->dp)->get(route('parrainage.liste-parrain.export', [
             'parrain_id' => $this->parrain->id, 'format' => 'xlsx', 'filtre' => 1, 'source' => 'eligibles',
             'annee' => '2026-2027', 'nature_id' => $scolaire->id,
         ]));
@@ -266,13 +266,13 @@ class PilotageParrainageTest extends TestCase
         // Données cochées comportant l'identité de l'enfant (nom, prénom)
         $parametres = ['parrain_id' => $this->parrain->id, 'format' => 'xlsx', 'filtre' => 1, 'source' => 'eligibles', 'annee' => '2026-2027', 'donnees' => ['nom', 'prenom', 'age']];
 
-        $this->actingAs($this->dp)->get(route('parrainage.pilotage.liste-parrain', $parametres + ['confirmation_identite' => 1]))
+        $this->actingAs($this->dp)->get(route('parrainage.liste-parrain.export', $parametres + ['confirmation_identite' => 1]))
             ->assertSessionHasErrors('donnees');
-        $this->actingAs($this->central)->get(route('parrainage.pilotage.liste-parrain', $parametres))
+        $this->actingAs($this->central)->get(route('parrainage.liste-parrain.export', $parametres))
             ->assertSessionHasErrors('confirmation_identite');
         $this->assertSame(0, JournalActivite::count());
 
-        $reponse = $this->actingAs($this->central)->get(route('parrainage.pilotage.liste-parrain', $parametres + ['confirmation_identite' => 1]));
+        $reponse = $this->actingAs($this->central)->get(route('parrainage.liste-parrain.export', $parametres + ['confirmation_identite' => 1]));
         $contenu = $this->contenu($this->feuilles($reponse), 'OEV proposés');
         $this->assertStringContainsString('KABORE', $contenu);
         $this->assertStringContainsString('Alice', $contenu);
@@ -311,7 +311,7 @@ class PilotageParrainageTest extends TestCase
         $filtres = ['parrain_id' => $this->parrain->id, 'filtre' => 1, 'annee' => '2026-2027', 'regions' => [$this->ouagadougou->province->region_id]];
 
         $noms = fn (array $plus) => collect($this->actingAs($this->central)
-            ->get(route('parrainage.pilotage.extractions', $plus + $filtres))->viewData('apercu'))->pluck('nom')->sort()->values()->all();
+            ->get(route('parrainage.liste-parrain', $plus + $filtres))->viewData('apercu'))->pluck('nom')->sort()->values()->all();
 
         $this->assertSame(['DANS_LA_ZONE'], $noms([]));
         // Deux régions cochées, puis toutes les régions (aucune cochée)
@@ -323,8 +323,8 @@ class PilotageParrainageTest extends TestCase
         $this->assertSame(['AJOUTEE_F', 'AJOUTEE_M'], $noms(['regions' => [$this->ailleurs->province->region_id], 'provinces' => [$this->ailleurs->province_id]]));
 
         // Aperçu à l'écran : l'enfant est nommé ; le fichier anonymisé ne contient que les données cochées
-        $this->get(route('parrainage.pilotage.extractions', $filtres))->assertOk()->assertSee('DANS_LA_ZONE')->assertSee('Initiales');
-        $contenu = $this->contenu($this->feuilles($this->get(route('parrainage.pilotage.liste-parrain',
+        $this->get(route('parrainage.liste-parrain', $filtres))->assertOk()->assertSee('DANS_LA_ZONE')->assertSee('Initiales');
+        $contenu = $this->contenu($this->feuilles($this->get(route('parrainage.liste-parrain.export',
             $filtres + ['format' => 'xlsx', 'source' => 'eligibles', 'donnees' => ['initiales', 'sexe', 'region']]))), 'OEV proposés');
         $this->assertStringContainsString('Initiales | Sexe | Région', $contenu);
         $this->assertStringNotContainsString('DANS_LA_ZONE', $contenu);
@@ -333,10 +333,27 @@ class PilotageParrainageTest extends TestCase
     public function test_les_ecrans_d_extraction_s_affichent_selon_les_droits(): void
     {
         // La liste pour paiement se consulte dans l'onglet « Paiement » de la session : l'écran ne garde que la liste pour un parrain
-        $this->actingAs($this->central)->get(route('parrainage.pilotage.extractions', ['vue' => 'paiement']))
-            ->assertOk()->assertSee('Liste pour un parrain')->assertDontSee('Choisir une session validée');
-        $this->actingAs($this->dp)->get(route('parrainage.pilotage.extractions'))->assertOk()->assertSee('Liste pour un parrain');
-        $this->actingAs($this->dp)->get(route('parrainage.pilotage.liste-parrain', ['parrain_id' => $this->parrain->id, 'format' => 'pdf', 'filtre' => 1]))
+        $this->actingAs($this->central)->get(route('parrainage.liste-parrain', ['vue' => 'paiement']))
+            ->assertOk()->assertSee('Liste d’OEV à proposer à un parrain', false)->assertDontSee('Choisir une session validée');
+        $this->actingAs($this->dp)->get(route('parrainage.liste-parrain'))->assertOk()->assertSee('Liste d’OEV à proposer à un parrain', false);
+        $this->actingAs($this->dp)->get(route('parrainage.liste-parrain.export', ['parrain_id' => $this->parrain->id, 'format' => 'pdf', 'filtre' => 1]))
             ->assertOk()->assertHeader('content-type', 'application/pdf');
+    }
+
+    public function test_la_liste_pour_un_parrain_est_dans_parrains(): void
+    {
+        // Onglet de « Parrains » (menu Parrains actif), et plus dans « Pilotage »
+        $this->actingAs($this->dp)->get(route('parrainage.liste-parrain'))->assertOk()
+            ->assertSee('Liste d’OEV pour un parrain', false)
+            ->assertSee('<a class="nav-link active" href="' . route('parrainage.parrains.index') . '"', false);
+        $this->get(route('parrainage.pilotage.index'))->assertOk()->assertDontSee('Extractions');
+        // Ancienne adresse : redirigée, filtres conservés
+        $this->get('/admin/parrainage/pilotage/extractions?parrain_id=' . $this->parrain->id)
+            ->assertRedirect(route('parrainage.liste-parrain', ['parrain_id' => $this->parrain->id]));
+
+        // La fiche du parrain mène à sa liste et guide les étapes
+        $this->get(route('parrainage.parrains.show', $this->parrain))->assertOk()
+            ->assertSee('Marche à suivre')
+            ->assertSee(route('parrainage.liste-parrain', ['parrain_id' => $this->parrain->id]), false);
     }
 }

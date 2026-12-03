@@ -75,7 +75,7 @@ Serveur HTTP de mesure (base `_perf`), depuis `public/` :
 | `app/Services/Parrainage/ExtractionsParrainage.php` | Liste pour un parrain : comptée et triée par la base, aperçu limité, lecture par paquets ; exclusion des bénéficiaires de l'État par `NOT EXISTS` ; liste pour paiement lue par paquets en lignes brutes, comptée d'avance. |
 | `app/Services/Parrainage/FichiersExtraction.php` | Limites d'export (250 000 cellules, 50 000 lignes, PDF 1 000 lignes) ; mémoire (512 Mo) et durée (300 s) relevées pour ces seules requêtes ; ramasse-miettes suspendu ; largeur automatique réservée aux petits fichiers ; `dansLOrdre()` : identifiants triés une fois, fiches par paquets. |
 | `app/Http/Controllers/ExtractionController.php`, `JournalController.php`, `PilotageParrainageController.php` | Contrôle de taille **avant** de préparer le fichier, message explicite ; lecture par paquets. |
-| `resources/views/extraction/index.blade.php`, `parrainage/pilotage/extractions.blade.php` | Boutons PDF / Excel désactivés au-delà des limites, avec l'explication (recalculée selon les données cochées). |
+| `resources/views/extraction/index.blade.php`, `parrainage/parrains/liste-oev.blade.php` | Boutons PDF / Excel désactivés au-delà des limites, avec l'explication (recalculée selon les données cochées). |
 | `app/Http/Controllers/SessionParrainageController.php`, `parrainage/sessions/show.blade.php` | Retenus de la session paginés (50), nombre et montant par la base. |
 | `app/Http/Controllers/DashboardController.php` | Évolution sur 6 mois en une requête ; « à traiter » lu état par état dans l'ordre de l'index. |
 | `create_oevs_table` (PostgreSQL) | Index trigrammes (`pg_trgm`, GIN) sur les 10 colonnes de la recherche libre des dossiers. |

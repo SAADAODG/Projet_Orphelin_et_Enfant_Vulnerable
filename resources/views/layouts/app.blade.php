@@ -127,7 +127,7 @@
             <span class="nav-icon"><i class="bi bi-calendar2-range" aria-hidden="true"></i></span>
             <span class="nav-text">Sessions</span>
           </a>
-          @php($ecranParrains = request()->routeIs('parrainage.parrains.*', 'parrainage.appuis.*'))
+          @php($ecranParrains = request()->routeIs('parrainage.parrains.*', 'parrainage.appuis.*', 'parrainage.liste-parrain*'))
           <a class="nav-link {{ $ecranParrains ? 'active' : '' }}" href="{{ route('parrainage.parrains.index') }}" @if ($ecranParrains) aria-current="page" @endif>
             <span class="nav-icon"><i class="bi bi-people" aria-hidden="true"></i></span>
             <span class="nav-text">Parrains</span>

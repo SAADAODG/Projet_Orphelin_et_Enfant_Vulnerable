@@ -60,8 +60,6 @@
     </div>
   </div>
 
-  <div class="mt-3">@include('parrainage.pilotage._onglets')</div>
-
   <form class="pil-filtres panel mt-3" method="GET" action="{{ route('parrainage.pilotage.index') }}" aria-label="Filtrer le tableau de bord">
     <label class="visually-hidden" for="filtre-annee">Année</label>
     <select class="form-select form-select-sm w-auto" id="filtre-annee" name="annee" title="Année scolaire" data-auto-submit data-vider="session_id">

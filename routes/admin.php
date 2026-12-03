@@ -184,11 +184,14 @@ Route::prefix('parrainage')->name('parrainage.')->group(function () {
     });
     Route::middleware('can:' . Permissions::VOIR_PARRAINAGE)->group(function () {
         Route::get('/appuis', [AppuiPartenaireController::class, 'index'])->name('appuis.index');
-        // Pilotage : tableau de bord et extractions, dans la zone de l'utilisateur (droits fins contrôlés dans le contrôleur)
+        // Pilotage : tableau de bord, dans la zone de l'utilisateur (droits fins contrôlés dans le contrôleur)
         Route::get('/pilotage', [PilotageParrainageController::class, 'tableauDeBord'])->name('pilotage.index');
-        Route::get('/pilotage/extractions', [PilotageParrainageController::class, 'extractions'])->name('pilotage.extractions');
         Route::get('/pilotage/extractions/paiement', [PilotageParrainageController::class, 'paiement'])->name('pilotage.paiement');
-        Route::get('/pilotage/extractions/parrain', [PilotageParrainageController::class, 'listeParrain'])->name('pilotage.liste-parrain');
+        // Parrains > « Liste d'OEV pour un parrain » (anciennement dans Pilotage > Extractions)
+        Route::get('/parrains-liste-oev', [PilotageParrainageController::class, 'extractions'])->name('liste-parrain');
+        Route::get('/parrains-liste-oev/export', [PilotageParrainageController::class, 'listeParrain'])->name('liste-parrain.export');
+        // Anciennes adresses (favoris) : vers la nouvelle page, filtres conservés
+        Route::get('/pilotage/extractions', fn (\Illuminate\Http\Request $request) => redirect()->route('parrainage.liste-parrain', $request->query()));
         Route::get('/suivis', [SuiviParrainageController::class, 'index'])->name('suivis.index');
     });
 });

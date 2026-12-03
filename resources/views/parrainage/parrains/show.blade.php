@@ -29,6 +29,7 @@
     <div class="heading-actions">
       <a class="btn btn-outline-secondary btn-sm" href="{{ route('parrainage.parrains.index') }}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Répertoire</a>
       <a class="btn btn-outline-secondary btn-sm" href="{{ route('parrainage.appuis.index', ['parrain' => $parrain->id]) }}"><i class="bi bi-gift" aria-hidden="true"></i> Ses appuis</a>
+      <a class="btn btn-outline-primary btn-sm" href="{{ route('parrainage.liste-parrain', ['parrain_id' => $parrain->id]) }}"><i class="bi bi-person-heart" aria-hidden="true"></i> Liste d’OEV pour ce parrain</a>
       @if ($gere)
         <a class="btn btn-outline-primary btn-sm" href="{{ route('parrainage.parrains.edit', $parrain) }}"><i class="bi bi-pencil" aria-hidden="true"></i> Modifier</a>
         @if ($parrain->estSupprimable())
@@ -41,6 +42,46 @@
       @endif
     </div>
   </div>
+
+  {{-- Marche à suivre avec un parrain, étape par étape (ce qui est fait est coché) --}}
+  @php
+    $nbEngagements = $parrain->engagements->count();
+    $nbAppuis = (int) $parAnnee->sum('appuis');
+    $etapesParrain = [
+        ['fait' => true, 'titre' => 'Fiche du parrain', 'texte' => 'Nom, type et contact enregistrés.', 'lien' => $gere ? [route('parrainage.parrains.edit', $parrain), 'Modifier'] : null],
+        ['fait' => $nbEngagements > 0, 'titre' => 'Son engagement', 'texte' => $nbEngagements ? "{$nbEngagements} engagement(s) : natures d’appui, nombre d’OEV, convention." : 'Ce que le parrain s’engage à financer (natures d’appui, nombre d’OEV, convention).',
+            'lien' => $gere ? ['#formEngagement', $nbEngagements ? 'Ajouter un engagement' : 'Saisir l’engagement'] : null],
+        ['fait' => false, 'titre' => 'Liste d’OEV à lui proposer', 'texte' => 'Les OEV prioritaires de la zone, pas encore appuyés pour la nature choisie.',
+            'lien' => [route('parrainage.liste-parrain', ['parrain_id' => $parrain->id]), 'Préparer la liste']],
+        ['fait' => $nbAppuis > 0, 'titre' => 'Appuis apportés', 'texte' => $nbAppuis ? "{$nbAppuis} appui(s) enregistré(s)." : 'Les appuis reçus par les OEV (montant, nature, année).',
+            'lien' => auth()->user()->can('enregistrer appuis') ? [route('parrainage.appuis.create'), 'Enregistrer un appui'] : [route('parrainage.appuis.index', ['parrain' => $parrain->id]), 'Voir ses appuis']],
+    ];
+  @endphp
+  <section class="panel mt-3" aria-labelledby="titre-etapes-parrain">
+    <h2 class="h6 mb-3" id="titre-etapes-parrain"><i class="bi bi-signpost-split me-1" aria-hidden="true"></i> Marche à suivre</h2>
+    <ol class="row g-3 list-unstyled mb-0">
+      @foreach ($etapesParrain as $i => $etape)
+        <li class="col-sm-6 col-xl-3">
+          <div class="h-100 d-flex gap-2">
+            <span class="badge rounded-pill {{ $etape['fait'] ? 'text-bg-success' : 'text-bg-light border' }} align-self-start" aria-hidden="true">
+              @if ($etape['fait'])<i class="bi bi-check-lg"></i>@else{{ $i + 1 }}@endif
+            </span>
+            <div>
+              <strong class="d-block">{{ $etape['titre'] }} @if ($etape['fait'])<span class="visually-hidden">(fait)</span>@endif</strong>
+              <span class="small text-muted d-block">{{ $etape['texte'] }}</span>
+              @if ($etape['lien'])
+                @if (str_starts_with($etape['lien'][0], '#'))
+                  <a class="small" href="{{ $etape['lien'][0] }}" data-bs-toggle="collapse" role="button" aria-controls="formEngagement">{{ $etape['lien'][1] }}</a>
+                @else
+                  <a class="small" href="{{ $etape['lien'][0] }}">{{ $etape['lien'][1] }}</a>
+                @endif
+              @endif
+            </div>
+          </div>
+        </li>
+      @endforeach
+    </ol>
+  </section>
 
   <div class="row g-3 mt-1">
     <div class="col-12 col-xl-6">

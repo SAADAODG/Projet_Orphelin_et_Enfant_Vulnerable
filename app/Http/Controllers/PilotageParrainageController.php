@@ -25,7 +25,8 @@ use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Module « Pilotage » du parrainage : tableau de bord et extractions, chacun dans sa zone
+ * Module « Pilotage » du parrainage : tableau de bord, liste pour paiement, et « Liste d'OEV pour un parrain »
+ * (affichée dans Parrains), chacun dans sa zone
  * (DP : sa province, DR : sa région, niveau central : tout le pays). Chaque extraction est tracée dans le journal.
  */
 class PilotageParrainageController extends Controller
@@ -64,7 +65,7 @@ class PilotageParrainageController extends Controller
         // Liste comptée par la base ; seuls les 10 premiers OEV sont lus pour l'aperçu
         $liste = $parrain ? $this->extractions->listeParrain($utilisateur, $filtresParrain) : ['nombre' => 0, 'apercu' => fn () => []];
 
-        return view('parrainage.pilotage.extractions', [
+        return view('parrainage.parrains.liste-oev', [
             'central' => $utilisateur->niveau() === User::NIVEAU_CENTRAL,
             'disponible' => $this->source->disponible(),
             'localites' => Perimetre::pour($utilisateur)->filtrerArborescence(Region::arborescence()),
