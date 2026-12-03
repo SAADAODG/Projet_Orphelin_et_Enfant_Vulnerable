@@ -70,7 +70,11 @@
         @if ($parrain)
           <div class="col-sm-4 col-lg-2">
             <label class="form-label" for="annee">Année scolaire</label>
-            <input class="form-control" id="annee" name="annee" value="{{ $f['annee'] }}" pattern="\d{4}-\d{4}">
+            <select class="form-select" id="annee" name="annee">
+              @foreach (SessionParrainage::anneesScolaires($f['annee']) as $annee)
+                <option value="{{ $annee }}" @selected($f['annee'] === $annee)>{{ $annee }}</option>
+              @endforeach
+            </select>
           </div>
           <div class="col-sm-8 col-lg-4">
             <label class="form-label" for="nature_id">Nature d’appui</label>

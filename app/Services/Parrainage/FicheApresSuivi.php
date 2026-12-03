@@ -104,8 +104,13 @@ class FicheApresSuivi
                 'raison_non_scolarisation_precision' => null,
                 // Établissement et frais de l'année prochaine, saisis au suivi
                 'etablissement_actuel' => $details['etablissement'] ?? ($avant['etablissement_actuel'] ?? null),
-                // Nouvel établissement saisi au suivi : il n'est plus rattaché à une école du référentiel
-                'ecole_id' => ($changeEcole = filled($details['etablissement'] ?? null) && $details['etablissement'] !== ($avant['etablissement_actuel'] ?? null)) ? null : ($avant['ecole_id'] ?? null),
+                // École choisie dans la liste au suivi : la fiche y est rattachée ; nouvel établissement saisi (« autre ») :
+                // il n'est plus rattaché à une école du référentiel
+                'ecole_id' => ($changeEcole = filled($details['ecole_id'] ?? null)
+                        ? (int) $details['ecole_id'] !== (int) ($avant['ecole_id'] ?? 0)
+                        : filled($details['etablissement'] ?? null) && $details['etablissement'] !== ($avant['etablissement_actuel'] ?? null))
+                    ? ($details['ecole_id'] ?? null)
+                    : ($avant['ecole_id'] ?? null),
                 'rib_etablissement' => $changeEcole ? null : ($avant['rib_etablissement'] ?? null),
                 'type_etablissement' => $details['type_etablissement'] ?? ($avant['type_etablissement'] ?? null),
                 'frais_scolarite' => $details['frais'] ?? null,

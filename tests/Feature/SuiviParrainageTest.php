@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\BeneficiaireSession;
+use App\Models\Commune;
+use App\Models\Ecole;
 use App\Models\Oev;
 use App\Models\Region;
 use App\Models\SessionParrainage;
@@ -180,6 +182,47 @@ class SuiviParrainageTest extends TestCase
         $this->assertSame('3e', $oev->refresh()->classe);
         $enregistrer(['resultat' => 'redouble', 'orientation' => 'ecole'])->assertSessionHas('success', fn ($m) => str_contains($m, 'n’est pas modifiée'));
         $this->assertSame('3e', $oev->refresh()->classe);
+    }
+
+    public function test_l_ecole_de_l_annee_prochaine_est_choisie_dans_la_liste_de_la_commune(): void
+    {
+        $province = $this->region->provinces()->firstOrFail();
+        $commune = Commune::create(['province_id' => $province->id, 'nom' => 'Commune du suivi']);
+        $autreCommune = Commune::create(['province_id' => $province->id, 'nom' => 'Autre commune']);
+        $lycee = Ecole::create(['commune_id' => $commune->id, 'nom' => 'Lycée municipal', 'statut' => 'prive']);
+        $ailleurs = Ecole::create(['commune_id' => $autreCommune->id, 'nom' => 'École d’ailleurs']);
+        $ligne = $this->retenu($this->nouvelleSession(), 'ELEVE', ['commune_id' => $commune->id, 'etablissement_actuel' => 'Ancienne école']);
+        $base = ['ligne_id' => $ligne->id, 'resultat' => 'admis', 'orientation' => 'ecole', 'prochains_frais' => '30 000', 'a_reconduire' => '1'];
+
+        // Liste (et non plus saisie libre) : chargée depuis les écoles de la commune de l'OEV
+        $this->actingAs($this->central)->get(route('parrainage.suivis.index'))->assertOk()
+            ->assertSee('name="prochaine_ecole_id"', false)
+            ->assertSee(route('localites.ecoles-commune', $commune->id), false);
+
+        // École d'une autre commune : refusée ; « Autre » : le nom est demandé
+        $this->put(route('parrainage.suivis.enregistrer', $ligne), $base + ['prochaine_ecole_id' => $ailleurs->id])->assertSessionHasErrors('prochaine_ecole_id');
+        $this->put(route('parrainage.suivis.enregistrer', $ligne), $base + ['prochaine_ecole_id' => 'autre'])->assertSessionHasErrors('prochain_etablissement');
+
+        // École de la liste : nom, public / privé d'après son statut, et la fiche y est rattachée
+        $this->put(route('parrainage.suivis.enregistrer', $ligne), $base + ['prochaine_ecole_id' => $lycee->id])->assertSessionHasNoErrors();
+        $details = $ligne->suivi()->sole()->details_prochaine_annee;
+        $this->assertSame(['Lycée municipal', $lycee->id, 'prive'], [$details['etablissement'], $details['ecole_id'], $details['type_etablissement']]);
+        $oev = $ligne->oev->refresh();
+        $this->assertSame([$lycee->id, 'Lycée municipal', 'prive'], [$oev->ecole_id, $oev->etablissement_actuel, $oev->type_etablissement]);
+
+        // « Autre » avec son nom : la fiche n'est plus rattachée à une école de la liste
+        $this->put(route('parrainage.suivis.enregistrer', $ligne), $base + ['prochaine_ecole_id' => 'autre', 'prochain_etablissement' => 'Lycée Wend-Kuni'])->assertSessionHasNoErrors();
+        $this->assertSame([null, 'Lycée Wend-Kuni'], [$oev->refresh()->ecole_id, $oev->etablissement_actuel]);
+    }
+
+    public function test_l_annee_scolaire_du_pilotage_est_choisie_dans_une_liste(): void
+    {
+        $this->nouvelleSession(['annee' => '2024-2025']);
+
+        $this->actingAs($this->central)->get(route('parrainage.pilotage.index'))->assertOk()
+            ->assertSee('<select class="form-select form-select-sm w-auto" id="filtre-annee" name="annee"', false)
+            ->assertSee('<option value="2024-2025"', false)
+            ->assertSee('<option value="' . \App\Http\Controllers\SessionParrainageController::anneeScolaireCourante() . '"', false);
     }
 
     public function test_tout_le_parcours_scolaire_reste_visible_annee_par_annee(): void

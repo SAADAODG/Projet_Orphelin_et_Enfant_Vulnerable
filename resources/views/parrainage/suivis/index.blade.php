@@ -194,8 +194,10 @@
                         $details = $suivi?->details_prochaine_annee ?? [];
                         $montant = fn ($n) => $n === null || $n === '' ? '' : Montant::nombre((int) $n);
                         $ecole = $suivi?->orientation === SuiviParrainage::ECOLE
-                            ? ['etab' => $details['etablissement'] ?? null, 'type' => $details['type_etablissement'] ?? null, 'frais' => $details['frais'] ?? null]
-                            : ['etab' => $avant['etablissement_actuel'], 'type' => $avant['type_etablissement'], 'frais' => $avant['frais_scolarite']];
+                            ? ['etab' => $details['etablissement'] ?? null, 'id' => $details['ecole_id'] ?? null, 'type' => $details['type_etablissement'] ?? null, 'frais' => $details['frais'] ?? null]
+                            : ['etab' => $avant['etablissement_actuel'], 'id' => $avant['ecole_id'] ?? null, 'type' => $avant['type_etablissement'], 'frais' => $avant['frais_scolarite']];
+                        // Choix dans la liste des écoles de la commune : l'école, « autre » si un nom hors liste est connu
+                        $ecole['choix'] = $ecole['id'] ? (string) $ecole['id'] : ($ecole['etab'] ? 'autre' : '');
                         $versFormation = $suivi?->orientation === SuiviParrainage::FORMATION ? $details : [];
                         // Passage dans un autre cycle (CM2 → 6e…) : nouvel établissement, nouveaux frais
                         $changeCycle = $classeConnue && Oev::niveauDeLaClasse($classeSuperieure) !== Oev::niveauDeLaClasse($classeSuivie);
@@ -260,10 +262,21 @@
                             </div>
                             {{-- Continue l'école : établissement et frais de l'année prochaine --}}
                             <div class="w-100 d-none d-xl-block" aria-hidden="true"></div>
+                            {{-- Écoles de la commune de l'OEV (chargées à l'ouverture du formulaire), ou « Autre » avec le nom saisi --}}
                             <div class="col-sm-6 col-xl-4" data-champ-ecole @if ($orientation !== SuiviParrainage::ECOLE) hidden @endif>
                               <label class="form-label" for="pe-{{ $ligne->id }}">Établissement l’année prochaine</label>
-                              <input class="form-control form-control-sm" id="pe-{{ $ligne->id }}" name="prochain_etablissement" type="text" maxlength="255" data-defaut="{{ $ecole['etab'] }}"
-                                     value="{{ $valeur('prochain_etablissement', $ecole['etab']) }}" placeholder="Nom de l’établissement">
+                              <input class="form-control form-control-sm mb-1" type="search" placeholder="Rechercher une école…" aria-label="Rechercher une école" data-filtre-ecoles hidden>
+                              <select class="form-select form-select-sm" id="pe-{{ $ligne->id }}" name="prochaine_ecole_id" data-ecole-suivi data-defaut="{{ $ecole['choix'] }}"
+                                      data-url="{{ $oev->commune_id ? route('localites.ecoles-commune', $oev->commune_id) : '' }}"
+                                      data-valeur="{{ $valeur('prochaine_ecole_id', $ecole['choix']) }}">
+                                <option value="">{{ $oev->commune_id ? 'Chargement des écoles…' : 'Choisir' }}</option>
+                                <option value="autre" @selected($valeur('prochaine_ecole_id', $ecole['choix']) === 'autre')>Autre établissement (non répertorié)</option>
+                              </select>
+                            </div>
+                            <div class="col-sm-6 col-xl-4" data-champ-ecole data-ecole-autre @if ($orientation !== SuiviParrainage::ECOLE) hidden @endif>
+                              <label class="form-label" for="pea-{{ $ligne->id }}">Nom de l’établissement <span class="text-danger">*</span></label>
+                              <input class="form-control form-control-sm" id="pea-{{ $ligne->id }}" name="prochain_etablissement" type="text" maxlength="255" data-defaut="{{ $ecole['id'] ? '' : $ecole['etab'] }}"
+                                     value="{{ $valeur('prochain_etablissement', $ecole['id'] ? null : $ecole['etab']) }}" placeholder="Établissement absent de la liste (lycée, autre commune…)">
                             </div>
                             <div class="col-6 col-sm-3 col-xl-2" data-champ-ecole @if ($orientation !== SuiviParrainage::ECOLE) hidden @endif>
                               <label class="form-label" for="pt-{{ $ligne->id }}">Public / privé</label>
@@ -389,6 +402,17 @@
       });
     }
 
+    // Écoles d'une commune (référentiel), une seule requête par commune pour toute la page
+    var ecolesParUrl = {};
+    var ecolesDe = function (url) {
+      if (!ecolesParUrl[url]) {
+        ecolesParUrl[url] = fetch(url, { headers: { 'Accept': 'application/json' } })
+          .then(function (r) { return r.ok ? r.json() : []; })
+          .catch(function () { return []; });
+      }
+      return ecolesParUrl[url];
+    };
+
     // Formulaire de suivi : propositions d'après le résultat et l'orientation, tant que l'agent n'a pas choisi lui-même
     document.querySelectorAll('[data-suivi]').forEach(function (form) {
       var choix = function (nom) { var r = form.querySelector('[name="' + nom + '"]:checked'); return r ? r.value : null; };
@@ -439,7 +463,62 @@
           if (initial || c.dataset.modifie) { return; }
           c.value = resultat === 'admis' && form.dataset.changeCycle === '1' ? '' : c.dataset.defaut;
         });
+        majAutre();
       };
+
+      // École de l'année prochaine : liste des écoles de la commune ; « Autre » ouvre la saisie du nom
+      var choixEcole = form.querySelector('[data-ecole-suivi]');
+      var blocAutre = form.querySelector('[data-ecole-autre]');
+      var majAutre = function () {
+        if (!choixEcole) { return; }
+        var visible = !choixEcole.disabled && choixEcole.value === 'autre';
+        blocAutre.hidden = !visible;
+        var saisie = blocAutre.querySelector('input');
+        saisie.disabled = !visible;
+        saisie.required = visible;
+      };
+      var chargerEcoles = function () {
+        if (!choixEcole || choixEcole.dataset.charge || !choixEcole.dataset.url) { return; }
+        choixEcole.dataset.charge = '1';
+        ecolesDe(choixEcole.dataset.url).then(function (ecoles) {
+          var autre = choixEcole.querySelector('option[value="autre"]');
+          var valeur = choixEcole.dataset.modifie ? choixEcole.value : choixEcole.dataset.valeur;
+          choixEcole.innerHTML = '';
+          choixEcole.add(new Option(ecoles.length ? 'Choisir l’école…' : 'Aucune école enregistrée : choisissez « Autre »', ''));
+          var groupes = {};
+          ecoles.forEach(function (e) {
+            var ceb = e.ceb || 'Sans CEB';
+            if (!groupes[ceb]) {
+              groupes[ceb] = document.createElement('optgroup');
+              groupes[ceb].label = 'CEB ' + ceb;
+              choixEcole.appendChild(groupes[ceb]);
+            }
+            groupes[ceb].appendChild(new Option(e.nom, e.id, false, String(e.id) === String(valeur)));
+          });
+          choixEcole.appendChild(autre);
+          autre.selected = valeur === 'autre';
+          var filtre = form.querySelector('[data-filtre-ecoles]');
+          filtre.hidden = ecoles.length < 15;
+          filtre.oninput = function () {
+            var terme = filtre.value.trim().toLowerCase();
+            choixEcole.querySelectorAll('optgroup').forEach(function (g) {
+              var visibles = 0;
+              g.querySelectorAll('option').forEach(function (o) {
+                o.hidden = terme !== '' && o.text.toLowerCase().indexOf(terme) === -1 && g.label.toLowerCase().indexOf(terme) === -1;
+                if (!o.hidden) { visibles++; }
+              });
+              g.hidden = visibles === 0;
+            });
+          };
+          majAutre();
+        });
+      };
+      if (choixEcole) {
+        choixEcole.addEventListener('change', majAutre);
+        var ligneFormulaire = form.closest('.collapse');
+        if (ligneFormulaire.classList.contains('show')) { chargerEcoles(); }
+        ligneFormulaire.addEventListener('show.bs.collapse', chargerEcoles);
+      }
       form.querySelectorAll('[data-champ-ecole] [data-defaut]').forEach(function (c) {
         c.addEventListener('input', function () { c.dataset.modifie = '1'; });
         c.addEventListener('change', function () { c.dataset.modifie = '1'; });

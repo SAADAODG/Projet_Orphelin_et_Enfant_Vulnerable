@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\CloisonneParZone;
 use App\Models\BeneficiaireSession;
+use App\Models\Ecole;
 use App\Models\JournalActivite;
 use App\Models\Oev;
 use App\Models\SessionParrainage;
@@ -174,7 +175,13 @@ class SuiviParrainageController extends Controller
             // Frais et détails de l'année prochaine
             'prochains_frais' => ['nullable', Rule::requiredIf($c['versEcole'] || $c['poursuitFormation']), 'integer', 'min:0'],
             'prochains_frais_formation' => ['nullable', Rule::requiredIf($c['versFormation']), 'integer', 'min:0'],
-            'prochain_etablissement' => ['nullable', 'string', 'max:255'],
+            // École de l'année prochaine : choisie dans la liste de la commune de l'OEV, ou « autre » (nom saisi)
+            'prochaine_ecole_id' => ['nullable', function (string $attribut, $valeur, \Closure $echec) use ($ligne) { // NOSONAR : $attribut imposé par Laravel (règle de validation appelée avec ses 3 paramètres par position)
+                if ($valeur !== 'autre' && ! Ecole::whereKey((int) $valeur)->where('nature', Ecole::NATURE_ECOLE)->where('commune_id', $ligne->oev->commune_id)->exists()) {
+                    $echec('Choisissez une école de la commune de l’OEV, ou « Autre établissement ».');
+                }
+            }],
+            'prochain_etablissement' => ['nullable', Rule::requiredIf($c['versEcole'] && $request->input('prochaine_ecole_id') === 'autre'), 'string', 'max:255'],
             'prochain_type_etablissement' => ['nullable', Rule::in(array_keys(Oev::TYPES_ETABLISSEMENT))],
             'prochain_type_centre' => ['nullable', Rule::requiredIf($c['versFormation']), Rule::in(array_keys(Oev::TYPES_ETABLISSEMENT))],
             'prochaine_duree' => ['nullable', Rule::requiredIf($c['versFormation']), 'integer', 'min:1', 'max:120'],
@@ -191,6 +198,7 @@ class SuiviParrainageController extends Controller
             'prochains_frais_formation.required' => 'Indiquez les frais de la formation choisie (0 si elle est gratuite).',
             'prochains_frais_formation.integer' => 'Les frais doivent être un montant entier en FCFA.',
             'prochain_type_centre.required' => 'Indiquez si le centre de formation est public ou privé.',
+            'prochain_etablissement.required' => 'Saisissez le nom de l’établissement de l’année prochaine.',
             'prochaine_duree.required' => 'Indiquez la durée de la formation (en mois).',
             'resultat.required' => 'Indiquez le résultat de l’année.',
             'moyenne.max' => "La moyenne est notée sur {$c['bareme']}.",
@@ -227,12 +235,17 @@ class SuiviParrainageController extends Controller
     private function detailsAnneeProchaine(array $donnees, array $c): ?array
     {
         $frais = isset($donnees['prochains_frais']) ? (int) $donnees['prochains_frais'] : null;
+        // École de la liste : son nom, et public / privé d'après son statut si rien n'est choisi
+        $ecole = filled($donnees['prochaine_ecole_id'] ?? null) && $donnees['prochaine_ecole_id'] !== 'autre'
+            ? Ecole::find((int) $donnees['prochaine_ecole_id'])
+            : null;
 
         return match (true) {
             $c['versEcole'] => [
                 'frais' => $frais,
-                'etablissement' => trim((string) ($donnees['prochain_etablissement'] ?? '')) ?: null,
-                'type_etablissement' => $donnees['prochain_type_etablissement'] ?? null,
+                'etablissement' => $ecole?->nom ?? (trim((string) ($donnees['prochain_etablissement'] ?? '')) ?: null),
+                'ecole_id' => $ecole?->id,
+                'type_etablissement' => ($donnees['prochain_type_etablissement'] ?? null) ?: ($ecole ? (Ecole::TYPE_ETABLISSEMENT_OEV[$ecole->statut] ?? null) : null),
             ],
             $c['versFormation'] => [
                 'frais' => (int) $donnees['prochains_frais_formation'],

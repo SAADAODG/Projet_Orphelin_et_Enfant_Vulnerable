@@ -64,7 +64,11 @@
 
   <form class="pil-filtres panel mt-3" method="GET" action="{{ route('parrainage.pilotage.index') }}" aria-label="Filtrer le tableau de bord">
     <label class="visually-hidden" for="filtre-annee">Année</label>
-    <input class="form-control form-control-sm w-auto" id="filtre-annee" name="annee" value="{{ $f['annee'] }}" pattern="\d{4}-\d{4}" size="9" title="Année scolaire, ex : 2026-2027" data-auto-submit data-vider="session_id">
+    <select class="form-select form-select-sm w-auto" id="filtre-annee" name="annee" title="Année scolaire" data-auto-submit data-vider="session_id">
+      @foreach (SessionParrainage::anneesScolaires($f['annee']) as $annee)
+        <option value="{{ $annee }}" @selected($f['annee'] === $annee)>{{ $annee }}</option>
+      @endforeach
+    </select>
     <label class="visually-hidden" for="filtre-session">Session</label>
     <select class="form-select form-select-sm" id="filtre-session" name="session_id" data-auto-submit>
       <option value="">Toutes les sessions de l’année</option>

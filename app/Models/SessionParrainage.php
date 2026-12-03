@@ -107,6 +107,25 @@ class SessionParrainage extends Model
         return "{$this->annee} · n°{$this->numero}";
     }
 
+    /**
+     * Années scolaires proposées dans les listes de filtres et d'extractions (plus de saisie libre) :
+     * celles des sessions et des appuis des partenaires, l'année en cours et la suivante, de la plus récente
+     * à la plus ancienne. $choisie (année venue d'un lien) est ajoutée si besoin.
+     *
+     * @return list<string>
+     */
+    public static function anneesScolaires(?string $choisie = null): array
+    {
+        $courante = \App\Http\Controllers\SessionParrainageController::anneeScolaireCourante();
+        $debut = (int) substr($courante, 0, 4);
+
+        return collect([$courante, ($debut + 1) . '-' . ($debut + 2), $choisie])
+            ->merge(static::distinct()->pluck('annee'))
+            ->merge(AppuiPartenaire::distinct()->pluck('annee'))
+            ->filter(fn ($a) => is_string($a) && preg_match('/^\d{4}-\d{4}$/', $a))
+            ->unique()->sortDesc()->values()->all();
+    }
+
     /** Numéro attribué à une nouvelle session de l'année : le suivant (1 pour la première). */
     public static function prochainNumero(string $annee): int
     {
