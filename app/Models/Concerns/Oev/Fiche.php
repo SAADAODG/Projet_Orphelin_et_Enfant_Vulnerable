@@ -93,7 +93,9 @@ trait Fiche
 
     /**
      * Vulnérabilités déduites des réponses (cochées automatiquement, non modifiables à la main) :
-     * orphelin si un parent est décédé, handicap, absence d'acte de naissance.
+     * orphelin si un parent est décédé, handicap, absence d'acte de naissance, problème de santé grave si
+     * l'enfant souffre d'une maladie (question « Santé » : la maladie n'est plus saisie deux fois).
+     * Les codes possibles sont dans self::VULNERABILITES_AUTOMATIQUES.
      */
     public static function vulnerabilitesAutomatiques(array $donnees): array
     {
@@ -101,6 +103,7 @@ trait Fiche
             'orphelin' => ($donnees['mere_vivante'] ?? null) === 'non' || ($donnees['pere_vivant'] ?? null) === 'non',
             'handicap' => (bool) ($donnees['handicap'] ?? false),
             'sans_acte_naissance' => isset($donnees['a_acte_naissance']) && ! $donnees['a_acte_naissance'],
+            'sante_grave' => (bool) ($donnees['maladie_chronique'] ?? false),
         ]));
     }
 

@@ -130,7 +130,7 @@ final class MiseEnFormeOev
     /** Vulnérabilités : celles déduites des réponses sont ajoutées d'office ; « grossesse » ne concerne que les filles. */
     private static function completerVulnerabilites(array $v): array
     {
-        $vulnerabilites = array_diff((array) ($v['vulnerabilites'] ?? []), ['orphelin', 'handicap', 'sans_acte_naissance']);
+        $vulnerabilites = array_diff((array) ($v['vulnerabilites'] ?? []), Oev::VULNERABILITES_AUTOMATIQUES);
         if ($v['sexe'] !== 'F') {
             $vulnerabilites = array_diff($vulnerabilites, ['grossesse']);
         }

@@ -59,7 +59,7 @@ class ListeReference extends Model
                 'icone' => 'bi-exclamation-diamond',
                 'aide' => 'Situations de vulnérabilité à cocher (étape 3). Certaines sont cochées d’office ou comptent dans le score de besoin du parrainage.',
                 'defauts' => Oev::VULNERABILITES,
-                'systeme' => ['orphelin', 'handicap', 'sans_acte_naissance', 'grossesse', 'autre', ...ScoreBesoin::VULNERABILITES_GRAVES],
+                'systeme' => [...Oev::VULNERABILITES_AUTOMATIQUES, 'grossesse', 'autre', ...ScoreBesoin::VULNERABILITES_GRAVES],
             ],
         ];
     }

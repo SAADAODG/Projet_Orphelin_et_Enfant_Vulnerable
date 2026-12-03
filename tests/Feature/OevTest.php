@@ -638,6 +638,24 @@ class OevTest extends TestCase
         $this->assertSame(['negligence'], Oev::where('nom', 'KABORE')->value('vulnerabilites'));
     }
 
+    public function test_la_maladie_coche_d_office_le_probleme_de_sante_grave(): void
+    {
+        // Maladie déclarée (Santé) : « Problème de santé grave » ajouté d'office, sans le cocher une seconde fois
+        $this->actingAs($this->dp)->post(route('oevs.store'), $this->donneesOev([
+            'nom' => 'SAWADOGO', 'pere_vivant' => 'oui', 'maladie_chronique' => '1', 'maladie_nom' => 'Drépanocytose', 'suivi_clinique' => '1',
+            'vulnerabilites' => ['precarite'],
+        ]))->assertSessionHasNoErrors();
+        $this->assertEqualsCanonicalizing(['sante_grave', 'precarite'], Oev::where('nom', 'SAWADOGO')->value('vulnerabilites'));
+
+        // Pas de maladie : la case ne peut pas être cochée à la main
+        $this->post(route('oevs.store'), $this->donneesOev(['nom' => 'ZONGO', 'pere_vivant' => 'oui', 'maladie_chronique' => '0', 'vulnerabilites' => ['sante_grave', 'precarite']]))
+            ->assertSessionHasNoErrors();
+        $this->assertSame(['precarite'], Oev::where('nom', 'ZONGO')->value('vulnerabilites'));
+
+        // Dans le formulaire, la case suit la réponse à la question « maladie »
+        $this->get(route('oevs.create'))->assertOk()->assertSee('data-auto="maladie_chronique:1"', false);
+    }
+
     public function test_les_precisions_sont_exigees_quand_on_choisit_autre(): void
     {
         $this->actingAs($this->dp)->post(route('oevs.store'), $this->donneesOev([

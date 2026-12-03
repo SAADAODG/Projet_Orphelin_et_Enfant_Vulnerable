@@ -190,6 +190,9 @@ class Oev extends Model
         'autre' => 'Autre',
     ];
 
+    /** Vulnérabilités cochées d'office d'après les réponses (voir vulnerabilitesAutomatiques()), jamais à la main. */
+    public const VULNERABILITES_AUTOMATIQUES = ['orphelin', 'handicap', 'sans_acte_naissance', 'sante_grave'];
+
     public const SITUATIONS_SCOLAIRES = [
         'scolarise' => 'Scolarisé',
         'non_scolarise' => 'Non scolarisé',

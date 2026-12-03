@@ -1002,6 +1002,8 @@
                                                 'orphelin' => 'mere_vivante:non||pere_vivant:non',
                                                 'handicap' => 'handicap:1',
                                                 'sans_acte_naissance' => 'a_acte_naissance:0',
+                                                // Saisi une seule fois : question « L'enfant souffre-t-il d'une maladie ? » (Santé)
+                                                'sante_grave' => 'maladie_chronique:1',
                                             ],
                                             'conditions' => ['grossesse' => 'sexe:F'],
                                         ])
