@@ -4,6 +4,7 @@
               $route         nom de la route de la page (filtres et onglets)
               $carteTous     libellé d'une carte « tous les états », ou null si la page n'en a pas
               $messageVide   texte affiché quand l'onglet est vide
+              $integrationLot (optionnel) cases à cocher et bouton « Intégrer la sélection » (dossiers validés, niveau central)
 --}}
 @use('App\Models\Oev')
 
@@ -101,10 +102,28 @@
       @endif
     </div>
   @else
+    @php($integrationLot ??= false)
+    @if ($integrationLot)
+      {{-- Intégration de plusieurs dossiers : les cases de la liste sont rattachées à ce formulaire (attribut form) --}}
+      <form id="formIntegrationLot" class="d-flex flex-wrap align-items-center gap-2 mb-3" method="POST" action="{{ route('oevs.integrer-lot') }}"
+            data-confirm="Intégrer les dossiers cochés ? Chaque enfant devient OEV et reçoit son code OEV.">
+        @csrf
+        <button class="btn btn-success" type="submit" data-integrer-lot disabled>
+          <i class="bi bi-person-check" aria-hidden="true"></i> Intégrer la sélection (<span data-nb-coches>0</span>)
+        </button>
+        <small class="text-muted">Cochez les dossiers à intégrer, ou tous ceux de la page avec la case de l’en-tête.</small>
+        @error('oevs')<div class="text-danger small w-100">{{ $message }}</div>@enderror
+      </form>
+    @endif
     <div class="table-responsive">
       <table class="table align-middle mb-0 oev-liste">
         <thead>
           <tr>
+            @if ($integrationLot)
+              <th class="text-center" style="width: 2.5rem">
+                <input class="form-check-input" type="checkbox" data-tout-cocher aria-label="Tout cocher (dossiers de la page)">
+              </th>
+            @endif
             <th>Référence</th><th>Nom</th><th class="d-none d-md-table-cell">Prénom(s)</th><th>Statut</th><th>Dossier</th>
             <th class="text-end"><span class="visually-hidden">Ouvrir</span></th>
           </tr>
@@ -112,6 +131,12 @@
         <tbody>
           @foreach ($oevs as $oev)
             <tr data-href="{{ route('oevs.show', $oev) }}">
+              @if ($integrationLot)
+                <td class="text-center">
+                  <input class="form-check-input" type="checkbox" name="oevs[]" value="{{ $oev->id }}" form="formIntegrationLot" data-case-oev
+                         aria-label="Cocher le dossier de {{ $oev->nomComplet() }}">
+                </td>
+              @endif
               <td>
                 <a class="oev-code text-decoration-none {{ $oev->code ? '' : 'oev-code--dossier' }}" href="{{ route('oevs.show', $oev) }}">{{ $oev->reference() }}<span class="visually-hidden"> : ouvrir le dossier de {{ $oev->nomComplet() }}</span></a>
               </td>
@@ -159,9 +184,28 @@
   // Toute la ligne ouvre la fiche (la référence reste un vrai lien pour le clavier et le clic molette)
   document.querySelectorAll('.oev-liste tr[data-href]').forEach(function (ligne) {
     ligne.addEventListener('click', function (e) {
-      if (e.target.closest('a')) { return; }
+      if (e.target.closest('a, input, label')) { return; }
       if (e.ctrlKey || e.metaKey) { window.open(ligne.dataset.href, '_blank'); } else { window.location = ligne.dataset.href; }
     });
   });
+
+  // Intégration de plusieurs dossiers : « tout cocher » et nombre de dossiers cochés sur le bouton
+  (function () {
+    var bouton = document.querySelector('[data-integrer-lot]');
+    if (!bouton) { return; }
+    var tout = document.querySelector('[data-tout-cocher]');
+    var cases = Array.prototype.slice.call(document.querySelectorAll('[data-case-oev]'));
+    var maj = function () {
+      var nb = cases.filter(function (c) { return c.checked; }).length;
+      bouton.querySelector('[data-nb-coches]').textContent = nb;
+      bouton.disabled = nb === 0;
+      if (tout) { tout.checked = nb > 0 && nb === cases.length; tout.indeterminate = nb > 0 && nb < cases.length; }
+    };
+    cases.forEach(function (c) { c.addEventListener('change', maj); });
+    if (tout) {
+      tout.addEventListener('change', function () { cases.forEach(function (c) { c.checked = tout.checked; }); maj(); });
+    }
+    maj();
+  })();
 </script>
 @endpush

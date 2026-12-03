@@ -130,13 +130,53 @@ class CircuitOevController extends Controller implements HasMiddleware
             return back()->withErrors(['circuit' => 'Seul un dossier validé par le DR peut être intégré.']);
         }
 
-        DB::transaction(fn () => $oev->update([
+        DB::transaction(fn () => $this->attribuerCode($oev, $request));
+
+        return redirect()->route('oevs.show', $oev)->with('success', "{$oev->nomComplet()} est intégré(e) : code OEV {$oev->code}.");
+    }
+
+    /**
+     * Niveau central : intégration de plusieurs dossiers validés cochés dans « Intégration des OEV ».
+     * Les dossiers qui ne sont plus validés (traités entre-temps) ou hors de la zone sont ignorés.
+     */
+    public function integrerLot(Request $request)
+    {
+        $donnees = $request->validate(
+            ['oevs' => ['required', 'array', 'min:1', 'max:100'], 'oevs.*' => ['integer']],
+            ['oevs.required' => 'Cochez au moins un dossier à intégrer.', 'oevs.max' => 'Intégrez au plus 100 dossiers à la fois.'],
+        );
+        $ids = array_values(array_unique(array_map('intval', $donnees['oevs'])));
+
+        $integres = DB::transaction(function () use ($ids, $request) {
+            $dossiers = Oev::visiblesPar($request->user())->whereKey($ids)->etat(Oev::ETAT_VALIDE)->orderBy('id')->lockForUpdate()->get();
+            $dossiers->each(fn (Oev $oev) => $this->attribuerCode($oev, $request));
+
+            return $dossiers;
+        });
+
+        $ignores = count($ids) - $integres->count();
+        $message = match ($integres->count()) {
+            0 => null,
+            1 => "1 dossier intégré : {$integres->first()->nomComplet()} (code OEV {$integres->first()->code}).",
+            default => "{$integres->count()} dossiers intégrés : codes OEV {$integres->first()->code} à {$integres->last()->code}.",
+        };
+
+        if ($message === null) {
+            return back()->withErrors(['oevs' => 'Aucun dossier intégré : les dossiers cochés ne sont plus en attente d’intégration.']);
+        }
+
+        return redirect()->route('oevs.integration')->with('success', $message
+            . ($ignores ? " {$ignores} dossier(s) ignoré(s) : déjà traité(s) ou plus en attente d’intégration." : ''));
+    }
+
+    /** L'enfant devient OEV : code OEV, date et auteur de l'intégration. */
+    private function attribuerCode(Oev $oev, Request $request): void
+    {
+        $oev->update([
             'code' => Oev::genererCode(),
             'statut_dossier' => Oev::ETAT_INTEGRE,
             'integre_at' => now(),
             'integre_par' => $request->user()->id,
-        ]));
-
-        return redirect()->route('oevs.show', $oev)->with('success', "{$oev->nomComplet()} est intégré(e) : code OEV {$oev->code}.");
+        ]);
     }
 }

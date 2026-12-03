@@ -67,7 +67,11 @@ Route::middleware('can:' . Permissions::CONSTITUER_DOSSIERS)->group(function () 
     Route::post('/oevs', [OevController::class, 'store'])->name('oevs.store');
 });
 Route::get('/validation-dossiers', [OevController::class, 'validation'])->middleware('can:' . Permissions::VALIDER_DOSSIERS)->name('oevs.validation');
-Route::get('/integration-oev', [OevController::class, 'integration'])->middleware('can:' . Permissions::INTEGRER_OEV)->name('oevs.integration');
+Route::middleware('can:' . Permissions::INTEGRER_OEV)->group(function () {
+    Route::get('/integration-oev', [OevController::class, 'integration'])->name('oevs.integration');
+    // Intégration de plusieurs dossiers validés cochés dans la liste
+    Route::post('/integration-oev', [CircuitOevController::class, 'integrerLot'])->name('oevs.integrer-lot');
+});
 Route::middleware('can:' . Permissions::VOIR_OEV)->group(function () {
     Route::get('/liste-oev', [OevController::class, 'liste'])->name('oevs.liste');
     // OEV sortants : désactivés (décès, majorité…) et demandes de désactivation en attente

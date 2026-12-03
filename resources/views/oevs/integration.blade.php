@@ -23,6 +23,8 @@
   @include('oevs._liste', [
     'route' => 'oevs.integration',
     'carteTous' => null,
+    // Dossiers validés : à cocher pour les intégrer ensemble
+    'integrationLot' => $filtres['etat'] === App\Models\Oev::ETAT_VALIDE,
     'messageVide' => match ($filtres['etat']) {
         'valide' => 'Aucun dossier validé en attente d’intégration',
         'complement' => 'Aucun complément en attente auprès des DR',
