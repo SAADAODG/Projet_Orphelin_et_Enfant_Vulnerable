@@ -150,43 +150,36 @@
   </div>
 </section>
 
+{{-- Chiffres réels (App\Support\ChiffresPublics) : totaux nationaux, mis en cache une heure.
+     Masqué tant qu'aucun chiffre n'est disponible (plateforme neuve). --}}
+@if ($chiffres['indicateurs'] !== [])
 <section class="public-section public-section--stats">
   <div class="container px-3 px-lg-4">
     <div class="stats-banner">
       <div class="row align-items-center g-4 text-center text-lg-start">
         <div class="col-12 col-lg-4">
           <p class="section-eyebrow section-eyebrow--light">Impact</p>
-          <h2 class="section-main-title section-main-title--light">Un engagement citoyen au service des enfants</h2>
+          <h2 class="section-main-title section-main-title--light">Le programme en chiffres</h2>
+          <p class="stats-date mb-0">Données de la plateforme au {{ $chiffres['date'] }}</p>
         </div>
 
-        <div class="col-6 col-md-3">
-          <div class="stat-pill">
-            <strong>{{ $nombreProvinces }}</strong>
-            <span>Provinces couvertes</span>
-          </div>
-        </div>
-        <div class="col-6 col-md-3">
-          <div class="stat-pill">
-            <strong>98%</strong>
-            <span>Traitement des dossiers</span>
-          </div>
-        </div>
-        <div class="col-6 col-md-3">
-          <div class="stat-pill">
-            <strong>24h</strong>
-            <span>Réception de la demande</span>
-          </div>
-        </div>
-        <div class="col-6 col-md-3">
-          <div class="stat-pill">
-            <strong>1 200+</strong>
-            <span>Cas accompagnés</span>
+        <div class="col-12 col-lg-8">
+          <div class="row g-3">
+            @foreach ($chiffres['indicateurs'] as $indicateur)
+              <div class="col-6 col-md">
+                <div class="stat-pill">
+                  <strong>{{ $indicateur['valeur'] }}</strong>
+                  <span>{{ $indicateur['libelle'] }}</span>
+                </div>
+              </div>
+            @endforeach
           </div>
         </div>
       </div>
     </div>
   </div>
 </section>
+@endif
 @endsection
 
 @push('scripts')

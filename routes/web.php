@@ -4,7 +4,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\PageLegaleController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\PlainteController;
-use App\Models\Province;
+use App\Support\ChiffresPublics;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Route;
 
 // --- Routes Publiques ---
 Route::get('/', function () {
-    return view('public.home', ['nombreProvinces' => Province::count()]);
+    return view('public.home', ['chiffres' => ChiffresPublics::actuels()]);
 })->name('public.home');
 
 Route::get('/plainte', [PlainteController::class, 'create'])->name('public.plainte');

@@ -31,9 +31,65 @@ body.public-body {
   overflow-x: hidden;
 }
 
-.public-body .text-primary,
-.public-body .bg-primary {
+/* Couleur primaire de Bootstrap = vert institutionnel sur tout le portail public (liens, badges,
+   bordures, accordéons, boutons « primary ») au lieu du bleu par défaut. */
+.public-body {
+  --bs-primary: #0f7a43;
+  --bs-primary-rgb: 15, 122, 67;
+  --bs-primary-text-emphasis: #0d5f35;
+  --bs-primary-bg-subtle: #edf8f1;
+  --bs-primary-border-subtle: #b7dcc5;
+  --bs-link-color: #0f7a43;
+  --bs-link-color-rgb: 15, 122, 67;
+  --bs-link-hover-color: #0d5f35;
+  --bs-link-hover-color-rgb: 13, 95, 53;
+}
+
+.public-body .accordion {
+  --bs-accordion-active-color: #0d5f35;
+  --bs-accordion-active-bg: #edf8f1;
+  --bs-accordion-btn-focus-box-shadow: 0 0 0 0.25rem rgba(15, 122, 67, 0.25);
+  --bs-accordion-btn-active-icon: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%230d5f35' stroke-linecap='round' stroke-linejoin='round'%3e%3cpath d='M2 5L8 11L14 5'/%3e%3c/svg%3e");
+}
+
+.public-body .btn-primary {
+  --bs-btn-bg: #0f7a43;
+  --bs-btn-border-color: #0f7a43;
+  --bs-btn-hover-bg: #0d5f35;
+  --bs-btn-hover-border-color: #0d5f35;
+  --bs-btn-active-bg: #0d5f35;
+  --bs-btn-active-border-color: #0d5f35;
+  --bs-btn-disabled-bg: #0f7a43;
+  --bs-btn-disabled-border-color: #0f7a43;
+  --bs-btn-focus-shadow-rgb: 15, 122, 67;
+}
+
+.public-body .btn-outline-primary {
+  --bs-btn-color: #0f7a43;
+  --bs-btn-border-color: #0f7a43;
+  --bs-btn-hover-bg: #0f7a43;
+  --bs-btn-hover-border-color: #0f7a43;
+  --bs-btn-active-bg: #0d5f35;
+  --bs-btn-active-border-color: #0d5f35;
+  --bs-btn-focus-shadow-rgb: 15, 122, 67;
+}
+
+.public-body .border-primary {
+  border-color: #0f7a43 !important;
+}
+
+.public-body .text-bg-primary {
+  color: #fff !important;
+  background-color: #0f7a43 !important;
+}
+
+/* Couleur institutionnelle : le texte pour .text-primary, le fond pour .bg-primary (une règle commune
+   donnait aussi un fond vert aux icônes .text-primary, qui devenaient des carrés pleins). */
+.public-body .text-primary {
   color: var(--burkina-green) !important;
+}
+
+.public-body .bg-primary {
   background-color: var(--burkina-green) !important;
 }
 
@@ -623,6 +679,12 @@ body.public-body {
   margin-top: 0.4rem;
 }
 
+.stats-date {
+  margin-top: 0.75rem;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 0.85rem;
+}
+
 .public-section--cta {
   padding-top: 0;
 }
@@ -811,7 +873,22 @@ body.public-body {
   margin-top: 3.5rem;
   padding-top: 1.5rem;
   font-size: 0.85rem;
-  color: #71887b;
+  color: #a0b4a8;
+}
+
+/* Coordonnées du pied de page : texte comme les liens, icône verte claire lisible sur le fond sombre */
+.footer-contact li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  color: #a0b4a8;
+  font-size: 0.92rem;
+  overflow-wrap: anywhere;
+}
+
+.footer-contact i {
+  color: #4ade80;
+  line-height: 1.5;
 }
 
 .footer-legal {

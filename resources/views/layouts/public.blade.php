@@ -112,15 +112,18 @@
 
         <div class="col-12 col-lg-3">
           <h2 class="footer-title">Contact & Localisation</h2>
-          @if ($siteSetting->contact_adresse)
-            <p class="small text-muted mb-2"><i class="bi bi-geo-alt-fill text-primary me-2"></i> {{ $siteSetting->contact_adresse }}</p>
-          @endif
-          @if ($siteSetting->contact_telephone)
-            <p class="small text-muted mb-2"><i class="bi bi-telephone-fill text-primary me-2"></i> {{ $siteSetting->contact_telephone }}</p>
-          @endif
-          @if ($siteSetting->contact_email)
-            <p class="small text-muted mb-0"><i class="bi bi-envelope-fill text-primary me-2"></i> {{ $siteSetting->contact_email }}</p>
-          @endif
+          {{-- Même présentation que les autres colonnes (.footer-links) : lisible sur le fond sombre --}}
+          <ul class="footer-links footer-contact">
+            @if ($siteSetting->contact_adresse)
+              <li><i class="bi bi-geo-alt-fill" aria-hidden="true"></i><span>{{ $siteSetting->contact_adresse }}</span></li>
+            @endif
+            @if ($siteSetting->contact_telephone)
+              <li><i class="bi bi-telephone-fill" aria-hidden="true"></i><a href="tel:{{ preg_replace('/[^0-9+]/', '', $siteSetting->contact_telephone) }}">{{ $siteSetting->contact_telephone }}</a></li>
+            @endif
+            @if ($siteSetting->contact_email)
+              <li><i class="bi bi-envelope-fill" aria-hidden="true"></i><a href="mailto:{{ $siteSetting->contact_email }}">{{ $siteSetting->contact_email }}</a></li>
+            @endif
+          </ul>
         </div>
       </div>
 
