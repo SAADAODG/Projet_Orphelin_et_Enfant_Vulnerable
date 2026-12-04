@@ -205,6 +205,11 @@
         </div>
         @endif
 
+        <a class="nav-link {{ request()->routeIs('documentation.*') ? 'active' : '' }}" href="{{ route('documentation.index') }}" @if (request()->routeIs('documentation.*')) aria-current="page" @endif>
+          <span class="nav-icon"><i class="bi bi-book" aria-hidden="true"></i></span>
+          <span class="nav-text">Documentation</span>
+        </a>
+
         <a class="nav-link {{ request()->routeIs('profile') ? 'active' : '' }}" href="{{ route('profile') }}">
           <span class="nav-icon"><i class="bi bi-person-badge" aria-hidden="true"></i></span>
           <span class="nav-text">Profil</span>
@@ -276,6 +281,10 @@
               </button>
               <ul class="dropdown-menu dropdown-menu-end">
                 <li><a class="dropdown-item" href="{{ route('profile') }}">Profil</a></li>
+                <li><hr class="dropdown-divider"></li>
+                <li><a class="dropdown-item" href="{{ route('documentation.mon-guide') }}"><i class="bi bi-question-circle me-2" aria-hidden="true"></i>Mon guide utilisateur</a></li>
+                <li><a class="dropdown-item" href="{{ route('documentation.mon-guide', ['format' => 'pdf']) }}"><i class="bi bi-file-earmark-pdf me-2" aria-hidden="true"></i>Télécharger mon guide (PDF)</a></li>
+                <li><a class="dropdown-item" href="{{ route('documentation.index') }}"><i class="bi bi-book me-2" aria-hidden="true"></i>Documentation</a></li>
                 <li><hr class="dropdown-divider"></li>
                 <li>
                   <form action="{{ route('logout') }}" method="POST">

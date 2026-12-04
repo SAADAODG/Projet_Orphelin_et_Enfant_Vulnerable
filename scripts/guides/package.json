@@ -1,0 +1,8 @@
+{
+  "name": "oev-guides-captures",
+  "private": true,
+  "description": "Captures annotées des guides utilisateur (docs/interne/guides)",
+  "dependencies": {
+    "playwright": "^1.57.0"
+  }
+}

@@ -114,7 +114,7 @@
   <div class="container px-3 px-lg-4">
     <div class="section-title-wrapper reveal-up">
       <p class="section-eyebrow">Parcours simple</p>
-      <h2 class="section-main-title">Comment la demande est traitée ?</h2>
+      <h2 class="section-main-title">Comment un enfant est-il accompagné ?</h2>
     </div>
 
     <div class="row g-4 justify-content-center">
@@ -122,71 +122,64 @@
         <div class="step-card">
           <span class="step-number">01</span>
           <h4>Identification</h4>
-          <p>Enregistrement du dossier et vérification des informations de l’enfant et du tuteur.</p>
+          <p>L’enfant est repéré par un travailleur social, son école, sa communauté ou sa famille.</p>
         </div>
       </div>
       <div class="col-12 col-md-6 col-lg-3 reveal-up" style="--reveal-delay: 120ms">
         <div class="step-card">
           <span class="step-number">02</span>
-          <h4>Déclaration</h4>
-          <p>Soumission de la demande avec pièces justificatives et numéro de récépissé unique.</p>
+          <h4>Dossier</h4>
+          <p>Le travailleur social rencontre la famille, réalise l’enquête sociale et rassemble les pièces.</p>
         </div>
       </div>
       <div class="col-12 col-md-6 col-lg-3 reveal-up" style="--reveal-delay: 240ms">
         <div class="step-card">
           <span class="step-number">03</span>
-          <h4>Analyse</h4>
-          <p>Vérification par les agents et validation des besoins selon les critères institutionnels.</p>
+          <h4>Admission</h4>
+          <p>Le dossier est vérifié par les services régionaux, puis la DGFE se prononce sur l’admission.</p>
         </div>
       </div>
       <div class="col-12 col-md-6 col-lg-3 reveal-up" style="--reveal-delay: 360ms">
         <div class="step-card step-card--success">
           <span class="step-number">04</span>
-          <h4>Décision</h4>
-          <p>Notification de la décision et activation du plan de prise en charge adapté.</p>
+          <h4>Parrainage</h4>
+          <p>Selon les ressources mobilisées, l’enfant bénéficie d’un parrainage scolaire ou de formation, suivi dans la durée.</p>
         </div>
       </div>
     </div>
   </div>
 </section>
 
+{{-- Chiffres réels (App\Support\ChiffresPublics) : totaux nationaux, mis en cache une heure.
+     Masqué tant qu'aucun chiffre n'est disponible (plateforme neuve). --}}
+@if ($chiffres['indicateurs'] !== [])
 <section class="public-section public-section--stats">
   <div class="container px-3 px-lg-4">
     <div class="stats-banner">
       <div class="row align-items-center g-4 text-center text-lg-start">
         <div class="col-12 col-lg-4">
           <p class="section-eyebrow section-eyebrow--light">Impact</p>
-          <h2 class="section-main-title section-main-title--light">Un engagement citoyen au service des enfants</h2>
+          <h2 class="section-main-title section-main-title--light">Le programme en chiffres</h2>
+          <p class="stats-date mb-0">Données de la plateforme au {{ $chiffres['date'] }}</p>
         </div>
 
-        <div class="col-6 col-md-3">
-          <div class="stat-pill">
-            <strong>{{ $nombreProvinces }}</strong>
-            <span>Provinces couvertes</span>
-          </div>
-        </div>
-        <div class="col-6 col-md-3">
-          <div class="stat-pill">
-            <strong>98%</strong>
-            <span>Traitement des dossiers</span>
-          </div>
-        </div>
-        <div class="col-6 col-md-3">
-          <div class="stat-pill">
-            <strong>24h</strong>
-            <span>Réception de la demande</span>
-          </div>
-        </div>
-        <div class="col-6 col-md-3">
-          <div class="stat-pill">
-            <strong>1 200+</strong>
-            <span>Cas accompagnés</span>
+        <div class="col-12 col-lg-8">
+          <div class="row g-3">
+            @foreach ($chiffres['indicateurs'] as $indicateur)
+              <div class="col-6 col-md">
+                <div class="stat-pill">
+                  <strong>{{ $indicateur['valeur'] }}</strong>
+                  <span>{{ $indicateur['libelle'] }}</span>
+                </div>
+              </div>
+            @endforeach
           </div>
         </div>
       </div>
     </div>
   </div>
 </section>
+@endif
 @endsection
 
 @push('scripts')
