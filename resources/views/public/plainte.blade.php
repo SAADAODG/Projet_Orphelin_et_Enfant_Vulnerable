@@ -95,6 +95,8 @@
             </div>
           </div>
 
+          @include('public.partials.mention-donnees', ['finalite' => 'traiter votre plainte et, si vous avez laissé un contact, vous répondre'])
+
           <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mt-2">
             <a href="{{ route('public.home') }}" class="btn btn-outline-secondary px-4">Annuler</a>
             <button type="submit" class="btn btn-primary px-4 fw-bold">

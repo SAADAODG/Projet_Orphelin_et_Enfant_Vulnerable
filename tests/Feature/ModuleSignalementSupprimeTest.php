@@ -28,7 +28,7 @@ class ModuleSignalementSupprimeTest extends TestCase
 
     public function test_le_site_public_ne_propose_plus_le_signalement(): void
     {
-        foreach ([route('public.home'), route('public.plainte'), route('public.about')] as $page) {
+        foreach ([route('public.home'), route('public.plainte'), route('public.about'), route('public.faq')] as $page) {
             $this->get($page)->assertOk()
                 ->assertDontSee('Signaler un OEV')
                 ->assertDontSee('/signaler', false)
@@ -36,14 +36,14 @@ class ModuleSignalementSupprimeTest extends TestCase
         }
     }
 
-    public function test_le_menu_public_compte_trois_entrees(): void
+    public function test_le_menu_public_compte_quatre_entrees(): void
     {
         $html = $this->get(route('public.home'))->assertOk()->getContent();
         preg_match('/<ul class="navbar-nav public-nav[^"]*">(.*?)<\/ul>/s', $html, $menu);
 
         $this->assertNotEmpty($menu, 'Menu public introuvable');
         preg_match_all('/<a class="public-nav-link[^"]*" href="([^"]+)"/', $menu[1], $liens);
-        $this->assertSame([route('public.home'), route('public.plainte'), route('public.about')], $liens[1]);
+        $this->assertSame([route('public.home'), route('public.plainte'), route('public.about'), route('public.faq')], $liens[1]);
     }
 
     public function test_les_anciennes_adresses_n_existent_plus(): void

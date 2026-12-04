@@ -62,6 +62,11 @@
               <i class="bi bi-info-circle"></i> À propos
             </a>
           </li>
+          <li class="nav-item">
+            <a class="public-nav-link {{ request()->routeIs('public.faq') ? 'active' : '' }}" href="{{ route('public.faq') }}">
+              <i class="bi bi-question-circle"></i> Questions fréquentes
+            </a>
+          </li>
         </ul>
 
       </div>
@@ -120,6 +125,11 @@
       </div>
 
       <div class="footer-bottom text-center">
+        <nav class="footer-legal mb-2" aria-label="Informations légales">
+          <a href="{{ route('public.mentions-legales') }}">Mentions légales</a>
+          <a href="{{ route('public.confidentialite') }}">Confidentialité et données personnelles</a>
+          <a href="{{ route('public.cgu') }}">Conditions générales d'utilisation</a>
+        </nav>
         <p class="mb-0">© {{ date('Y') }} Programme Orphelins et Enfants Vulnérables (OEV). Tous droits réservés.</p>
       </div>
     </div>

@@ -39,7 +39,7 @@
           <div class="col-6">
             <div class="p-3 bg-light rounded-3 border-start border-4 border-success">
               <h3 class="h6 fw-bold mb-1">Soutien Éducatif</h3>
-              <p class="small text-muted mb-0">Prise en charge intégrale des études jusqu'à la majorité.</p>
+              <p class="small text-muted mb-0">Parrainage scolaire ou de formation professionnelle, kits et équipements.</p>
             </div>
           </div>
         </div>
@@ -59,7 +59,7 @@
             </li>
             <li class="mb-3 d-flex align-items-start gap-2">
               <i class="bi bi-check-circle-fill text-warning fs-5"></i>
-              <span>Évaluation de la situation et présentation des pièces justificatives disponibles.</span>
+              <span>Évaluation de la situation par un travailleur social, avec les pièces justificatives disponibles.</span>
             </li>
           </ul>
         </div>
@@ -83,7 +83,7 @@
             </h3>
             <div id="faq1" class="accordion-collapse collapse show" data-bs-parent="#faqAccordion">
               <div class="accordion-body text-muted">
-                Soumettez une demande en ligne ou contactez le service social compétent afin qu'une évaluation de la situation soit réalisée.
+                Adressez-vous aux travailleurs sociaux des services déconcentrés du Ministère ou aux agents de la DGFE : ils évaluent la situation de l'enfant et constituent son dossier avec vous.
               </div>
             </div>
           </div>
@@ -96,11 +96,15 @@
             </h3>
             <div id="faq2" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
               <div class="accordion-body text-muted">
-                Selon les besoins évalués, l'accompagnement peut concerner la scolarité, la santé, le soutien psychosocial, la protection et l'orientation vers des services partenaires.
+                Le programme propose principalement un parrainage éducatif : frais de scolarité ou de formation professionnelle, kits scolaires et équipements comme des vélos.
               </div>
             </div>
           </div>
         </div>
+
+        <p class="text-center mt-4 mb-0">
+          <a href="{{ route('public.faq') }}" class="btn btn-outline-primary px-4">Toutes les questions fréquentes</a>
+        </p>
       </div>
     </div>
   </div>

@@ -114,7 +114,7 @@
   <div class="container px-3 px-lg-4">
     <div class="section-title-wrapper reveal-up">
       <p class="section-eyebrow">Parcours simple</p>
-      <h2 class="section-main-title">Comment la demande est traitée ?</h2>
+      <h2 class="section-main-title">Comment un enfant est-il accompagné ?</h2>
     </div>
 
     <div class="row g-4 justify-content-center">
@@ -122,28 +122,28 @@
         <div class="step-card">
           <span class="step-number">01</span>
           <h4>Identification</h4>
-          <p>Enregistrement du dossier et vérification des informations de l’enfant et du tuteur.</p>
+          <p>L’enfant est repéré par un travailleur social, son école, sa communauté ou sa famille.</p>
         </div>
       </div>
       <div class="col-12 col-md-6 col-lg-3 reveal-up" style="--reveal-delay: 120ms">
         <div class="step-card">
           <span class="step-number">02</span>
-          <h4>Déclaration</h4>
-          <p>Soumission de la demande avec pièces justificatives et numéro de récépissé unique.</p>
+          <h4>Dossier</h4>
+          <p>Le travailleur social rencontre la famille, réalise l’enquête sociale et rassemble les pièces.</p>
         </div>
       </div>
       <div class="col-12 col-md-6 col-lg-3 reveal-up" style="--reveal-delay: 240ms">
         <div class="step-card">
           <span class="step-number">03</span>
-          <h4>Analyse</h4>
-          <p>Vérification par les agents et validation des besoins selon les critères institutionnels.</p>
+          <h4>Admission</h4>
+          <p>Le dossier est vérifié par les services régionaux, puis la DGFE se prononce sur l’admission.</p>
         </div>
       </div>
       <div class="col-12 col-md-6 col-lg-3 reveal-up" style="--reveal-delay: 360ms">
         <div class="step-card step-card--success">
           <span class="step-number">04</span>
-          <h4>Décision</h4>
-          <p>Notification de la décision et activation du plan de prise en charge adapté.</p>
+          <h4>Parrainage</h4>
+          <p>Selon les ressources mobilisées, l’enfant bénéficie d’un parrainage scolaire ou de formation, suivi dans la durée.</p>
         </div>
       </div>
     </div>

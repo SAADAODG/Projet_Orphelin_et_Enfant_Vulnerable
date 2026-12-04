@@ -166,6 +166,11 @@
         </div>
         @endif
 
+        <a class="nav-link {{ request()->routeIs('documentation.*') ? 'active' : '' }}" href="{{ route('documentation.index') }}" @if (request()->routeIs('documentation.*')) aria-current="page" @endif>
+          <span class="nav-icon"><i class="bi bi-book" aria-hidden="true"></i></span>
+          <span class="nav-text">Documentation</span>
+        </a>
+
         <a class="nav-link {{ request()->routeIs('profile') ? 'active' : '' }}" href="{{ route('profile') }}">
           <span class="nav-icon"><i class="bi bi-person-badge" aria-hidden="true"></i></span>
           <span class="nav-text">Profil</span>

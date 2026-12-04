@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\PageLegaleController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\PlainteController;
 use App\Models\Province;
@@ -24,6 +25,12 @@ Route::get('/plainte/merci', [PlainteController::class, 'merci'])->name('public.
 Route::get('/a-propos', function () {
     return view('public.about');
 })->name('public.about');
+
+// Questions fréquentes et pages légales : contenu tiré de docs/public/
+Route::get('/questions-frequentes', [PageLegaleController::class, 'faq'])->name('public.faq');
+Route::get('/confidentialite', [PageLegaleController::class, 'confidentialite'])->name('public.confidentialite');
+Route::get('/cgu', [PageLegaleController::class, 'cgu'])->name('public.cgu');
+Route::get('/mentions-legales', [PageLegaleController::class, 'mentionsLegales'])->name('public.mentions-legales');
 
 // --- Routes Authentification ---
 Route::middleware('guest')->group(function () {

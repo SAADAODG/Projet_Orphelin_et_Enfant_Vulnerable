@@ -814,6 +814,82 @@ body.public-body {
   color: #71887b;
 }
 
+.footer-legal {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem 1.5rem;
+}
+
+.footer-legal a {
+  color: #9fb5a8;
+  text-decoration: none;
+}
+
+.footer-legal a:hover,
+.footer-legal a:focus {
+  color: #fff;
+  text-decoration: underline;
+}
+
+/* ===== Pages légales (contenu Markdown de docs/) ===== */
+.contenu-legal {
+  line-height: 1.7;
+}
+
+.contenu-legal h2 {
+  font-size: 1.25rem;
+  font-weight: 700;
+  margin-top: 2rem;
+  margin-bottom: 0.75rem;
+}
+
+.contenu-legal h3 {
+  font-size: 1.05rem;
+  font-weight: 700;
+  margin-top: 1.5rem;
+}
+
+.contenu-legal > :first-child {
+  margin-top: 0;
+}
+
+.contenu-legal table {
+  width: 100%;
+  margin-bottom: 1.25rem;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.contenu-legal th,
+.contenu-legal td {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #dee2e6;
+  vertical-align: top;
+}
+
+.contenu-legal thead th {
+  background: #f1f5f2;
+}
+
+.contenu-legal blockquote {
+  margin: 1.25rem 0;
+  padding: 0.75rem 1rem;
+  border-left: 4px solid var(--bs-primary, #0d6efd);
+  background: #f8f9fa;
+}
+
+.contenu-legal blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+@media (max-width: 575.98px) {
+  .contenu-legal table {
+    display: block;
+    overflow-x: auto;
+  }
+}
+
 /* ===== Formulaire « Signaler un OEV » ===== */
 .signal-step {
   background: #ffffff;
