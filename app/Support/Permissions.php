@@ -24,9 +24,8 @@ final class Permissions
     public const VALIDER_DOSSIERS = 'valider dossiers';
     public const INTEGRER_OEV = 'intégrer OEV';
 
-    // Plaintes et avis des usagers : niveau central
+    // Plaintes des usagers : niveau central (consultation et extraction)
     public const VOIR_PLAINTES = 'voir plaintes';
-    public const TRAITER_PLAINTES = 'traiter plaintes';
 
     // Parrainage : sessions et répertoire des parrains gérés par le niveau central, consultés par tous ;
     // appuis des partenaires enregistrés par le DP (sa province) et le niveau central

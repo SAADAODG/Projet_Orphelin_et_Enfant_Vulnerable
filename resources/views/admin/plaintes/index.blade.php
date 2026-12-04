@@ -10,7 +10,7 @@
       <div>
         <p class="eyebrow mb-1">Contrôle</p>
         <h1 class="h3 mb-1">Gestion des plaintes</h1>
-        <p class="text-muted mb-0">Contributions, mécontentements, reconnaissances et appréciations des usagers sur la prise en charge des OEV.</p>
+        <p class="text-muted mb-0">Plaintes des usagers : fraudes, abus, atteintes à la confidentialité, contestations et autres situations.</p>
       </div>
     </div>
   </div>
@@ -18,14 +18,14 @@
   <section class="row g-3 mt-1" aria-label="Résumé des plaintes">
     @php
       $cartes = [
-        ['label' => 'Total', 'valeur' => $total, 'classe' => 'metric-primary', 'icone' => 'bi-collection'],
-        ['label' => 'Nouvelles', 'valeur' => $compteurs['nouvelle'] ?? 0, 'classe' => 'metric-danger', 'icone' => 'bi-envelope-exclamation'],
-        ['label' => 'En cours', 'valeur' => $compteurs['en_cours'] ?? 0, 'classe' => 'metric-warning', 'icone' => 'bi-hourglass-split'],
-        ['label' => 'Traitées', 'valeur' => $compteurs['traitee'] ?? 0, 'classe' => 'metric-success', 'icone' => 'bi-check2-circle'],
+        ['label' => $objet ? \App\Models\Plainte::OBJETS[$objet] : 'Plaintes reçues', 'valeur' => $total, 'classe' => 'metric-primary', 'icone' => 'bi-collection'],
+        ['label' => 'Non lues', 'valeur' => $compteurs['non_lue'], 'classe' => 'metric-danger', 'icone' => 'bi-envelope-exclamation'],
+        ['label' => 'Lues', 'valeur' => $compteurs['lue'], 'classe' => 'metric-success', 'icone' => 'bi-envelope-open'],
       ];
+      $filtresActifs = request()->only('q', 'objet', 'lecture');
     @endphp
     @foreach ($cartes as $carte)
-      <div class="col-12 col-sm-6 col-xl-3">
+      <div class="col-12 col-sm-4">
         <article class="metric-card {{ $carte['classe'] }}">
           <div class="metric-top">
             <span class="metric-label">{{ $carte['label'] }}</span>
@@ -41,21 +41,41 @@
     <div class="panel-header flex-wrap">
       <ul class="nav nav-pills statut-tabs gap-1">
         <li class="nav-item">
-          <a class="nav-link {{ ! $statut ? 'active' : '' }}" href="{{ route('admin.plaintes.index', request()->only('q')) }}">Toutes</a>
+          <a class="nav-link {{ ! $lecture ? 'active' : '' }}" href="{{ route('admin.plaintes.index', request()->only('q', 'objet')) }}">Toutes <span class="ms-1 opacity-75">({{ $total }})</span></a>
         </li>
-        @foreach (\App\Models\Plainte::STATUTS as $valeur => $libelle)
+        @foreach (\App\Models\Plainte::LECTURES as $valeur => $libelle)
           <li class="nav-item">
-            <a class="nav-link {{ $statut === $valeur ? 'active' : '' }}" href="{{ route('admin.plaintes.index', ['statut' => $valeur] + request()->only('q')) }}">
-              {{ $libelle }} <span class="ms-1 opacity-75">({{ $compteurs[$valeur] ?? 0 }})</span>
+            <a class="nav-link {{ $lecture === $valeur ? 'active' : '' }}" href="{{ route('admin.plaintes.index', ['lecture' => $valeur] + request()->only('q', 'objet')) }}">
+              {{ $libelle }} <span class="ms-1 opacity-75">({{ $compteurs[$valeur] }})</span>
             </a>
           </li>
         @endforeach
       </ul>
-      <form method="GET" action="{{ route('admin.plaintes.index') }}" class="d-flex gap-2">
-        @if ($statut)<input type="hidden" name="statut" value="{{ $statut }}">@endif
-        <input class="form-control form-control-sm table-search" type="search" name="q" value="{{ request('q') }}" placeholder="Référence, mot-clé, lieu..." aria-label="Rechercher une plainte">
-        <button class="btn btn-outline-secondary btn-sm" type="submit"><i class="bi bi-search" aria-hidden="true"></i></button>
-      </form>
+      <div class="d-flex flex-wrap gap-2">
+        <form method="GET" action="{{ route('admin.plaintes.index') }}" class="d-flex flex-wrap gap-2">
+          @if ($lecture)<input type="hidden" name="lecture" value="{{ $lecture }}">@endif
+          <label class="visually-hidden" for="filtre-objet">Nature de la plainte</label>
+          <select id="filtre-objet" class="form-select form-select-sm w-auto" name="objet" data-auto-submit>
+            <option value="">Toutes les natures</option>
+            @foreach (\App\Models\Plainte::OBJETS as $valeur => $libelle)
+              <option value="{{ $valeur }}" @selected($objet === $valeur)>{{ $libelle }}</option>
+            @endforeach
+          </select>
+          <input class="form-control form-control-sm table-search" type="search" name="q" value="{{ request('q') }}" placeholder="Référence, mot-clé, lieu..." aria-label="Rechercher une plainte">
+          <button class="btn btn-outline-secondary btn-sm" type="submit"><i class="bi bi-search" aria-hidden="true"></i><span class="visually-hidden">Rechercher</span></button>
+        </form>
+        <div class="dropdown">
+          <button class="btn btn-success btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" @disabled(! $plaintes->total())>
+            <i class="bi bi-download me-1" aria-hidden="true"></i> Extraire
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end">
+            <li><a class="dropdown-item" href="{{ route('admin.plaintes.export', ['format' => 'xlsx'] + $filtresActifs) }}"><i class="bi bi-file-earmark-excel me-2 text-success" aria-hidden="true"></i>Excel (.xlsx)</a></li>
+            <li><a class="dropdown-item" href="{{ route('admin.plaintes.export', ['format' => 'pdf'] + $filtresActifs) }}"><i class="bi bi-file-earmark-pdf me-2 text-danger" aria-hidden="true"></i>PDF</a></li>
+            <li><hr class="dropdown-divider"></li>
+            <li><span class="dropdown-item-text small text-muted">{{ $plaintes->total() }} plainte(s) selon les filtres affichés</span></li>
+          </ul>
+        </div>
+      </div>
     </div>
 
     <div class="table-responsive">
@@ -63,11 +83,11 @@
         <thead>
           <tr>
             <th scope="col">Référence</th>
-            <th scope="col">Motif</th>
+            <th scope="col">Nature</th>
             <th scope="col">Lieu</th>
             <th scope="col">Plaignant</th>
             <th scope="col">Reçue le</th>
-            <th scope="col">Statut</th>
+            <th scope="col">Lecture</th>
             <th scope="col" class="text-end">Action</th>
           </tr>
         </thead>
@@ -97,12 +117,11 @@
               </td>
               <td class="text-nowrap">{{ $plainte->created_at->format('d/m/Y H:i') }}</td>
               <td>
-                @if ($plainte->statut === 'traitee')
-                  <span class="badge text-bg-success">Traitée</span>
-                @elseif ($plainte->statut === 'en_cours')
-                  <span class="badge text-bg-warning">En cours</span>
+                @if ($plainte->lu_at)
+                  <span class="badge text-bg-success">Lue</span>
+                  <div class="small text-muted text-nowrap">le {{ $plainte->lu_at->format('d/m/Y') }}</div>
                 @else
-                  <span class="badge text-bg-danger">Nouvelle</span>
+                  <span class="badge text-bg-danger">Non lue</span>
                 @endif
               </td>
               <td class="text-end">
@@ -115,7 +134,7 @@
             <tr>
               <td colspan="7" class="text-center text-muted py-5">
                 <i class="bi bi-inbox fs-2 d-block mb-2" aria-hidden="true"></i>
-                Aucune plainte pour le moment.
+                {{ $objet || $lecture || request()->filled('q') ? 'Aucune plainte ne correspond à ces critères.' : 'Aucune plainte pour le moment.' }}
               </td>
             </tr>
           @endforelse

@@ -11,43 +11,54 @@ class Plainte extends Model
 {
     use AppartientALocalite;
 
-    public const NOUVELLE = 'nouvelle';
-    public const EN_COURS = 'en_cours';
-    public const TRAITEE = 'traitee';
+    // Une plainte n'est pas « traitée » : elle est reçue, puis lue (ouverte par un agent)
+    public const NON_LUE = 'non_lue';
+    public const LUE = 'lue';
 
-    public const STATUTS = [
-        self::NOUVELLE => 'Nouvelle',
-        self::EN_COURS => 'En cours',
-        self::TRAITEE => 'Traitée',
+    public const LECTURES = [
+        self::NON_LUE => 'Non lues',
+        self::LUE => 'Lues',
     ];
 
-    // Motifs d'expression des usagers sur la prise en charge des OEV
+    // Nature des plaintes déposées par les usagers
     public const OBJETS = [
+        'fraude' => "Fraude ou tentative d'arnaque",
+        'abus' => 'Abus, mauvais traitement ou corruption',
+        'confidentialite' => 'Atteinte à la confidentialité',
+        'contestation' => 'Contestation liée à une demande',
+        'autre' => 'Autre plainte',
+    ];
+
+    public const OBJETS_DESCRIPTIONS = [
+        'fraude' => "Une personne demande de l'argent ou se fait passer pour un agent",
+        'abus' => "Un enfant maltraité, un abus de pouvoir ou une demande de pot-de-vin",
+        'confidentialite' => 'Des informations personnelles divulguées sans autorisation',
+        'contestation' => 'Un désaccord sur une décision concernant une demande ou un dossier',
+        'autre' => 'Toute autre situation à signaler',
+    ];
+
+    public const OBJETS_ICONES = [
+        'fraude' => 'bi-exclamation-octagon',
+        'abus' => 'bi-shield-exclamation',
+        'confidentialite' => 'bi-incognito',
+        'contestation' => 'bi-hand-index',
+        'autre' => 'bi-chat-left-text',
+    ];
+
+    public const OBJETS_COULEURS = [
+        'fraude' => 'danger',
+        'abus' => 'danger',
+        'confidentialite' => 'warning',
+        'contestation' => 'info',
+        'autre' => 'secondary',
+    ];
+
+    // Anciens motifs, conservés pour afficher les plaintes déjà enregistrées
+    private const ANCIENS_OBJETS = [
         'contribution' => 'Contribution',
         'mecontentement' => 'Mécontentement',
         'reconnaissance' => 'Reconnaissance',
         'appreciation' => 'Appréciation',
-    ];
-
-    public const OBJETS_DESCRIPTIONS = [
-        'contribution' => 'Une idée, une suggestion pour améliorer la prise en charge',
-        'mecontentement' => "Un problème, une difficulté, quelque chose qui n'a pas fonctionné",
-        'reconnaissance' => 'Remercier un agent, un service ou une action menée',
-        'appreciation' => 'Donner votre avis sur le service reçu',
-    ];
-
-    public const OBJETS_ICONES = [
-        'contribution' => 'bi-lightbulb',
-        'mecontentement' => 'bi-emoji-frown',
-        'reconnaissance' => 'bi-award',
-        'appreciation' => 'bi-hand-thumbs-up',
-    ];
-
-    public const OBJETS_COULEURS = [
-        'contribution' => 'info',
-        'mecontentement' => 'danger',
-        'reconnaissance' => 'success',
-        'appreciation' => 'primary',
     ];
 
     protected $fillable = [
@@ -89,14 +100,14 @@ class Plainte extends Model
         return $query->whereNull('lu_at');
     }
 
-    public function getObjetLibelleAttribute(): string
+    public function scopeLues(Builder $query): Builder
     {
-        return self::OBJETS[$this->objet] ?? $this->objet;
+        return $query->whereNotNull('lu_at');
     }
 
-    public function getStatutLibelleAttribute(): string
+    public function getObjetLibelleAttribute(): string
     {
-        return self::STATUTS[$this->statut] ?? $this->statut;
+        return self::OBJETS[$this->objet] ?? self::ANCIENS_OBJETS[$this->objet] ?? $this->objet;
     }
 
     public function getPeutEtreContacteAttribute(): bool

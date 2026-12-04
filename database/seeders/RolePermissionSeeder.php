@@ -16,7 +16,7 @@ class RolePermissionSeeder extends Seeder
      */
     private const OBSOLETES = [
         'enregistrer OEV', 'voir demandes', 'valider demandes', 'rejeter demandes',
-        'voir signalements', 'traiter signalements',
+        'voir signalements', 'traiter signalements', 'traiter plaintes',
     ];
 
     public function run(): void
@@ -39,7 +39,6 @@ class RolePermissionSeeder extends Seeder
             P::INTEGRER_OEV,
             // Plaintes et avis des usagers : niveau central
             P::VOIR_PLAINTES,
-            P::TRAITER_PLAINTES,
             // Parrainage : sessions et répertoire des parrains gérés par le niveau central, consultés par tous ;
             // appuis des partenaires enregistrés par le DP (sa province) et le niveau central
             P::VOIR_PARRAINAGE,
@@ -68,7 +67,6 @@ class RolePermissionSeeder extends Seeder
                 P::VOIR_OEV,
                 P::INTEGRER_OEV,
                 P::VOIR_PLAINTES,
-                P::TRAITER_PLAINTES,
                 P::VOIR_PARRAINAGE,
                 P::GERER_SESSIONS_PARRAINAGE,
                 P::GERER_PARRAINS,
@@ -80,7 +78,6 @@ class RolePermissionSeeder extends Seeder
                 P::VOIR_OEV,
                 P::INTEGRER_OEV,
                 P::VOIR_PLAINTES,
-                P::TRAITER_PLAINTES,
                 P::VOIR_PARRAINAGE,
                 P::GERER_SESSIONS_PARRAINAGE,
                 P::GERER_PARRAINS,

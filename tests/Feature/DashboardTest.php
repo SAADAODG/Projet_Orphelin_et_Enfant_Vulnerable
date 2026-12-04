@@ -151,7 +151,7 @@ class DashboardTest extends TestCase
         $this->assertSame(3, $this->totalDossiers($reponse));
         $this->assertSame(1, $this->indicateur($reponse, 'À intégrer'));
         $this->assertSame(2, $this->indicateur($reponse, 'OEV intégrés'));
-        $this->assertSame(0, $this->indicateur($reponse, 'Nouvelles plaintes'));
+        $this->assertSame(0, $this->indicateur($reponse, 'Plaintes non lues'));
         $reponse->assertViewMissing('signalements');
         $this->assertNotNull($reponse->viewData('plaintes'));
         $this->assertEqualsCanonicalizing(['Centre', 'Guiriko'], $reponse->viewData('repartition')->pluck('nom')->all());

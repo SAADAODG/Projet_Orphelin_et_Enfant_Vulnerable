@@ -2437,3 +2437,166 @@ body.public-body {
     animation: none;
   }
 }
+
+/* ===== Page publique « Plainte » ===== */
+.plainte-section {
+  --plainte-rouge: #d6363a;
+  --plainte-rouge-fonce: #b92b2f;
+  background: var(--burkina-surface);
+  padding: 2.5rem 0 3.5rem;
+}
+.plainte-wrap { max-width: 680px; margin: 0 auto; }
+.plainte-entete { text-align: center; margin-bottom: 1.5rem; }
+.plainte-eyebrow {
+  display: inline-block;
+  color: var(--plainte-rouge);
+  background: #fdeeee;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  margin: 0 0 0.75rem;
+}
+.plainte-titre {
+  color: var(--burkina-text);
+  font-weight: 700;
+  font-size: clamp(1.4rem, 2.6vw, 1.85rem);
+  line-height: 1.3;
+  margin-bottom: 0.6rem;
+}
+.plainte-intro {
+  color: var(--burkina-muted);
+  font-size: 0.98rem;
+  line-height: 1.6;
+  margin: 0 auto;
+  max-width: 560px;
+}
+.plainte-form {
+  background: #fff;
+  border: 1px solid var(--burkina-line);
+  border-radius: var(--radius-lg);
+  padding: 1.75rem;
+  box-shadow: 0 8px 24px rgba(18, 35, 28, 0.05);
+}
+.plainte-form .form-label {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--burkina-text);
+  margin-bottom: 0.35rem;
+}
+.plainte-form .form-label .facultatif { font-weight: 400; color: var(--burkina-muted); }
+.plainte-form .form-control,
+.plainte-form .form-select {
+  border: 1px solid #d9e2dc;
+  border-radius: 10px;
+  font-size: 0.95rem;
+  color: var(--burkina-text);
+  padding: 0.6rem 0.85rem;
+}
+.plainte-form textarea.form-control { min-height: 130px; resize: vertical; }
+.plainte-form .form-control::placeholder { color: #9aa69f; }
+.plainte-form .form-control:focus,
+.plainte-form .form-select:focus {
+  border-color: var(--burkina-green);
+  box-shadow: 0 0 0 .2rem rgba(15, 122, 67, .12);
+}
+.plainte-anonymat {
+  background: var(--burkina-surface);
+  border: 1px solid var(--burkina-line);
+  border-radius: var(--radius-md);
+  padding: 0.85rem 1rem;
+}
+.plainte-anonymat .form-check-input:checked {
+  background-color: var(--burkina-green);
+  border-color: var(--burkina-green);
+}
+.plainte-anonymat .aide { font-size: 0.82rem; color: var(--burkina-muted); margin: 0.2rem 0 0; }
+.plainte-pied {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-top: 1px solid var(--burkina-line);
+  padding-top: 1.25rem;
+}
+.plainte-pied .confidentiel { font-size: 0.82rem; color: var(--burkina-muted); margin: 0; }
+.plainte-btn {
+  background: var(--plainte-rouge);
+  color: #fff;
+  border: 0;
+  border-radius: 10px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  padding: 0.65rem 1.4rem;
+}
+.plainte-btn:hover,
+.plainte-btn:focus-visible { background: var(--plainte-rouge-fonce); color: #fff; }
+@media (max-width: 575.98px) {
+  .plainte-form { padding: 1.25rem; }
+  .plainte-btn { width: 100%; }
+}
+
+/* ---------- FAQ de la page d'accueil ---------- */
+.faq-theme {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--burkina-green-deep);
+  margin-bottom: 1rem;
+}
+
+.faq-theme i {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 50%;
+  background: var(--burkina-green-soft);
+  color: var(--burkina-green);
+}
+
+.faq-accordion .accordion-item {
+  border: 1px solid var(--burkina-line);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  margin-bottom: 0.75rem;
+  background: #ffffff;
+}
+
+.faq-accordion .accordion-header {
+  margin: 0;
+}
+
+.faq-accordion .accordion-button {
+  font-weight: 600;
+  font-size: 0.98rem;
+  color: var(--burkina-text);
+  background: #ffffff;
+  box-shadow: none;
+}
+
+.faq-accordion .accordion-button:not(.collapsed) {
+  color: var(--burkina-green-deep);
+  background: var(--burkina-green-soft);
+}
+
+.faq-accordion .accordion-button:focus-visible {
+  outline: 2px solid var(--burkina-green);
+  outline-offset: -2px;
+}
+
+.faq-accordion .accordion-body {
+  color: var(--burkina-muted);
+  line-height: 1.6;
+}
+
+.faq-accordion .accordion-body a {
+  color: var(--burkina-green);
+  font-weight: 600;
+}

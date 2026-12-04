@@ -47,7 +47,7 @@ class DashboardController extends Controller
             ]),
             'oevIntegres' => $this->oevIntegres($perimetre),
             // null : module non accessible à l'utilisateur, le panneau n'est pas affiché
-            'plaintes' => $utilisateur->can(Permissions::VOIR_PLAINTES) ? $this->compter($perimetre->appliquer(Plainte::query()), 'statut') : null,
+            'plaintes' => $utilisateur->can(Permissions::VOIR_PLAINTES) ? collect([Plainte::NON_LUE => $perimetre->appliquer(Plainte::nonLues())->count(), Plainte::LUE => $perimetre->appliquer(Plainte::lues())->count()]) : null,
             'repartition' => $this->repartition($perimetre),
             'evolution' => $this->evolution($perimetre),
             'aTraiter' => $this->aTraiter($utilisateur, $perimetre),
@@ -103,8 +103,8 @@ class DashboardController extends Controller
                     'aide' => 'renvoyés aux DR', 'route' => ['oevs.integration', ['etat' => Oev::ETAT_COMPLEMENT]], 'permission' => Permissions::INTEGRER_OEV],
                 ['libelle' => 'OEV intégrés', 'valeur' => $n(Oev::ETAT_INTEGRE), 'icone' => 'bi-people', 'couleur' => 'success',
                     'aide' => 'enfants pris en charge', 'route' => ['oevs.liste', []], 'permission' => Permissions::VOIR_OEV],
-                ['libelle' => 'Nouvelles plaintes', 'valeur' => $perimetre->appliquer(Plainte::where('statut', Plainte::NOUVELLE))->count(), 'icone' => 'bi-chat-text', 'couleur' => 'danger',
-                    'aide' => 'plaintes et avis à examiner', 'route' => ['admin.plaintes.index', ['statut' => Plainte::NOUVELLE]], 'permission' => Permissions::VOIR_PLAINTES],
+                ['libelle' => 'Plaintes non lues', 'valeur' => $perimetre->appliquer(Plainte::nonLues())->count(), 'icone' => 'bi-chat-text', 'couleur' => 'danger',
+                    'aide' => 'plaintes à lire', 'route' => ['admin.plaintes.index', ['lecture' => Plainte::NON_LUE]], 'permission' => Permissions::VOIR_PLAINTES],
             ],
         };
     }

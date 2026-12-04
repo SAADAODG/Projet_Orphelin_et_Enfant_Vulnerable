@@ -172,13 +172,37 @@ class AccesModulesTest extends TestCase
 
     public function test_les_plaintes_relevent_du_niveau_central(): void
     {
-        $plainte = Plainte::forceCreate(['reference' => Plainte::genererReference(), 'objet' => 'mecontentement', 'description' => 'Retard de paiement', 'statut' => Plainte::NOUVELLE]);
+        $plainte = Plainte::forceCreate(['reference' => Plainte::genererReference(), 'objet' => 'fraude', 'description' => 'On me demande de payer']);
 
         $this->actingAs($this->dpKadiogo)->get(route('admin.plaintes.index'))->assertAccesRefuse();
+        $this->actingAs($this->dpKadiogo)->get(route('admin.plaintes.export', ['format' => 'xlsx']))->assertAccesRefuse();
         $this->actingAs($this->drCentre)->get(route('admin.plaintes.show', $plainte))->assertAccesRefuse();
+        $this->assertNull($plainte->refresh()->lu_at);
 
         $this->actingAs($this->central)->get(route('admin.plaintes.index'))->assertOk()->assertSee($plainte->reference);
-        $this->patch(route('admin.plaintes.statut', $plainte), ['statut' => Plainte::EN_COURS])->assertRedirect();
-        $this->assertSame(Plainte::EN_COURS, $plainte->refresh()->statut);
+        $this->get(route('admin.plaintes.index', ['lecture' => Plainte::LUE]))->assertOk()->assertDontSee($plainte->reference);
+
+        // Une plainte n'est pas traitée : sa première ouverture la marque comme lue
+        $this->get(route('admin.plaintes.show', $plainte))->assertOk();
+        $this->assertNotNull($plainte->refresh()->lu_at);
+        $this->get(route('admin.plaintes.index', ['lecture' => Plainte::NON_LUE]))->assertOk()->assertDontSee($plainte->reference);
+    }
+
+    public function test_les_plaintes_se_filtrent_par_nature_et_s_extraient(): void
+    {
+        $fraude = Plainte::forceCreate(['reference' => Plainte::genererReference(), 'objet' => 'fraude', 'description' => 'On me demande de payer']);
+        $abus = Plainte::forceCreate(['reference' => Plainte::genererReference(), 'objet' => 'abus', 'description' => 'Enfant maltraité']);
+
+        $this->actingAs($this->central)->get(route('admin.plaintes.index', ['objet' => 'fraude']))
+            ->assertOk()->assertSee($fraude->reference)->assertDontSee($abus->reference);
+        $this->get(route('admin.plaintes.index', ['objet' => 'inconnue']))->assertSessionHasErrors('objet');
+
+        $pdf = $this->get(route('admin.plaintes.export', ['format' => 'pdf', 'objet' => 'abus']));
+        $pdf->assertOk();
+        $this->assertStringContainsString('.pdf', $pdf->headers->get('content-disposition'));
+
+        $this->get(route('admin.plaintes.export', ['format' => 'pdf', 'objet' => 'confidentialite']))
+            ->assertRedirect(route('admin.plaintes.index', ['objet' => 'confidentialite']))
+            ->assertSessionHas('error');
     }
 }

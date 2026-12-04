@@ -133,7 +133,7 @@
           <a href="{{ route('public.confidentialite') }}">Confidentialité et données personnelles</a>
           <a href="{{ route('public.cgu') }}">Conditions générales d'utilisation</a>
         </nav>
-        <p class="mb-0">© {{ date('Y') }} Programme Orphelins et Enfants Vulnérables (OEV). Tous droits réservés.</p>
+        <p class="mb-0">© {{ date('Y') }} Programme Orphelins et autres Enfants Vulnérables (OEV). Tous droits réservés.</p>
       </div>
     </div>
   </footer>

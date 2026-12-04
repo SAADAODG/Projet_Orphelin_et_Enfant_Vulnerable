@@ -4,7 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-/** Plaintes et avis des usagers (contribution, mécontentement, reconnaissance, appréciation). */
+/** Plaintes des usagers (fraude, abus, confidentialité, contestation, autre). */
 return new class extends Migration
 {
     public function up(): void

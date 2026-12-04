@@ -37,25 +37,24 @@ class PlainteController extends Controller
         ], [
             'required' => 'Ce champ est obligatoire.',
             'in' => 'Veuillez choisir une option valide.',
-            'objet.required' => 'Choisissez le motif de votre message.',
+            'objet.required' => 'Choisissez la nature de la plainte.',
             'description.min' => 'Merci de vous exprimer en quelques mots (10 caractères minimum).',
             'telephone.regex' => 'Numéro de téléphone invalide.',
             'email' => 'Adresse e-mail invalide.',
             'max' => 'Ce champ est trop long.',
         ]);
 
-        $data['anonyme'] = $request->boolean('anonyme');
+        // Anonyme si demandé explicitement, ou si aucune coordonnée n'est laissée
+        $data['anonyme'] = $request->boolean('anonyme')
+            || (blank($data['nom'] ?? null) && blank($data['telephone'] ?? null) && blank($data['email'] ?? null));
         if ($data['anonyme']) {
             // Anonyme : aucune information personnelle n'est conservée
             $data['nom'] = $data['telephone'] = $data['email'] = null;
         }
 
-        $plainte = Plainte::create($data + ['reference' => Plainte::genererReference()]);
+        Plainte::create($data + ['reference' => Plainte::genererReference()]);
 
-        return redirect()->route('public.plainte.merci')->with([
-            'reference' => $plainte->reference,
-            'contactable' => $plainte->peut_etre_contacte,
-        ]);
+        return redirect()->route('public.plainte.merci')->with('plainte_envoyee', true);
     }
 
     /**
@@ -63,13 +62,10 @@ class PlainteController extends Controller
      */
     public function merci(): View|RedirectResponse
     {
-        if (! session('reference')) {
+        if (! session('plainte_envoyee')) {
             return redirect()->route('public.plainte');
         }
 
-        return view('public.plainte-merci', [
-            'reference' => session('reference'),
-            'contactable' => session('contactable'),
-        ]);
+        return view('public.plainte-merci');
     }
 }
