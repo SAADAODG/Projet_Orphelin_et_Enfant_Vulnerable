@@ -1,0 +1,30 @@
+// Données fictives d'un dossier de démonstration (aucune personne réelle).
+module.exports = {
+  salimata: {
+    nom: 'KABORE', prenom: 'Salimata', sexe: 'F', date_naissance: '2014-09-02', nationalite: 'Burkinabè',
+    a_acte_naissance: '1', numero_acte_naissance: '1245/2014', groupe_population: 'communaute', quartier: 'Secteur 3',
+    mere_nom: 'KABORE', mere_prenoms: 'Awa', mere_vivante: 'non', mere_date_deces: '2023-03-10', mere_deces_confirme: '1',
+    pere_nom: 'KABORE', pere_prenoms: 'Issa', pere_vivant: 'oui',
+    tuteur_lien: 'grand_parent', nom_tuteur: 'KABORE', prenom_tuteur: 'Mariam', contact_tuteur: '70 45 12 89', tuteur_sexe: 'F',
+    tuteur_a_cnib: '1', tuteur_cnib: 'B12345678', tuteur_pret_continuer: '1',
+    lieu_de_vie: 'famille_elargie', handicap: '0', maladie_chronique: '0',
+    source_revenu: 'aide_famille', niveau_revenu: 'faible', logement: 'location',
+    date_identification: '2026-11-20', identifie_par: 'travailleur_social', niveau_priorite: 'eleve',
+    gestionnaire_fonction: 'Travailleur social, direction provinciale', gestionnaire_contact: '76 22 10 05',
+    situation_scolaire: 'scolarise', systeme_educatif: 'classique', niveau_etude: 'primaire',
+    classe_precedente: 'CM1', moyenne_annuelle: '6.25', appreciation: 'admis', classe: 'CM2', type_etablissement: 'public', frais_scolarite: '15000',
+  },
+  boukary: {
+    nom: 'SAWADOGO', prenom: 'Boukary', sexe: 'M', date_naissance: '2012-01-15', nationalite: 'Burkinabè',
+    a_acte_naissance: '0', groupe_population: 'pdi', quartier: 'Site de Kombori',
+    mere_nom: 'SAWADOGO', mere_prenoms: 'Rasmata', mere_vivante: 'non', mere_date_deces: '2021-08-02', mere_deces_confirme: '1',
+    pere_nom: 'SAWADOGO', pere_prenoms: 'Adama', pere_vivant: 'non', pere_date_deces: '2022-11-19', pere_deces_confirme: '1',
+    tuteur_lien: 'oncle_tante', nom_tuteur: 'SAWADOGO', prenom_tuteur: 'Hamidou', contact_tuteur: '71 08 33 47', tuteur_sexe: 'M',
+    tuteur_a_cnib: '0', tuteur_pret_continuer: '1',
+    lieu_de_vie: 'famille_elargie', handicap: '0', maladie_chronique: '0',
+    source_revenu: 'aide_famille', niveau_revenu: 'faible', logement: 'site_deplaces',
+    date_identification: '2026-11-25', identifie_par: 'institution', niveau_priorite: 'eleve',
+    gestionnaire_fonction: 'Travailleur social, direction provinciale', gestionnaire_contact: '76 22 10 05',
+    situation_scolaire: 'descolarise', raison_non_scolarisation: 'insecurite', souhait_avenir: 'ecole',
+  },
+};

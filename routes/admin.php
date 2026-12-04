@@ -6,6 +6,7 @@ use App\Http\Controllers\AppuiPartenaireController;
 use App\Http\Controllers\CircuitOevController;
 use App\Http\Controllers\CommuneController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DocumentationController;
 use App\Http\Controllers\DesactivationOevController;
 use App\Http\Controllers\EcoleController;
 use App\Http\Controllers\ExtractionController;
@@ -40,6 +41,19 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::get('/dashboard', DashboardController::class)->name('dashboard');
+
+// Documentation interne (charte d'utilisation, fiche de traitement) : tout utilisateur connecté
+Route::get('/documentation', [DocumentationController::class, 'index'])->name('documentation.index');
+Route::get('/documentation/mon-guide', [DocumentationController::class, 'monGuide'])->name('documentation.mon-guide');
+Route::get('/documentation/{document}/pdf', [DocumentationController::class, 'pdf'])
+    ->whereIn('document', array_keys(DocumentationController::DOCUMENTS))
+    ->name('documentation.pdf');
+Route::get('/documentation/captures/{fichier}', [DocumentationController::class, 'capture'])
+    ->where('fichier', '[a-z0-9-]+\.(jpg|png)')
+    ->name('documentation.capture');
+Route::get('/documentation/{document}', [DocumentationController::class, 'show'])
+    ->whereIn('document', array_keys(DocumentationController::DOCUMENTS))
+    ->name('documentation.show');
 
 // Module « Gestion de plainte » : niveau central
 Route::middleware('can:' . Permissions::VOIR_PLAINTES)->group(function () {
