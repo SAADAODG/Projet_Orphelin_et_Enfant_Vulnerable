@@ -63,7 +63,7 @@
             </a>
           </li>
           <li class="nav-item">
-            <a class="public-nav-link {{ request()->routeIs('public.faq') ? 'active' : '' }}" href="{{ route('public.faq') }}">
+            <a class="public-nav-link" href="{{ route('public.home') }}#faq">
               <i class="bi bi-question-circle"></i> Questions fréquentes
             </a>
           </li>

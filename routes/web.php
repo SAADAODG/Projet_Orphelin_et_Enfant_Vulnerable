@@ -26,8 +26,9 @@ Route::get('/a-propos', function () {
     return view('public.about');
 })->name('public.about');
 
-// Questions fréquentes et pages légales : contenu tiré de docs/public/
-Route::get('/questions-frequentes', [PageLegaleController::class, 'faq'])->name('public.faq');
+// Questions fréquentes : section FAQ de la page d'accueil (config/accueil.php) ; l'ancienne page y renvoie
+Route::get('/questions-frequentes', fn () => redirect()->to(route('public.home') . '#faq', 301))->name('public.faq');
+// Pages légales : contenu tiré de docs/public/
 Route::get('/confidentialite', [PageLegaleController::class, 'confidentialite'])->name('public.confidentialite');
 Route::get('/cgu', [PageLegaleController::class, 'cgu'])->name('public.cgu');
 Route::get('/mentions-legales', [PageLegaleController::class, 'mentionsLegales'])->name('public.mentions-legales');

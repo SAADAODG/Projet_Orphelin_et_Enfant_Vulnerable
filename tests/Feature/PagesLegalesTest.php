@@ -29,19 +29,19 @@ class PagesLegalesTest extends TestCase
         }
     }
 
-    public function test_la_faq_deplie_les_questions_et_suit_l_age_limite_parametre(): void
+    public function test_la_faq_est_sur_l_accueil_et_suit_l_age_limite_parametre(): void
     {
         ParametreOev::enregistrer(ParametreOev::AGE_LIMITE, 17);
 
-        $reponse = $this->get(route('public.faq'))->assertOk()
-            ->assertSee('Le parcours d')
+        $this->get(route('public.home'))->assertOk()
+            ->assertSee('id="faq"', false)
+            ->assertSee('Qu’est-ce qu’un OEV ?', false)
             ->assertSee('accordion-button', false)
-            ->assertSee('Quels documents faut-il fournir ?', false)
-            ->assertSee('<strong>17 ans</strong>', false)
-            ->assertDontSee('{age_limite}', false);
+            ->assertSee('jusqu’à 17 ans', false)
+            ->assertDontSee(':age', false);
 
-        // Les commentaires d'édition du fichier ne sont jamais publiés.
-        $reponse->assertDontSee('Mise en forme', false);
+        // L'ancienne page « Questions fréquentes » renvoie vers la FAQ de l'accueil
+        $this->get('/questions-frequentes')->assertRedirect(route('public.home') . '#faq');
     }
 
     public function test_les_pages_publiques_ne_decrivent_pas_l_espace_agents(): void

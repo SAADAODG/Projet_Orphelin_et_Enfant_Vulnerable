@@ -103,7 +103,7 @@
         </div>
 
         <p class="text-center mt-4 mb-0">
-          <a href="{{ route('public.faq') }}" class="btn btn-outline-primary px-4">Toutes les questions fréquentes</a>
+          <a href="{{ route('public.home') }}#faq" class="btn btn-outline-primary px-4">Toutes les questions fréquentes</a>
         </p>
       </div>
     </div>

@@ -2,23 +2,17 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\ParametreOev;
 use App\Support\DocumentMarkdown;
 use Illuminate\Contracts\View\View;
 
 /**
- * Pages d'information du portail public : FAQ, confidentialité, CGU, mentions légales.
- * Source unique : les fichiers Markdown de docs/public/.
+ * Pages légales du portail public : confidentialité, CGU, mentions légales.
+ * Source unique : les fichiers Markdown de docs/public/. La FAQ est sur la page d'accueil (config/accueil.php).
  */
 class PageLegaleController extends Controller
 {
     /** @var array<string, array{fichier: string, titre: string, resume: string}> */
     public const PAGES = [
-        'public.faq' => [
-            'fichier' => 'faq.md',
-            'titre' => 'Questions fréquentes',
-            'resume' => 'Le parcours d’un dossier, les bénéficiaires, les appuis et les démarches du programme OEV.',
-        ],
         'public.confidentialite' => [
             'fichier' => 'politique-confidentialite.md',
             'titre' => 'Politique de confidentialité et de protection des données personnelles',
@@ -36,16 +30,8 @@ class PageLegaleController extends Controller
         ],
     ];
 
-    /** Pages légales affichées en pied de page (la FAQ est dans le menu). */
+    /** Pages légales affichées en pied de page. */
     public const PAGES_LEGALES = ['public.mentions-legales', 'public.confidentialite', 'public.cgu'];
-
-    public function faq(): View
-    {
-        return view('public.faq', [
-            'page' => self::PAGES['public.faq'],
-            'sections' => $this->document('public.faq')->sections(),
-        ]);
-    }
 
     public function confidentialite(): View
     {
@@ -76,12 +62,6 @@ class PageLegaleController extends Controller
             'public/'.self::PAGES[$route]['fichier'],
             // Les liens entre fichiers .md pointent vers les pages du site.
             collect(self::PAGES)->mapWithKeys(fn ($page, $nom) => [$page['fichier'] => route($nom)])->all(),
-            // Âges limites (Paramètres > Âge des OEV) : seule la FAQ les cite ; les pages légales
-            // ne dépendent ainsi d'aucune table métier.
-            $route === 'public.faq' ? [
-                'age_limite' => ParametreOev::ageLimite(),
-                'age_limite_handicap' => ParametreOev::ageLimite(true),
-            ] : [],
         );
     }
 }
