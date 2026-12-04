@@ -44,6 +44,10 @@ Route::get('/dashboard', DashboardController::class)->name('dashboard');
 
 // Documentation interne (charte d'utilisation, fiche de traitement) : tout utilisateur connecté
 Route::get('/documentation', [DocumentationController::class, 'index'])->name('documentation.index');
+Route::get('/documentation/mon-guide', [DocumentationController::class, 'monGuide'])->name('documentation.mon-guide');
+Route::get('/documentation/{document}/pdf', [DocumentationController::class, 'pdf'])
+    ->whereIn('document', array_keys(DocumentationController::DOCUMENTS))
+    ->name('documentation.pdf');
 Route::get('/documentation/captures/{fichier}', [DocumentationController::class, 'capture'])
     ->where('fichier', '[a-z0-9-]+\.(jpg|png)')
     ->name('documentation.capture');

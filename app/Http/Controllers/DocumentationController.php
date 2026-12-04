@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\User;
 use App\Support\DocumentMarkdown;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
@@ -15,6 +17,9 @@ class DocumentationController extends Controller
 {
     /** Dossier des captures d'écran des guides (servies par une route authentifiée, jamais depuis public/). */
     private const CAPTURES = 'docs/interne/guides/captures';
+
+    /** Dossier des PDF des documents (un par clé de DOCUMENTS). */
+    private const PDF = 'docs/interne/guides/pdf';
 
     /**
      * @var array<string, array{fichier: string, titre: string, resume: string, icone: string, groupe: string, roles?: list<string>}>
@@ -75,11 +80,37 @@ class DocumentationController extends Controller
         ],
     ];
 
+    /**
+     * Guides du profil de l'utilisateur (selon ses rôles), dans l'ordre de DOCUMENTS.
+     *
+     * @return list<string>
+     */
+    public static function guidesPour(?User $utilisateur): array
+    {
+        $roles = $utilisateur?->getRoleNames()->all() ?? [];
+
+        return collect(self::DOCUMENTS)
+            ->filter(fn ($doc) => array_intersect($doc['roles'] ?? [], $roles) !== [])
+            ->keys()->values()->all();
+    }
+
+    /** « Mon guide utilisateur » (menu du compte) : le guide du profil, sinon la prise en main. */
+    public function monGuide(Request $request): RedirectResponse
+    {
+        $guide = self::guidesPour($request->user())[0] ?? 'guide-prise-en-main';
+
+        // ?format=pdf : téléchargement direct (menu du compte), si le PDF a été généré
+        if ($request->query('format') === 'pdf' && self::cheminPdf($guide) !== null) {
+            return redirect()->route('documentation.pdf', $guide);
+        }
+
+        return redirect()->route('documentation.show', $guide);
+    }
+
     public function index(Request $request): View
     {
-        $roles = $request->user()->getRoleNames()->all();
         // Le guide du profil de l'utilisateur est mis en avant
-        $pourMoi = collect(self::DOCUMENTS)->filter(fn ($doc) => array_intersect($doc['roles'] ?? [], $roles) !== [])->keys()->all();
+        $pourMoi = self::guidesPour($request->user());
 
         return view('documentation.index', [
             'documents' => self::DOCUMENTS,
@@ -98,12 +129,36 @@ class DocumentationController extends Controller
         return view('documentation.show', [
             'cle' => $document,
             'document' => self::DOCUMENTS[$document],
+            'pdfDisponible' => self::cheminPdf($document) !== null,
             'contenu' => (new DocumentMarkdown(
                 'interne/'.self::DOCUMENTS[$document]['fichier'],
                 $liens,
                 [],
                 url('admin/documentation/captures'),
             ))->html(),
+        ]);
+    }
+
+    /** PDF d'un document (généré par scripts/guides/pdf.js), ou null s'il n'existe pas. */
+    public static function cheminPdf(string $document): ?string
+    {
+        $chemin = base_path(self::PDF.'/'.$document.'.pdf');
+
+        return isset(self::DOCUMENTS[$document]) && is_file($chemin) ? $chemin : null;
+    }
+
+    /** Téléchargement du PDF d'un guide ou d'un document de référence. */
+    public function pdf(string $document): BinaryFileResponse
+    {
+        $chemin = self::cheminPdf($document);
+        abort_unless($chemin !== null, 404);
+
+        $nom = 'OEV - '.str_replace(['’', '/'], ["'", '-'], self::DOCUMENTS[$document]['titre']).'.pdf';
+
+        return response()->download($chemin, $nom, [
+            'Content-Type' => 'application/pdf',
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
         ]);
     }
 

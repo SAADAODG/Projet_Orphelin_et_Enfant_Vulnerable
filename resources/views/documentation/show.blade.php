@@ -17,6 +17,13 @@
         <p class="text-muted mb-0">{{ $document['resume'] }}</p>
       </div>
     </div>
+    @if ($pdfDisponible)
+      <div class="document-actions">
+        <a class="btn btn-primary" href="{{ route('documentation.pdf', $cle) }}">
+          <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i> Télécharger en PDF
+        </a>
+      </div>
+    @endif
   </div>
 
   {{-- Contenu : docs/interne/, converti par App\Support\DocumentMarkdown (HTML brut retiré). --}}

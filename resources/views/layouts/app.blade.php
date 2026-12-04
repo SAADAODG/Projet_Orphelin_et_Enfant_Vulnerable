@@ -244,6 +244,10 @@
                 <li><a class="dropdown-item" href="{{ route('profile') }}">Profil</a></li>
                 <li><a class="dropdown-item" href="{{ route('settings') }}">Paramètres du compte</a></li>
                 <li><hr class="dropdown-divider"></li>
+                <li><a class="dropdown-item" href="{{ route('documentation.mon-guide') }}"><i class="bi bi-question-circle me-2" aria-hidden="true"></i>Mon guide utilisateur</a></li>
+                <li><a class="dropdown-item" href="{{ route('documentation.mon-guide', ['format' => 'pdf']) }}"><i class="bi bi-file-earmark-pdf me-2" aria-hidden="true"></i>Télécharger mon guide (PDF)</a></li>
+                <li><a class="dropdown-item" href="{{ route('documentation.index') }}"><i class="bi bi-book me-2" aria-hidden="true"></i>Documentation</a></li>
+                <li><hr class="dropdown-divider"></li>
                 <li>
                   <form action="{{ route('logout') }}" method="POST">
                     @csrf

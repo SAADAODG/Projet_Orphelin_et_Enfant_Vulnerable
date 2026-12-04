@@ -140,6 +140,71 @@ class PagesLegalesTest extends TestCase
         $this->assertMatchesRegularExpression('/Votre guide<\/span>\s*<h3[^>]*>.*Guide du directeur provincial/s', $html);
     }
 
+    public function test_mon_guide_ouvre_le_guide_du_profil_depuis_le_menu_du_compte(): void
+    {
+        $this->seed(\Database\Seeders\RolePermissionSeeder::class);
+        $attendus = [
+            'DP' => 'guide-dp', 'DR' => 'guide-dr', 'agent DGFE' => 'guide-dgfe',
+            'responsable DGFE' => 'guide-dgfe', 'administrateur' => 'guide-administrateur', 'superAdmin' => 'guide-administrateur',
+        ];
+
+        foreach ($attendus as $role => $guide) {
+            $utilisateur = User::factory()->create();
+            $utilisateur->assignRole($role);
+
+            $this->actingAs($utilisateur)->get(route('documentation.mon-guide'))
+                ->assertRedirect(route('documentation.show', $guide));
+        }
+
+        // Sans rôle reconnu : la prise en main
+        $this->actingAs(User::factory()->create())->get(route('documentation.mon-guide'))
+            ->assertRedirect(route('documentation.show', 'guide-prise-en-main'));
+
+        // Le lien figure dans le menu du compte
+        $this->actingAs($utilisateur)->get(route('dashboard'))
+            ->assertSee(route('documentation.mon-guide'), false)
+            ->assertSee('Mon guide utilisateur');
+    }
+
+    public function test_chaque_document_a_un_pdf_a_jour_telechargeable_apres_connexion(): void
+    {
+        $agent = User::factory()->create();
+
+        foreach (DocumentationController::DOCUMENTS as $cle => $document) {
+            $pdf = base_path("docs/interne/guides/pdf/{$cle}.pdf");
+            $this->assertFileExists($pdf, "PDF manquant pour {$cle} : lancer node scripts/guides/pdf.js");
+            // Un guide modifié après la génération de son PDF : le PDF est périmé
+            $source = base_path('docs/interne/'.$document['fichier']);
+            $this->assertGreaterThanOrEqual(
+                filemtime($source) - 60,
+                filemtime($pdf),
+                "PDF périmé pour {$cle} : relancer node scripts/guides/pdf.js",
+            );
+
+            $this->actingAs($agent)->get(route('documentation.show', $cle))
+                ->assertOk()
+                ->assertSee(route('documentation.pdf', $cle), false);
+
+            $reponse = $this->actingAs($agent)->get(route('documentation.pdf', $cle));
+            $reponse->assertOk()->assertHeader('Content-Type', 'application/pdf');
+            $this->assertStringStartsWith('%PDF', file_get_contents($reponse->baseResponse->getFile()->getPathname()));
+        }
+    }
+
+    public function test_le_pdf_n_est_pas_accessible_sans_connexion_et_le_menu_le_propose(): void
+    {
+        $this->get('/admin/documentation/guide-dp/pdf')->assertRedirect(route('login'));
+
+        $this->seed(\Database\Seeders\RolePermissionSeeder::class);
+        $dr = User::factory()->create();
+        $dr->assignRole('DR');
+
+        $this->actingAs($dr)->get(route('documentation.mon-guide', ['format' => 'pdf']))
+            ->assertRedirect(route('documentation.pdf', 'guide-dr'));
+        $this->actingAs($dr)->get(route('dashboard'))
+            ->assertSee('Télécharger mon guide (PDF)');
+    }
+
     public function test_le_contenu_markdown_ne_peut_pas_injecter_de_html(): void
     {
         $fichier = 'interne/_test-injection.md';

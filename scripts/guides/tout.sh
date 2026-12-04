@@ -11,8 +11,10 @@ if [ "$BASE_GUIDE" = "oev" ]; then echo "Refusé : la base « oev » n'est pas u
 (cd "$RACINE" && DB_DATABASE="$BASE_GUIDE" php artisan migrate:fresh --seed --force >/dev/null && echo "Base $BASE_GUIDE réinitialisée")
 rm -f "$RACINE"/docs/interne/guides/captures/*.jpg
 cd "$ICI"
-for phase in phase1-commun-dp phase2-circuit phase3a-parrains-session phase3b-selection phase3c-paiement-appuis-suivi phase4-5 phase4b-desactivation; do
+for phase in phase1-commun-dp phase2-circuit phase3a-parrains-session phase3b-selection phase3c-paiement-appuis-suivi phase4-5 phase4b-desactivation phase6-complements; do
   echo "== $phase"
   node "$phase.js"
 done
 ls "$RACINE"/docs/interne/guides/captures | wc -l
+echo "== PDF des guides"
+node pdf.js

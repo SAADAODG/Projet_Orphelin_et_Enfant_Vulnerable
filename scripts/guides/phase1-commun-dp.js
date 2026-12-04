@@ -87,7 +87,7 @@ async function constituer(page, valeurs, pieces, { captures }) {
   });
   await page.click('.profile-button');
   await page.waitForTimeout(300);
-  await capturer(page, 'commun-04-menu-compte', { sansDefilement: true, reperes: [{ sel: '.profile-button + .dropdown-menu, .dropdown-menu.show', n: 1 }] });
+  await capturer(page, 'commun-04-menu-compte', { sansDefilement: true, reperes: [{ sel: '.dropdown-menu.show a:has-text("Mon guide utilisateur")', n: 1 }] });
   await page.goto(BASE + '/admin/settings');
   await capturer(page, 'commun-05-mot-de-passe', { sansDefilement: true, reperes: [{ sel: '#currentPassword', n: 1 }, { sel: '#newPassword', n: 2 }, { sel: '#passwordConfirmation', n: 3 }] });
   await page.goto(BASE + '/admin/documentation');

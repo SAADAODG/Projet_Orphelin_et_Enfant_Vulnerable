@@ -7,6 +7,17 @@ Guide commun à tous les profils. Version 1.0 – 4 décembre 2026
 
 ---
 
+## Ce que ce guide couvre
+
+| Fonctionnalité | Section |
+|---|---|
+| Se connecter, mot de passe oublié | 1 |
+| Se repérer : menu, recherche, mode sombre | 2 |
+| Modifier son profil, changer son mot de passe, ouvrir son guide | 3 |
+| Trouver un OEV, consulter les OEV sortants | 4 |
+| Filtrer les dossiers et les extraire (PDF ou Excel) | 5 |
+| Documentation | 6 |
+
 ## 1. Se connecter
 
 1. Ouvrez la plateforme dans votre navigateur (Chrome, Edge ou Firefox récents).
@@ -55,7 +66,21 @@ Cliquez sur votre nom en haut à droite pour ouvrir le menu du compte.
 
 - **Profil** : votre nom et votre adresse électronique.
 - **Paramètres du compte** : changement du mot de passe.
+- **Mon guide utilisateur** (repère 1) : ouvre directement le guide de votre profil (DP, DR,
+  niveau central ou administrateur).
+- **Documentation** : tous les guides, la charte d'utilisation et la fiche de traitement.
 - **Déconnexion** : à faire systématiquement en quittant votre poste, surtout s'il est partagé.
+
+### Modifier son profil
+
+Menu du compte → **Profil** : corrigez votre **nom complet** (repère 1) ou votre **adresse
+électronique** (repère 2), puis **Enregistrer**. L'adresse électronique sert à la connexion et à
+la réinitialisation du mot de passe : elle doit rester une adresse professionnelle valide.
+
+![Mon profil](captures/commun-07-profil.jpg)
+
+Votre rôle et votre zone (région, province) ne se modifient pas ici : demandez-le à
+l'administrateur.
 
 ### Changer son mot de passe
 
@@ -80,18 +105,57 @@ chaque fois que vous pensez qu'il a pu être vu.
 
 Cliquez sur une ligne pour ouvrir la **fiche** complète de l'enfant.
 
+### OEV sortants
+
+L'onglet **OEV sortants** (repère 1) de la Liste des OEV présente :
+
+- **Désactivés** : les OEV qui ne bénéficient plus d'aucune aide, avec le motif (décès,
+  majorité, sortie de la vulnérabilité, perdu de vue…) et la date ;
+- **Demandes en attente** : les demandes de désactivation pas encore décidées par le niveau
+  central.
+
+Un filtre par motif et une recherche par code ou nom sont disponibles.
+
+![OEV sortants](captures/commun-14-oev-sortants.jpg)
+
 ## 5. Filtrer et extraire
 
 Le module **Filtrage et extraction** (rubrique Contrôle) permet de compter et d'extraire les
 dossiers de votre zone selon de nombreux critères (sexe, âge, statut, scolarité, handicap,
 localité…).
 
-1. Saisissez une recherche libre ou cliquez sur **Critères** pour choisir des filtres, puis
-   **Filtrer**.
-2. Les compteurs (filles, garçons, orphelins, scolarisés, handicap) se mettent à jour.
-3. Cliquez sur **Extraire** pour télécharger la liste.
-
 ![Filtrage et extraction](captures/commun-11-extraction.jpg)
+
+### Filtrer
+
+1. Saisissez une **recherche libre** (code OEV, n° de dossier, nom, parent, tuteur…) et choisissez
+   l'ordre de tri.
+2. Cliquez sur **Critères** (repère 1) pour afficher tous les filtres, regroupés en blocs :
+   - **Localité** : région, province, commune ;
+   - **Dossier** : état du dossier, statut OEV, période (date d'intégration, de soumission…) ;
+   - **Enfant** : sexe, âge minimum et maximum, groupe de population, acte de naissance, lieu de
+     vie, vulnérabilité, handicap et type, maladie ;
+   - **Parents, tuteur et ménage** : parents vivants, qui s'occupe de l'enfant, CNIB du tuteur,
+     revenus, logement ;
+   - **Scolarité et formation** : situation scolaire, niveau, classe, système éducatif,
+     établissement, appréciation, performances, formation professionnelle ;
+   - **Identification du cas** : qui a identifié l'enfant, niveau de priorité.
+3. Cliquez sur **Appliquer les filtres** (repère 2). **Réinitialiser** efface tous les filtres.
+
+![Critères de filtrage](captures/commun-12-extraction-criteres.jpg)
+
+Les compteurs (dossiers trouvés, filles, garçons, orphelins, scolarisés, handicap) et la liste se
+mettent à jour.
+
+### Extraire
+
+1. Cliquez sur **Extraire (N)** : N est le nombre de dossiers filtrés.
+2. Cochez les **données à inclure**, bloc par bloc ou avec **Tout cocher** (repère 1). Ne prenez
+   que ce qui est nécessaire.
+3. Choisissez le format : **PDF** (repère 2) pour imprimer ou diffuser une liste, **Excel**
+   (repère 3) pour la retravailler.
+
+![Choix des données à extraire](captures/commun-13-extraction-export.jpg)
 
 > Chaque extraction est **enregistrée dans le journal d'audit** (auteur, date, nombre de
 > dossiers). Un fichier extrait contient des données d'enfants : conservez-le sur un poste
@@ -100,7 +164,7 @@ localité…).
 
 ## 6. Documentation
 
-La rubrique **Documentation** (menu latéral) rassemble les guides de chaque profil, la charte
+La rubrique **Documentation** (menu latéral ou menu du compte) rassemble les guides de chaque profil, la charte
 d'utilisation et la fiche de traitement des données. Le guide de votre profil y est signalé par
 la mention « Votre guide ».
 

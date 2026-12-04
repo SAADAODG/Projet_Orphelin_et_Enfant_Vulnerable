@@ -27,6 +27,21 @@ Vous ne voyez que les dossiers et les OEV de **votre province**.
 | **Intégré (OEV)** | — | L'enfant devient OEV et reçoit son **code OEV** (ex. OEV-2026-0101). |
 | **Rejeté** | — | Décision définitive, avec motif : le dossier est clos. |
 
+### Tout ce que vous pouvez faire
+
+| Fonctionnalité | Menu | Section |
+|---|---|---|
+| Suivre votre activité | Tableau de bord | 1 |
+| Constituer un dossier (6 étapes) et joindre les pièces | Constituer dossier enfant | 2 |
+| Soumettre un dossier au DR, supprimer un dossier en constitution | Constituer dossier enfant | 3 |
+| Corriger un dossier non conforme | Constituer dossier enfant | 4 |
+| Consulter les dossiers intégrés de votre province | Constituer dossier enfant → Dossiers intégrés | 4 bis |
+| Enregistrer, modifier ou importer (Excel) les appuis des partenaires | Parrains → Appuis enregistrés | 5 |
+| Renseigner le suivi de fin d'année des parrainés | Suivi des parrainés | 6 |
+| Demander la désactivation d'un OEV | Liste des OEV → fiche | 7 |
+| Consulter sessions, parrains, pilotage ; extraire la liste d'un parrain | Sessions, Parrains, Pilotage | 8 |
+| Filtrer et extraire les dossiers, consulter les OEV sortants | Filtrage et extraction, Liste des OEV | [Prise en main](00-prise-en-main.md) |
+
 ## 1. Votre tableau de bord
 
 Les quatre cartes du haut indiquent ce qui vous attend : dossiers **en constitution**, dossiers
@@ -170,6 +185,14 @@ Le dossier repart chez le DR.
 
 ![Dossier soumis à nouveau](captures/dp-16-resoumis.jpg)
 
+## 4 bis. Consulter les dossiers intégrés
+
+L'onglet **Dossiers intégrés** (repère 1) du menu *Constituer dossier enfant* liste les enfants
+de votre province devenus OEV, avec leur code. Ils ne sont plus modifiables par vous : toute
+évolution (changement d'école, de tuteur…) se signale au niveau central.
+
+![Dossiers intégrés](captures/dp-17-dossiers-integres.jpg)
+
 ## 5. Enregistrer l'appui d'un partenaire
 
 Quand un parrain ou un partenaire appuie directement un OEV de votre province (kit scolaire, vélo,
@@ -195,8 +218,27 @@ frais de formation…), enregistrez-le : cela évite les doublons d'appui et ali
 > Un OEV ne peut recevoir qu'**un appui de même nature par année**. Si un deuxième est justifié,
 > la plateforme vous demande de le confirmer et d'en indiquer le motif.
 >
-> Pour de nombreux appuis, utilisez **Importer (Excel)** : téléchargez le modèle, remplissez-le,
-> puis importez-le. Chaque ligne est contrôlée ; les lignes refusées sont listées avec leur motif.
+**Modifier un appui** : dans la liste des appuis enregistrés, cliquez sur le crayon de la ligne
+(parrain, nature, montant, période, observations). L'enfant appuyé ne peut pas être changé, et un
+appui ne peut pas être supprimé. Vérifiez donc l'enfant avant d'enregistrer ; en cas d'erreur,
+indiquez-la dans les observations de l'appui et prévenez le niveau central.
+
+### Importer plusieurs appuis (Excel)
+
+Pour de nombreux appuis, cliquez sur **Importer (Excel)** dans *Appuis enregistrés* :
+
+1. Téléchargez le **Modèle Excel** (repère 1). Il contient la feuille « Appuis » à remplir à partir
+   de la ligne 3, et la liste des parrains actifs et des natures d'appui avec leurs codes.
+2. Remplissez une ligne par appui. L'OEV est désigné par son **code** (ex. OEV-2026-0001) ; il doit
+   être intégré et dans votre province.
+3. Choisissez le fichier rempli (repère 2), puis cliquez sur **Importer** (repère 3).
+
+![Import des appuis](captures/dp-28-import-appuis.jpg)
+
+Chaque ligne est contrôlée comme une saisie à l'écran. Les lignes valides sont enregistrées ; les
+autres sont listées dans un **rapport**, avec le motif du refus : corrigez-les et importez-les à
+nouveau. Un deuxième appui de même nature la même année est refusé, sauf si la colonne
+« motif_doublon » est renseignée.
 
 Le parrain doit déjà exister dans le répertoire, tenu par le niveau central. S'il manque,
 demandez sa création à la DGFE.
@@ -247,11 +289,21 @@ vous est affiché.
 
 ## 8. Pilotage et sessions
 
-- **Pilotage** : tableau de bord et extractions du parrainage pour votre province.
-- **Sessions** et **Parrains** : consultation des sessions de parrainage et du répertoire des
-  parrains (gérés par le niveau central).
+- **Sessions** : consultation des sessions de parrainage et de la sélection des OEV de votre
+  province (la sélection est faite par le niveau central).
+- **Parrains** : consultation du répertoire des parrains et de leurs engagements (tenu par le
+  niveau central).
+- **Pilotage** → **Tableau de bord** : budget, couverture, profil des OEV appuyés (âge, cycle,
+  vulnérabilités), partenaires et résultats scolaires, pour votre province ; filtrable par année,
+  session, type d'appui et sexe.
 
 ![Pilotage du parrainage](captures/dp-27-pilotage.jpg)
+
+- **Pilotage** → **Extractions** → **Liste pour un parrain** : choisissez un parrain (repère 1)
+  pour télécharger la liste des OEV de votre province qu'il appuie, par exemple pour lui rendre
+  compte. L'extraction est tracée dans le journal d'audit.
+
+![Liste pour un parrain](captures/dp-29-pilotage-extractions.jpg)
 
 ## Questions fréquentes
 

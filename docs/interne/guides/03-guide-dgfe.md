@@ -22,6 +22,23 @@ Le **responsable DGFE** dispose en plus de la consultation des comptes utilisate
 
 ![Tableau de bord du niveau central](captures/dgfe-00-tableau-de-bord.jpg)
 
+### Tout ce que vous pouvez faire
+
+| Fonctionnalité | Menu | Section |
+|---|---|---|
+| Intégrer un OEV, demander un complément, rejeter | Intégration des OEV | 1 |
+| Créer, modifier, désactiver ou supprimer un parrain ; gérer ses engagements et conventions | Parrains → Répertoire | 2 |
+| Enregistrer, modifier ou importer les appuis des partenaires (tout le pays) | Parrains → Appuis enregistrés | 2 |
+| Créer, modifier ou supprimer une session ; session de rattrapage | Sessions | 3.1 |
+| Répartir les quotas régionaux | Sessions → Quotas | 3.2 |
+| Sélectionner les OEV, ajuster les frais, retirer un OEV, valider la liste définitive | Sessions → Sélection des OEV | 3.3 |
+| Passer en paiement, enregistrer ou annuler la réception des fonds, exporter, clôturer | Sessions → Paiement | 3.4 à 3.6 |
+| Renseigner le suivi de fin d'année ; piloter et extraire | Suivi des parrainés, Pilotage | 3.7 |
+| Traiter les plaintes | Gestion de plainte | 4 |
+| Décider des désactivations, désactiver ou réactiver un OEV | Liste des OEV → OEV sortants | 5 |
+| Consulter les comptes utilisateurs (responsable DGFE) | Gestion utilisateur | 6 |
+| Filtrer et extraire les dossiers | Filtrage et extraction | [Prise en main](00-prise-en-main.md) |
+
 ## 1. Intégrer les OEV
 
 Menu **Intégration des OEV** : les dossiers validés par les DR attendent votre décision. Cliquez
@@ -83,9 +100,31 @@ image, 5 Mo au plus).
 
 ![Fiche du parrain](captures/dgfe-12-fiche-parrain.jpg)
 
+### Gérer un parrain
+
+La fiche d'un parrain présente ses coordonnées, ses appuis par année et ses engagements.
+
+![Fiche d'un parrain](captures/dgfe-36-fiche-parrain-actions.jpg)
+
+| Repère | Action |
+|---|---|
+| 1 | **Modifier** : coordonnées, type, et l'interrupteur **Parrain actif**. |
+| 2 | **Ses appuis** : liste des appuis enregistrés pour ce parrain. |
+| 3 | **Convention** : télécharger la convention jointe à l'engagement. |
+| 4 | **Supprimer l'engagement** (après confirmation). |
+
+Un parrain qui cesse son soutien se **désactive** (interrupteur « Parrain actif », repère 1
+ci-dessous) : il n'est plus proposé pour de nouveaux appuis, mais son historique est conservé. Le
+bouton **Supprimer** n'apparaît que pour un parrain **sans aucun appui** (par exemple une fiche
+créée par erreur).
+
+![Modifier un parrain](captures/dgfe-37-modifier-parrain.jpg)
+
+### Appuis des partenaires
+
 L'onglet **Appuis enregistrés** liste les appuis directs des parrains aux OEV. Le niveau central
-les enregistre pour tout le pays, les DP pour leur province (voir le [guide du DP](01-guide-dp.md),
-§ 5).
+les enregistre pour tout le pays, les DP pour leur province : saisie unitaire, modification et
+import Excel fonctionnent de la même façon (voir le [guide du DP](01-guide-dp.md), § 5).
 
 ## 3. Sessions de parrainage
 
@@ -109,6 +148,13 @@ Une option permet aussi d'**exclure les OEV déjà appuyés** par un partenaire 
 d'appui. Une **session de rattrapage** se rattache à une session d'origine.
 
 ![Nouvelle session](captures/dgfe-13-nouvelle-session.jpg)
+
+**Modifier une session** (bouton *Modifier* de la session) : la description et l'enveloppe restent
+modifiables ; le plafond, les options et les quotas sont **figés** dès que la session est validée.
+
+**Supprimer une session** (bouton *Supprimer*) : possible tant qu'elle est *En cours* ou
+*Validée* ; sa sélection et ses quotas sont supprimés avec elle (le journal d'audit les conserve).
+Au-delà, seul un administrateur peut la supprimer.
 
 ### 3.2 Répartir les quotas régionaux
 
@@ -153,9 +199,12 @@ besoin le plus urgent au moins urgent**.
 > est **refusé en entier**, avec le nom de la région en cause. Décochez des OEV de cette région ou
 > affinez les filtres, puis recommencez.
 
-4. La **Liste de la session** (repère 1) montre les OEV retenus ; vous pouvez y ajuster des frais
-   ou retirer un OEV. Quand la liste est arrêtée, cliquez sur **Valider la liste définitive**
-   (repère 2) et confirmez.
+4. La **Liste de la session** (repère 1) montre les OEV retenus et le montant retenu pour chacun
+   (le plus petit des frais réels et du plafond ; le montant estimatif quand les frais manquent).
+   Tant que la liste n'est pas validée, vous pouvez y **modifier les frais** d'un OEV ou le
+   **retirer** de la sélection. Le bouton **Tout ajouter (N)** de la recherche ajoute en une fois
+   tous les OEV éligibles correspondant aux filtres. Quand la liste est arrêtée, cliquez sur
+   **Valider la liste définitive** (repère 2) et confirmez.
 
 ![Liste de la session](captures/dgfe-20-liste-session.jpg)
 
@@ -193,19 +242,39 @@ Lorsque les fonds sont parvenus à un établissement :
 
 ![Paiement enregistré](captures/dgfe-25-paiement-enregistre.jpg)
 
+**Annuler une réception** enregistrée par erreur : lien **Annuler** (repère 1) sous la mention
+« Reçu le … » de l'établissement.
+
+![Annuler une réception](captures/dgfe-39-annuler-reception.jpg)
+
+**Vue par région** : le choix **Afficher par → Région** (repère 1) récapitule chaque région
+(établissements payés, OEV, montant à verser, reçu, reste). Le bouton **Toute la région a reçu**
+(repère 2) enregistre la réception pour tous ses établissements pas encore payés.
+
+![Paiements par région](captures/dgfe-38-paiements-region.jpg)
+
 **Exporter (Excel)** produit le fichier de paiement ; choisissez les feuilles et les colonnes à
 inclure.
 
 ![Export du paiement](captures/dgfe-26-export-paiement.jpg)
 
-Quand tous les paiements sont faits, **Clôturez la session** : elle passe en lecture seule.
+### 3.6 Clôturer la session
 
-### 3.6 Suivi de fin d'année et pilotage
+Quand tous les paiements sont faits, cliquez sur **Clôturer la session** (en haut de la session) et
+confirmez : elle passe en **lecture seule**. Seul un administrateur peut ramener une session à un
+état antérieur, avec un motif.
+
+### 3.7 Suivi de fin d'année et pilotage
 
 - **Suivi des parrainés** : résultat de l'année et recommandation de chaque OEV retenu, renseignés
   par les DP et par vous (voir le [guide du DP](01-guide-dp.md), § 6).
-- **Pilotage** : tableau de bord du parrainage et extractions (liste par parrain, paiement…). Les
-  extractions sont tracées dans le journal d'audit.
+- **Pilotage → Tableau de bord** : pour une année (et, au choix, une session, un type d'appui, un
+  sexe, une région) : enveloppe, montant engagé et taux de consommation ; **couverture** (OEV
+  éligibles, bénéficiaires de l'État, appuyés par un partenaire) ; **profil des OEV appuyés** (âge,
+  cycle ou filière, principales vulnérabilités) ; partenaires et natures d'appui ; **résultats**
+  (réussite, redoublement, abandon).
+- **Pilotage → Extractions** : liste de paiement d'une session, liste des OEV appuyés par un
+  parrain. Les extractions sont tracées dans le journal d'audit.
 
 ![Pilotage](captures/dgfe-32-pilotage.jpg)
 
@@ -224,6 +293,12 @@ plainte traitée peut être rouverte.
 
 ![Fiche d'une plainte](captures/dgfe-31-plainte-fiche.jpg)
 
+Dans la liste, les onglets **Toutes / Nouvelle / En cours / Traitée** (repère 1) filtrent par
+statut et le champ de recherche (repère 2) retrouve une plainte par référence, mot-clé ou lieu.
+Les compteurs du haut indiquent les plaintes nouvelles à prendre en charge.
+
+![Filtres des plaintes](captures/dgfe-40-plaintes-filtres.jpg)
+
 > Une plainte signalant une **demande d'argent** pour un dossier doit être remontée sans délai à
 > la hiérarchie : toutes les démarches du programme sont gratuites.
 
@@ -240,8 +315,12 @@ demandes des DP (décès, majorité, sortie de la vulnérabilité, perdu de vue)
 
 ![Décision sur une désactivation](captures/dgfe-35-decision-desactivation.jpg)
 
-Vous pouvez aussi **désactiver directement** un OEV depuis sa fiche, et **réactiver** un OEV
-désactivé par erreur (motif obligatoire).
+Vous pouvez aussi :
+
+- **désactiver directement** un OEV depuis sa fiche (bouton *Désactiver l'OEV*, motif
+  obligatoire) : la désactivation est immédiate ;
+- **réactiver** un OEV désactivé par erreur : onglet *Désactivés*, ouvrir la fiche, **Réactiver**,
+  avec le motif de la réactivation.
 
 ## 6. Responsable DGFE : consulter les comptes
 

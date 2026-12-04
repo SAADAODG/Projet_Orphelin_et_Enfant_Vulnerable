@@ -38,6 +38,11 @@ Variables : `GUIDE_URL` (défaut `http://127.0.0.1:8077`), `BASE_GUIDE` (défaut
 | `phase3c-paiement-appuis-suivi.js` | DGFE : réception des fonds ; DP : appui, suivi de fin d'année ; DR : consultation |
 | `phase4-5.js` | Plainte publique et traitement, extraction, pilotage ; administration |
 | `phase4b-desactivation.js` | DP : demande de désactivation ; DGFE : décision |
+| `phase6-complements.js` | Profil, filtrage détaillé et export, OEV sortants, import d'appuis, fiche parrain, paiements par région, paramètres du site, référentiels |
+| `pdf.js` | PDF de chaque guide et document (`docs/interne/guides/pdf/`), téléchargeables dans l'espace agents |
+
+**Après toute modification d'un guide** (texte ou captures), relancez `node pdf.js` pour mettre
+les PDF à jour : un test signale un PDF plus ancien que son guide.
 
 `capture.js` encadre les éléments à repérer (cadres rouges numérotés, repris dans le texte des
 guides) et enregistre l'image. Si un écran change, adaptez le sélecteur du repère concerné, puis

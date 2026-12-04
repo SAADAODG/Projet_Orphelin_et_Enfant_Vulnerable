@@ -19,6 +19,17 @@ Vous traitez aussi les **compléments** demandés par le niveau central, et vous
 parrainage et les paiements de votre région. Vous ne voyez que les dossiers de **votre région**, à
 partir de leur soumission.
 
+### Tout ce que vous pouvez faire
+
+| Fonctionnalité | Menu | Section |
+|---|---|---|
+| Suivre votre activité | Tableau de bord | 1 |
+| Vérifier un dossier : conforme, non conforme, rejet | Validation des dossiers | 2 et 3 |
+| Traiter un complément demandé par le niveau central | Validation des dossiers | 4 |
+| Consulter les sessions, la sélection et les paiements de votre région | Sessions | 5 |
+| Consulter parrains, suivi des parrainés et pilotage de votre région | Parrains, Suivi des parrainés, Pilotage | 5 |
+| Consulter les OEV et les OEV sortants, filtrer et extraire | Liste des OEV, Filtrage et extraction | [Prise en main](00-prise-en-main.md) |
+
 ## 1. Votre tableau de bord
 
 ![Tableau de bord du DR](captures/dr-00-tableau-de-bord.jpg)
@@ -111,8 +122,14 @@ apparaît dans le compteur **Complément demandé**. La fiche affiche la demande
 
 ![Paiements de la région](captures/dr-10-paiements-region.jpg)
 
-- **Suivi des parrainés** et **Pilotage** : consultation pour votre région.
-- **Filtrage et extraction** : voir la [prise en main](00-prise-en-main.md).
+- **Parrains** : consultation du répertoire des parrains, de leurs engagements et des appuis
+  enregistrés dans votre région.
+- **Suivi des parrainés** : résultats de fin d'année et recommandations saisis par les DP de votre
+  région ; utile pour relancer une province en retard (« À renseigner »).
+- **Pilotage** : tableau de bord du parrainage de votre région (budget, couverture, profil des
+  OEV appuyés, résultats) et extraction « liste pour un parrain ».
+- **Filtrage et extraction**, **Liste des OEV** et **OEV sortants** : voir la
+  [prise en main](00-prise-en-main.md).
 
 ## Questions fréquentes
 
