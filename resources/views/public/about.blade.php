@@ -12,7 +12,7 @@
       </ol>
     </nav>
     <h1 class="h3 fw-bold text-dark mb-1">À propos du programme OEV</h1>
-    <p class="text-muted mb-0">Découvrez nos missions et les critères d'accès aux services destinés aux orphelins et enfants vulnérables.</p>
+    <p class="text-muted mb-0">Découvrez nos missions et les critères d'accès aux services destinés aux orphelins et autres enfants vulnérables.</p>
   </div>
 </div>
 
@@ -23,7 +23,7 @@
         <span class="badge text-bg-primary px-3 py-2 text-uppercase mb-2">Cadre Institutionnel</span>
         <h2 class="h2 fw-bold text-dark mb-3">Le programme OEV au service des enfants</h2>
         <p class="text-secondary lead fs-6 mb-3">
-          Le programme Orphelins et Enfants Vulnérables (OEV) assure le recensement, l'orientation sociale et le suivi des enfants ayant besoin d'une protection ou d'un accompagnement.
+          Le programme Orphelins et autres Enfants Vulnérables (OEV) assure le recensement, l'orientation sociale et le suivi des enfants ayant besoin d'une protection ou d'un accompagnement.
         </p>
         <p class="text-muted mb-4">
           L'accompagnement est défini après l'étude de la situation de l'enfant et peut couvrir l'éducation, la santé, la protection sociale et l'insertion selon les dispositifs disponibles.

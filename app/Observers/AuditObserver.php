@@ -56,7 +56,6 @@ class AuditObserver
         // Changement d'étape : ancien → nouvel état, lisibles
         [$champEtat, $libelles] = match (true) {
             $modele instanceof Oev => ['statut_dossier', Oev::ETATS],
-            $modele instanceof Plainte => ['statut', Plainte::STATUTS],
             default => [null, []],
         };
         if ($champEtat && in_array($champEtat, $champs, true)) {

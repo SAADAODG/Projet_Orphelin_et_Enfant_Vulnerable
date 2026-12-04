@@ -278,13 +278,13 @@
       <div class="panel h-100">
         <div class="panel-header">
           <div>
-            <h2 class="h5 mb-1 section-title"><i class="bi bi-chat-left-text" aria-hidden="true"></i><span>Plaintes et avis</span></h2>
-            <p class="text-muted mb-0">{{ $plaintes->sum() }} reçu(s)</p>
+            <h2 class="h5 mb-1 section-title"><i class="bi bi-chat-left-text" aria-hidden="true"></i><span>Plaintes</span></h2>
+            <p class="text-muted mb-0">{{ $plaintes->sum() }} reçue(s)</p>
           </div>
           <a class="btn btn-outline-secondary btn-sm" href="{{ route('admin.plaintes.index') }}">Voir</a>
         </div>
-        @foreach (Plainte::STATUTS as $statut => $libelle)
-          <div class="db-barre db-{{ [Plainte::NOUVELLE => 'danger', Plainte::EN_COURS => 'warning', Plainte::TRAITEE => 'success'][$statut] }}">
+        @foreach (Plainte::LECTURES as $statut => $libelle)
+          <div class="db-barre db-{{ [Plainte::NON_LUE => 'danger', Plainte::LUE => 'success'][$statut] }}">
             <span class="db-barre-libelle">{{ $libelle }}</span>
             <span class="db-piste" aria-hidden="true"><span style="--v: {{ round(($plaintes[$statut] ?? 0) / max(1, $plaintes->max()) * 100, 1) }}%" @if (! ($plaintes[$statut] ?? 0)) data-zero @endif></span></span>
             <span class="db-barre-valeur">{{ $plaintes[$statut] ?? 0 }}</span>

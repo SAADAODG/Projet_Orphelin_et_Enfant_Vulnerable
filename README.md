@@ -1,8 +1,8 @@
-# Plateforme Web - Orphelins et Enfants Vulnérables (OEV)
+# Plateforme Web - Orphelins et autres Enfants Vulnérables (OEV)
 
 ![Armoiries du Burkina Faso](public/assets/images/armoiries-1000x1174.png)
 
-Bienvenue sur la plateforme web de prise en charge des **Orphelins et Enfants Vulnérables (OEV)**. Cette application est développée avec le framework **Laravel** et intègre un **Portail Public** ainsi qu'un **Espace Administration / Agents**.
+Bienvenue sur la plateforme web de prise en charge des **Orphelins et autres Enfants Vulnérables (OEV)**. Cette application est développée avec le framework **Laravel** et intègre un **Portail Public** ainsi qu'un **Espace Administration / Agents**.
 
 ---
 
@@ -97,4 +97,4 @@ L'application sera accessible sur : `http://127.0.0.1:8000`
 ---
 
 ## 📄 Licence
-Ce projet est développé pour l'accompagnement des **Orphelins et Enfants Vulnérables (OEV)**.
+Ce projet est développé pour l'accompagnement des **Orphelins et autres Enfants Vulnérables (OEV)**.

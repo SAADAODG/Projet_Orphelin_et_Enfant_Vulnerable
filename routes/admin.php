@@ -44,9 +44,9 @@ Route::get('/dashboard', DashboardController::class)->name('dashboard');
 // Module « Gestion de plainte » : niveau central
 Route::middleware('can:' . Permissions::VOIR_PLAINTES)->group(function () {
     Route::get('/plaintes', [AdminPlainteController::class, 'index'])->name('admin.plaintes.index');
+    Route::get('/plaintes/extraction', [AdminPlainteController::class, 'export'])->name('admin.plaintes.export');
     Route::get('/plaintes/{plainte}', [AdminPlainteController::class, 'show'])->name('admin.plaintes.show');
 });
-Route::patch('/plaintes/{plainte}/statut', [AdminPlainteController::class, 'statut'])->middleware('can:' . Permissions::TRAITER_PLAINTES)->name('admin.plaintes.statut');
 
 // Gestion des utilisateurs
 Route::get('/users', [UserController::class, 'index'])->middleware('can:' . Permissions::VOIR_UTILISATEURS)->name('users.index');

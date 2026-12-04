@@ -150,6 +150,47 @@
   </div>
 </section>
 
+<section class="public-section public-section--light" id="faq">
+  <div class="container px-3 px-lg-4">
+    <div class="section-title-wrapper reveal-up">
+      <p class="section-eyebrow">Foire aux questions</p>
+      <h2 class="section-main-title">Tout savoir sur les OEV et le parrainage</h2>
+    </div>
+
+    @php
+      $faqRemplacements = [
+          ':age_handicap' => \App\Models\ParametreOev::ageLimite(true),
+          ':age' => \App\Models\ParametreOev::ageLimite(),
+      ];
+      $lienPlainte = '<a href="'.e(route('public.plainte')).'">déposant une plainte</a>';
+    @endphp
+    <div class="row g-4">
+      @foreach (config('accueil.faq', []) as $theme => $groupe)
+        <div class="col-12 col-lg-6 reveal-up" style="--reveal-delay: {{ $loop->index * 120 }}ms">
+          <h3 class="faq-theme"><i class="bi {{ $groupe['icone'] }}" aria-hidden="true"></i> {{ $groupe['titre'] }}</h3>
+          <div class="accordion faq-accordion" id="faq-{{ $theme }}">
+            @foreach ($groupe['questions'] as $item)
+              @php $id = 'faq-'.$theme.'-'.$loop->iteration; @endphp
+              <div class="accordion-item">
+                <h4 class="accordion-header">
+                  <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#{{ $id }}" aria-expanded="false" aria-controls="{{ $id }}">
+                    {{ $item['question'] }}
+                  </button>
+                </h4>
+                <div id="{{ $id }}" class="accordion-collapse collapse" data-bs-parent="#faq-{{ $theme }}">
+                  <div class="accordion-body">
+                    {!! str_replace(':lien_plainte', $lienPlainte, e(strtr($item['reponse'], $faqRemplacements))) !!}
+                  </div>
+                </div>
+              </div>
+            @endforeach
+          </div>
+        </div>
+      @endforeach
+    </div>
+  </div>
+</section>
+
 <section class="public-section public-section--stats">
   <div class="container px-3 px-lg-4">
     <div class="stats-banner">
@@ -191,7 +232,7 @@
 
 @push('scripts')
 <script nonce="{{ $cspNonce }}">
-  // Apparition des sections « Mission nationale » et « Parcours simple » au défilement
+  // Apparition des sections « Mission nationale », « Parcours simple » et FAQ au défilement
   (function () {
     const elements = document.querySelectorAll('.reveal-up');
     if (!('IntersectionObserver' in window)) {

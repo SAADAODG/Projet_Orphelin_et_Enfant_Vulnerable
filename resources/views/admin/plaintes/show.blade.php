@@ -69,24 +69,14 @@
 
       <section class="panel">
         <div class="panel-header">
-          <h2 class="h5 mb-0 section-title"><i class="bi bi-clipboard-check" aria-hidden="true"></i><span>Suivi</span></h2>
+          <h2 class="h5 mb-0 section-title"><i class="bi bi-envelope-open" aria-hidden="true"></i><span>Réception</span></h2>
         </div>
-        <p class="small text-muted">Statut actuel : <strong>{{ $plainte->statut_libelle }}</strong></p>
-        @can('traiter plaintes')
-        <form method="POST" action="{{ route('admin.plaintes.statut', $plainte) }}" class="d-grid gap-2">
-          @csrf
-          @method('PATCH')
-          @if ($plainte->statut === 'nouvelle')
-            <button type="submit" name="statut" value="en_cours" class="btn btn-outline-warning"><i class="bi bi-hourglass-split" aria-hidden="true"></i> Marquer en cours</button>
-          @endif
-          @if ($plainte->statut !== 'traitee')
-            <button type="submit" name="statut" value="traitee" class="btn btn-success"><i class="bi bi-check2-circle" aria-hidden="true"></i> Marquer comme traitée</button>
-          @endif
-          @if ($plainte->statut === 'traitee')
-            <button type="submit" name="statut" value="en_cours" class="btn btn-outline-secondary"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Rouvrir</button>
-          @endif
-        </form>
-        @endcan
+        <dl class="mb-0">
+          <dt>Reçue le</dt>
+          <dd>{{ $plainte->created_at->format('d/m/Y à H:i') }}</dd>
+          <dt>Lue le</dt>
+          <dd class="mb-0">{{ $plainte->lu_at?->format('d/m/Y à H:i') ?? '—' }}</dd>
+        </dl>
       </section>
     </div>
   </div>

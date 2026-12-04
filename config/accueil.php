@@ -102,4 +102,68 @@ return [
             ],
         ],
     ],
+
+    /*
+    | Foire aux questions de la page d'accueil, en deux thèmes.
+    | « :age » et « :age_handicap » sont remplacés par les âges limites réglés dans les paramètres OEV.
+    | :lien_plainte est remplacé par un lien vers le formulaire de plainte.
+    */
+    'faq' => [
+        'oev' => [
+            'titre' => 'Les OEV',
+            'icone' => 'bi-people-fill',
+            'questions' => [
+                [
+                    'question' => 'Qu’est-ce qu’un OEV ?',
+                    'reponse' => 'OEV signifie « Orphelins et autres Enfants Vulnérables ». Il s’agit d’un enfant qui a perdu son père, sa mère ou ses deux parents, ou d’un enfant dont la situation (pauvreté, handicap, déplacement, maladie, abandon…) l’expose à des risques pour sa santé, sa scolarité ou sa protection.',
+                ],
+                [
+                    'question' => 'Jusqu’à quel âge un enfant peut-il être pris en charge ?',
+                    'reponse' => 'Un enfant garde le statut d’OEV jusqu’à :age ans. Pour un enfant en situation de handicap, la prise en charge peut se prolonger jusqu’à :age_handicap ans.',
+                ],
+                [
+                    'question' => 'Comment faire recenser un enfant ?',
+                    'reponse' => 'Rapprochez-vous du service social de l’action sociale de votre commune ou de votre province, avec l’enfant et son tuteur. Un agent remplit avec vous la fiche d’identification de l’enfant et rassemble les pièces nécessaires.',
+                ],
+                [
+                    'question' => 'Comment le dossier est-il traité ?',
+                    'reponse' => 'Le dossier constitué par l’agent est transmis à la direction régionale, qui vérifie sa conformité. Si des informations manquent, un complément est demandé. Une fois validé, l’enfant est intégré à la liste des OEV et peut bénéficier des appuis prévus.',
+                ],
+                [
+                    'question' => 'Quand un enfant sort-il du programme ?',
+                    'reponse' => 'Un enfant sort du programme lorsqu’il atteint l’âge limite, lorsqu’il n’est plus en situation de vulnérabilité, ou lorsqu’il a quitté la zone et ne peut plus être suivi.',
+                ],
+            ],
+        ],
+        'parrainage' => [
+            'titre' => 'Le parrainage',
+            'icone' => 'bi-hand-thumbs-up',
+            'questions' => [
+                [
+                    'question' => 'Qu’est-ce que le parrainage d’un OEV ?',
+                    'reponse' => 'Le parrainage est une prise en charge financière de la scolarité ou de la formation professionnelle d’un OEV pour une année. Il est financé par l’État ou par des partenaires (ONG, associations, entreprises, institutions ou particuliers).',
+                ],
+                [
+                    'question' => 'Comment les enfants parrainés sont-ils choisis ?',
+                    'reponse' => 'Chaque année scolaire, une session de parrainage est ouverte. Les enfants sont retenus parmi les OEV recensés, en priorité selon l’urgence de leurs besoins, dans la limite du budget disponible et des places attribuées à chaque région. Aucune démarche ni paiement n’est demandé aux familles pour être retenu.',
+                ],
+                [
+                    'question' => 'À qui l’argent du parrainage est-il versé ?',
+                    'reponse' => 'Les fonds sont versés directement à l’établissement de l’enfant (école ou centre de formation), et non à la famille ou à un intermédiaire. Chaque paiement est enregistré avec sa référence.',
+                ],
+                [
+                    'question' => 'Un enfant peut-il être parrainé deux fois la même année ?',
+                    'reponse' => 'Non. Un enfant déjà financé par une session au cours de l’année n’est pas retenu une seconde fois, afin que l’appui profite au plus grand nombre d’enfants.',
+                ],
+                [
+                    'question' => 'Comment devenir parrain ?',
+                    'reponse' => 'Les ONG, associations, entreprises, institutions et particuliers peuvent soutenir des OEV. Rapprochez-vous de la direction régionale ou provinciale en charge de la solidarité pour connaître les modalités.',
+                ],
+                [
+                    'question' => 'Quelqu’un me demande de l’argent pour inscrire un enfant. Que faire ?',
+                    'reponse' => 'Le recensement et le parrainage ne doivent donner lieu à aucun paiement. Ne versez rien et signalez la situation en :lien_plainte, même de façon anonyme.',
+                ],
+            ],
+        ],
+    ],
 ];
