@@ -71,8 +71,7 @@ rattachement, et l'état **actif / inactif**.
 ![Modifier un utilisateur](captures/admin-04-modifier-utilisateur.jpg)
 
 **Désactivez** le compte d'un agent dès qu'il quitte ses fonctions ou change d'affectation : il
-ne peut plus se connecter. Une session déjà ouverte reste toutefois active jusqu'à sa déconnexion
-ou son expiration : en cas de départ conflictuel, demandez aussi à la DSI de fermer ses sessions. La
+ne peut plus se connecter, et s'il était connecté, il est **déconnecté à sa requête suivante**. La
 **suppression** d'un compte (bouton corbeille de la liste) est réservée aux comptes créés par
 erreur ; préférez toujours la désactivation, qui garde l'historique attaché au nom de l'agent dans
 le journal.

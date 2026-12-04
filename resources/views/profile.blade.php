@@ -19,7 +19,7 @@
     <div class="col-12 col-xl-4">
       <div class="panel h-100 text-center profile-card">
         <div class="profile-cover">
-          <img src="{{ asset('assets/images/png/dasher-ui-bootstrap-5.jpg') }}" alt="adminHMD dashboard preview">
+          <img src="{{ asset('assets/images/png/dasher-ui-bootstrap-5.jpg') }}" alt="">
         </div>
         <img class="avatar-img avatar-xl profile-photo" src="{{ asset('assets/images/avatar/avatar.jpg') }}" alt="{{ $user->name }}">
         <h2 class="h5 mt-3 mb-1">{{ $user->name }}</h2>

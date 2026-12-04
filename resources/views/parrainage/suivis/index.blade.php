@@ -125,7 +125,7 @@
           <table class="table align-middle mb-0 oev-liste">
             <thead>
               <tr>
-                <th>OEV</th><th>Statut</th><th class="d-none d-lg-table-cell">Appui</th><th class="d-none d-md-table-cell">Scolarité / formation</th>
+                <th>OEV</th><th class="d-none d-xxl-table-cell">Statut</th><th class="d-none d-lg-table-cell">Appui</th><th class="d-none d-md-table-cell">Scolarité / formation</th>
                 <th>Suivi {{ $f['annee'] }}</th><th class="text-end"><span class="visually-hidden">Action</span></th>
               </tr>
             </thead>
@@ -144,7 +144,7 @@
                 @endphp
                 <tr>
                   <td>@include('parrainage._oev', ['oev' => $oev, 'detail' => '· ' . $oev->age() . ' ans · ' . ($oev->commune?->nom ?? $oev->province?->nom)])</td>
-                  <td><span class="oev-statut oev-statut--{{ $oev->statut }}">{{ $oev->libelle('statut', Oev::STATUTS) }}</span></td>
+                  <td class="d-none d-xxl-table-cell"><span class="oev-statut oev-statut--{{ $oev->statut }}">{{ $oev->libelle('statut', Oev::STATUTS) }}</span></td>
                   <td class="d-none d-lg-table-cell small">
                     {{ $formation ? 'Formation' : 'Scolaire' }}
                     <a class="d-block text-muted text-decoration-none" href="{{ route('parrainage.sessions.show', $ligne->session) }}">Session n°{{ $ligne->session->numero }}</a>

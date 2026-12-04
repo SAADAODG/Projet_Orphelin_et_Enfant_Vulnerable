@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="adminHMD authentication page">
+  <meta name="description" content="Plateforme OEV – Ministère de la Famille et de la Solidarité">
   <title>@yield('title', 'Ministère de la Famille et de la Solidarité')</title>
   @include('partials.favicon')
 

@@ -28,6 +28,11 @@ Guide commun à tous les profils. Version 1.0 – 4 décembre 2026
 
 ![Écran de connexion](captures/commun-01-connexion.jpg)
 
+Après **5 essais infructueux en une minute** pour un même compte, la connexion est
+temporairement bloquée : le message indique combien de secondes attendre. C'est une protection
+contre les tentatives de piratage ; si vous avez oublié votre mot de passe, utilisez plutôt
+« Mot de passe oublié ? ».
+
 Votre compte est créé par un administrateur. Si vous n'en avez pas encore, adressez-vous à votre
 hiérarchie. N'utilisez jamais le compte d'un collègue : toutes les actions sont tracées au nom du
 compte connecté.

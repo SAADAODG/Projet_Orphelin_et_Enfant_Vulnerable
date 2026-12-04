@@ -24,7 +24,7 @@
   <div class="admin-shell">
     <div class="sidebar-backdrop" data-sidebar-close></div>
 
-    <aside class="admin-sidebar" id="adminSidebar" aria-label="Main navigation">
+    <aside class="admin-sidebar" id="adminSidebar" aria-label="Navigation principale">
       <div class="sidebar-header">
         <a class="brand-mark" href="{{ route('dashboard') }}" aria-label="Tableau de bord du Ministère de la Famille et de la Solidarité">
           <span class="brand-icon"><img src="{{ asset('assets/images/armoiries-240.png') }}" alt="Armoiries du Burkina Faso"></span>
@@ -192,7 +192,7 @@
     <div class="admin-main">
       <nav class="navbar admin-navbar navbar-expand bg-white" aria-label="Barre d'outils">
         <div class="container-fluid px-3 px-lg-4">
-          <button class="sidebar-toggle" type="button" data-sidebar-toggle aria-controls="adminSidebar" aria-expanded="true" aria-label="Toggle sidebar">
+          <button class="sidebar-toggle" type="button" data-sidebar-toggle aria-controls="adminSidebar" aria-expanded="true" aria-label="Afficher ou masquer le menu">
             <span></span>
             <span></span>
             <span></span>
@@ -206,32 +206,18 @@
           @endcan
 
           <div class="navbar-actions ms-auto">
-            <button class="icon-button theme-toggle" type="button" data-theme-toggle aria-label="Switch color theme" title="Switch color theme">
+            <button class="icon-button theme-toggle" type="button" data-theme-toggle aria-label="Changer le thème clair ou sombre" title="Thème clair ou sombre">
               <i class="bi bi-moon-stars" data-theme-icon aria-hidden="true"></i>
             </button>
+            {{-- Notifications : emplacement prévu pour les alertes à venir (délais de traitement…).
+                 Pas de pastille tant qu'aucune notification réelle n'existe. --}}
             <div class="dropdown">
               <button class="icon-button" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Notifications">
-                <span class="notification-dot"></span>
                 <i class="bi bi-bell" aria-hidden="true"></i>
               </button>
               <div class="dropdown-menu dropdown-menu-end notification-menu">
                 <div class="dropdown-header fw-bold text-body">Notifications</div>
-                @can('voir utilisateurs')
-                <a class="dropdown-item" href="{{ route('users.index') }}">
-                  <span class="notification-title">New user registered</span>
-                  <span class="notification-time">4 minutes ago</span>
-                </a>
-                @endcan
-                @if (auth()->user()->supervise())
-                <a class="dropdown-item" href="{{ route('roles-permissions.index') }}">
-                  <span class="notification-title">Vérification des accès terminée</span>
-                  <span class="notification-time">Il y a 32 minutes</span>
-                </a>
-                @endif
-                <a class="dropdown-item" href="{{ route('settings') }}">
-                  <span class="notification-title">Security review completed</span>
-                  <span class="notification-time">1 hour ago</span>
-                </a>
+                <div class="px-3 pb-2 small text-muted">Aucune notification pour le moment.</div>
               </div>
             </div>
 

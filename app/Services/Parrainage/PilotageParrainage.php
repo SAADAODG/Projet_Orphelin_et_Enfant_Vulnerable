@@ -286,7 +286,8 @@ class PilotageParrainage
                 $totaux[$cle] = ($totaux[$cle] ?? 0) + $n;
             }
         }
-        $total = fn (string $cle) => (int) ($totaux[$cle] ?? 0);
+        // Clés en minuscules : PostgreSQL renvoie les alias non quotés en minuscules (sexe_F → sexe_f)
+        $total = fn (string $cle) => (int) ($totaux[strtolower($cle)] ?? 0);
         $repartition = fn (string $prefixe, array $libelles) => collect($libelles)
             ->map(fn ($libelle, $code) => ['libelle' => $libelle, 'total' => $total("{$prefixe}_{$code}")])
             ->values();
@@ -344,7 +345,8 @@ class PilotageParrainage
         $ajouter('handicap_oui', 'handicap = ?', [true]);
         $ajouter('handicap_non', '(handicap is null or handicap = ?)', [false]);
 
-        return (array) $oevs->toBase()->selectRaw(implode(', ', $colonnes), $liaisons)->first();
+        // PostgreSQL met les alias en minuscules, SQLite les garde tels quels : on normalise.
+        return array_change_key_case((array) $oevs->toBase()->selectRaw(implode(', ', $colonnes), $liaisons)->first(), CASE_LOWER);
     }
 
     private function partenaires(array $f, Builder $appuis): array

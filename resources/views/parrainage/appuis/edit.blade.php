@@ -32,6 +32,16 @@
           <button class="btn btn-primary" type="submit"><i class="bi bi-check-lg" aria-hidden="true"></i> Enregistrer</button>
         </div>
       </form>
+
+      {{-- Appui enregistré par erreur (mauvais enfant, doublon) : suppression tracée dans le journal --}}
+      <form class="panel mt-3 d-flex flex-wrap align-items-center justify-content-between gap-2" method="POST"
+            action="{{ route('parrainage.appuis.destroy', $appui) }}"
+            data-confirm="Supprimer cet appui ? La suppression est enregistrée dans le journal d’audit." data-confirm-danger>
+        @csrf
+        @method('DELETE')
+        <span class="small text-muted">Appui enregistré par erreur (mauvais enfant, doublon) ?</span>
+        <button class="btn btn-outline-danger btn-sm" type="submit"><i class="bi bi-trash" aria-hidden="true"></i> Supprimer l’appui</button>
+      </form>
     </div>
   </section>
 </div>

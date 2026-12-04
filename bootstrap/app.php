@@ -3,6 +3,7 @@
 use App\Exceptions\RetourApresErreur;
 use App\Http\Middleware\EnTetesSecurite;
 use App\Http\Middleware\JetonCsrfSansCookie;
+use App\Http\Middleware\DeconnecterCompteDesactive;
 use App\Http\Middleware\RefuserRequeteTronquee;
 use App\Support\HotesAutorises;
 use Illuminate\Foundation\Application;
@@ -39,6 +40,9 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // CSRF par le champ caché @csrf, sans le cookie XSRF-TOKEN lisible par JavaScript (pas HttpOnly).
         $middleware->replaceInGroup('web', PreventRequestForgery::class, JetonCsrfSansCookie::class);
+
+        // Compte désactivé pendant que la session était ouverte : déconnecté à la requête suivante.
+        $middleware->appendToGroup('web', DeconnecterCompteDesactive::class);
 
         // Vul-002 : en-tête Host hors de la liste (hôte d'APP_URL + TRUSTED_HOSTS) → 400.
         // Laravel ne l'applique ni en local ni pendant les tests.

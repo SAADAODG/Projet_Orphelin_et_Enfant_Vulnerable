@@ -143,6 +143,22 @@ class AppuiPartenaireController extends Controller
         return redirect()->route('parrainage.appuis.index')->with('success', 'Appui mis à jour.');
     }
 
+    /**
+     * Suppression d'un appui enregistré par erreur (mauvais enfant, doublon…), dans la zone de
+     * l'utilisateur. La trace est écrite dans le journal avant la suppression.
+     */
+    public function destroy(Request $request, AppuiPartenaire $appui): RedirectResponse
+    {
+        $this->verifierAcces($appui);
+
+        DB::transaction(function () use ($appui) {
+            $this->tracer('appui_partenaire.suppression', $appui, 'Suppression');
+            $appui->delete();
+        });
+
+        return redirect()->route('parrainage.appuis.index')->with('success', 'Appui supprimé.');
+    }
+
     /** Recherche d'un OEV intégré et actif de la zone de l'utilisateur, par code, nom ou prénom (liste du formulaire). */
     public function rechercheOev(Request $request): JsonResponse
     {

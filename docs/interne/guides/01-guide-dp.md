@@ -36,7 +36,7 @@ Vous ne voyez que les dossiers et les OEV de **votre province**.
 | Soumettre un dossier au DR, supprimer un dossier en constitution | Constituer dossier enfant | 3 |
 | Corriger un dossier non conforme | Constituer dossier enfant | 4 |
 | Consulter les dossiers intégrés de votre province | Constituer dossier enfant → Dossiers intégrés | 4 bis |
-| Enregistrer, modifier ou importer (Excel) les appuis des partenaires | Parrains → Appuis enregistrés | 5 |
+| Enregistrer, modifier, supprimer ou importer (Excel) les appuis des partenaires | Parrains → Appuis enregistrés | 5 |
 | Renseigner le suivi de fin d'année des parrainés | Suivi des parrainés | 6 |
 | Demander la désactivation d'un OEV | Liste des OEV → fiche | 7 |
 | Consulter sessions, parrains, pilotage ; extraire la liste d'un parrain | Sessions, Parrains, Pilotage | 8 |
@@ -219,9 +219,10 @@ frais de formation…), enregistrez-le : cela évite les doublons d'appui et ali
 > la plateforme vous demande de le confirmer et d'en indiquer le motif.
 >
 **Modifier un appui** : dans la liste des appuis enregistrés, cliquez sur le crayon de la ligne
-(parrain, nature, montant, période, observations). L'enfant appuyé ne peut pas être changé, et un
-appui ne peut pas être supprimé. Vérifiez donc l'enfant avant d'enregistrer ; en cas d'erreur,
-indiquez-la dans les observations de l'appui et prévenez le niveau central.
+(parrain, nature, montant, période, observations). L'enfant appuyé ne peut pas être changé : si
+vous vous êtes trompé d'enfant, ou pour un doublon, ouvrez l'appui et cliquez sur **Supprimer
+l'appui** en bas de la page (la suppression est enregistrée dans le journal d'audit), puis
+enregistrez l'appui correct.
 
 ### Importer plusieurs appuis (Excel)
 
@@ -261,9 +262,6 @@ Cliquez sur le bouton de la ligne pour ouvrir le formulaire :
 4. **Enregistrer** (repère 3).
 
 ![Formulaire de suivi](captures/dp-25-suivi-formulaire.jpg)
-
-> Sur un écran étroit, le bouton **Enregistrer** peut se trouver à droite, hors de la vue : faites
-> défiler le tableau horizontalement pour l'atteindre.
 
 ![Suivi enregistré](captures/dp-26-suivi-enregistre.jpg)
 

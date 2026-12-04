@@ -186,6 +186,7 @@ Route::prefix('parrainage')->name('parrainage.')->group(function () {
         Route::post('/appuis/import', [AppuiPartenaireController::class, 'import'])->name('appuis.import.store');
         Route::get('/appuis/{appui}/edit', [AppuiPartenaireController::class, 'edit'])->name('appuis.edit');
         Route::put('/appuis/{appui}', [AppuiPartenaireController::class, 'update'])->name('appuis.update');
+        Route::delete('/appuis/{appui}', [AppuiPartenaireController::class, 'destroy'])->name('appuis.destroy');
     });
     Route::middleware('can:' . Permissions::VOIR_PARRAINAGE)->group(function () {
         Route::get('/appuis', [AppuiPartenaireController::class, 'index'])->name('appuis.index');

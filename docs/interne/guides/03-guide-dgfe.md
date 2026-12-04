@@ -28,7 +28,7 @@ Le **responsable DGFE** dispose en plus de la consultation des comptes utilisate
 |---|---|---|
 | Intégrer un OEV, demander un complément, rejeter | Intégration des OEV | 1 |
 | Créer, modifier, désactiver ou supprimer un parrain ; gérer ses engagements et conventions | Parrains → Répertoire | 2 |
-| Enregistrer, modifier ou importer les appuis des partenaires (tout le pays) | Parrains → Appuis enregistrés | 2 |
+| Enregistrer, modifier, supprimer ou importer les appuis des partenaires (tout le pays) | Parrains → Appuis enregistrés | 2 |
 | Créer, modifier ou supprimer une session ; session de rattrapage | Sessions | 3.1 |
 | Répartir les quotas régionaux | Sessions → Quotas | 3.2 |
 | Sélectionner les OEV, ajuster les frais, retirer un OEV, valider la liste définitive | Sessions → Sélection des OEV | 3.3 |
@@ -123,8 +123,8 @@ créée par erreur).
 ### Appuis des partenaires
 
 L'onglet **Appuis enregistrés** liste les appuis directs des parrains aux OEV. Le niveau central
-les enregistre pour tout le pays, les DP pour leur province : saisie unitaire, modification et
-import Excel fonctionnent de la même façon (voir le [guide du DP](01-guide-dp.md), § 5).
+les enregistre pour tout le pays, les DP pour leur province : saisie unitaire, modification,
+suppression d'un appui erroné et import Excel fonctionnent de la même façon (voir le [guide du DP](01-guide-dp.md), § 5).
 
 ## 3. Sessions de parrainage
 

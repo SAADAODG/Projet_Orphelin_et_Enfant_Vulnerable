@@ -15,7 +15,6 @@ class QuickLinkSeeder extends Seeder
         $liens = [
             ['libelle' => 'Déposer une plainte', 'url' => '/plainte'],
             ['libelle' => 'Décrets & Éligibilité', 'url' => '/a-propos'],
-            ['libelle' => 'Connexion Agent', 'url' => '/login'],
         ];
 
         foreach ($liens as $ordre => $lien) {

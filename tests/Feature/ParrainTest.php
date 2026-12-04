@@ -313,4 +313,36 @@ class ParrainTest extends TestCase
         $reponse = $this->actingAs($this->dp)->get(route('parrainage.appuis.modele'));
         $reponse->assertOk()->assertDownload('modele-import-appuis.xlsx');
     }
+
+    public function test_un_appui_enregistre_par_erreur_se_supprime_dans_sa_zone_avec_trace(): void
+    {
+        $appui = $this->appui($this->oev($this->ouagadougou), 'scolaire');
+
+        $this->actingAs($this->dp)->get(route('parrainage.appuis.edit', $appui))
+            ->assertOk()->assertSee('Supprimer l’appui');
+        $this->actingAs($this->dp)->delete(route('parrainage.appuis.destroy', $appui))
+            ->assertRedirect(route('parrainage.appuis.index'))
+            ->assertSessionHas('success', 'Appui supprimé.');
+
+        $this->assertModelMissing($appui);
+        $this->assertTrue(JournalActivite::where('action', 'appui_partenaire.suppression')
+            ->where('user_id', $this->dp->id)->exists());
+    }
+
+    public function test_un_appui_hors_zone_ou_sans_permission_ne_se_supprime_pas(): void
+    {
+        $horsZone = $this->appui($this->oev($this->ailleurs), 'scolaire');
+        $this->actingAs($this->dp)->delete(route('parrainage.appuis.destroy', $horsZone));
+        $this->assertModelExists($horsZone);
+
+        // Le DR consulte les appuis mais ne les enregistre pas
+        $dansZone = $this->appui($this->oev($this->ouagadougou), 'scolaire');
+        $this->actingAs($this->dr)->delete(route('parrainage.appuis.destroy', $dansZone));
+        $this->assertModelExists($dansZone);
+
+        // Le niveau central supprime partout
+        $this->actingAs($this->central)->delete(route('parrainage.appuis.destroy', $horsZone))
+            ->assertSessionHas('success', 'Appui supprimé.');
+        $this->assertModelMissing($horsZone);
+    }
 }
