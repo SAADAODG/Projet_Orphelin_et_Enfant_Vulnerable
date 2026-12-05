@@ -24,13 +24,27 @@
         <img class="avatar-img avatar-xl profile-photo" src="{{ asset('assets/images/avatar/avatar.jpg') }}" alt="{{ $user->name }}">
         <h2 class="h5 mt-3 mb-1">{{ $user->name }}</h2>
         <p class="text-muted mb-3">{{ $user->getRoleNames()->join(', ') ?: 'Utilisateur' }}</p>
+        @php
+          // Zone de travail : la province du DP, la région du DR, tout le pays pour le niveau central
+          $niveauProfil = $user->niveau();
+          $zoneProfil = match ($niveauProfil) {
+              App\Models\User::NIVEAU_PROVINCE => $user->province ? 'Province : ' . $user->province->nom : 'Aucune province rattachée',
+              App\Models\User::NIVEAU_REGION => $user->region ? 'Région : ' . $user->region->nom : 'Aucune région rattachée',
+              default => 'Niveau central · tout le pays',
+          };
+        @endphp
         <div class="d-flex justify-content-center gap-2">
-          <span class="badge text-bg-primary">Admin</span>
-          <span class="badge text-bg-success">Verified</span>
+          <span class="badge text-bg-primary fs-6"><i class="bi bi-geo-alt me-1" aria-hidden="true"></i>{{ $zoneProfil }}</span>
         </div>
         <div class="info-list mt-4 text-start">
           <div><span>E-mail</span><strong>{{ $user->email }}</strong></div>
           <div><span>Rôle</span><strong>{{ $user->getRoleNames()->join(', ') ?: 'Aucun rôle' }}</strong></div>
+          @if ($niveauProfil === App\Models\User::NIVEAU_PROVINCE)
+            <div><span>Province</span><strong>{{ $user->province?->nom ?? 'Non rattachée' }}</strong></div>
+            <div><span>Région</span><strong>{{ $user->province?->region?->nom ?? '—' }}</strong></div>
+          @elseif ($niveauProfil === App\Models\User::NIVEAU_REGION)
+            <div><span>Région</span><strong>{{ $user->region?->nom ?? 'Non rattachée' }}</strong></div>
+          @endif
           <div><span>Membre depuis</span><strong>{{ $user->created_at?->format('d/m/Y') }}</strong></div>
           <div><span>Dernière modification</span><strong>{{ $user->updated_at?->format('d/m/Y à H:i') }}</strong></div>
         </div>

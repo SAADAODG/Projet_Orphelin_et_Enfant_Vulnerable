@@ -220,6 +220,15 @@
         <img class="avatar-img avatar-md sidebar-user-avatar" src="{{ asset('assets/images/avatar/avatar.jpg') }}" alt="{{ auth()->user()->name }}">
         <strong>{{ auth()->user()->name }}</strong>
         <small>{{ auth()->user()->getRoleNames()->join(', ') ?: 'Utilisateur' }}</small>
+        {{-- Zone de travail du DR / DP (sa région, sa province) --}}
+        @switch (auth()->user()->niveau())
+          @case (App\Models\User::NIVEAU_PROVINCE)
+            <small class="d-block fw-semibold">Province : {{ auth()->user()->province?->nom ?? 'non rattachée' }}</small>
+            @break
+          @case (App\Models\User::NIVEAU_REGION)
+            <small class="d-block fw-semibold">Région : {{ auth()->user()->region?->nom ?? 'non rattachée' }}</small>
+            @break
+        @endswitch
       </div>
 
       <div class="sidebar-footer">
