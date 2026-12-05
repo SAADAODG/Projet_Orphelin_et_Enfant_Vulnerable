@@ -4,6 +4,8 @@ const { capturer, confirmer } = require('./capture');
 const { completerEtape, etapeCourante, invalides } = require('./formulaire');
 const { preparerPieces } = require('./fichiers');
 const VALEURS = require('./valeurs-dossier');
+// « Enregistrer le dossier » : ni « Enregistrer et soumettre », ni « Enregistrer le brouillon » (aussi de type submit)
+const ENREGISTRER = '#oevWizard [data-enregistrer] button[type=submit]:not([data-avec-soumission])';
 
 async function etapeSuivante(page, valeurs) {
   const avant = await etapeCourante(page);
@@ -55,10 +57,10 @@ async function constituer(page, valeurs, pieces, { captures }) {
   if (captures) {
     await capturer(page, 'dp-08-etape6-recapitulatif', {
       reperes: [{ sel: '[data-etape="6"] a:has-text("Modifier"), [data-etape="6"] button:has-text("Modifier")', n: 1 },
-        { sel: '#oevWizard button[type=submit]:not([data-avec-soumission])', n: 2 }, { sel: '[data-avec-soumission]', n: 3 }],
+        { sel: ENREGISTRER, n: 2 }, { sel: '[data-avec-soumission]', n: 3 }],
     });
   }
-  await Promise.all([page.waitForNavigation(), page.click('#oevWizard button[type=submit]:not([data-avec-soumission])')]);
+  await Promise.all([page.waitForNavigation(), page.click(ENREGISTRER)]);
   return page.url();
 }
 
@@ -88,8 +90,9 @@ async function constituer(page, valeurs, pieces, { captures }) {
   await page.click('.profile-button');
   await page.waitForTimeout(300);
   await capturer(page, 'commun-04-menu-compte', { sansDefilement: true, reperes: [{ sel: '.dropdown-menu.show a:has-text("Mon guide utilisateur")', n: 1 }] });
-  await page.goto(BASE + '/admin/settings');
-  await capturer(page, 'commun-05-mot-de-passe', { sansDefilement: true, reperes: [{ sel: '#currentPassword', n: 1 }, { sel: '#newPassword', n: 2 }, { sel: '#passwordConfirmation', n: 3 }] });
+  // Mot de passe : bloc « Changer le mot de passe » de la page Profil (l'ancienne page Paramètres du compte n'existe plus)
+  await page.goto(BASE + '/admin/profile');
+  await capturer(page, 'commun-05-mot-de-passe', { reperes: [{ sel: '#currentPassword', n: 1 }, { sel: '#newPassword', n: 2 }, { sel: '#passwordConfirmation', n: 3 }] });
   await page.goto(BASE + '/admin/documentation');
   await capturer(page, 'commun-06-documentation', { sansDefilement: true, reperes: [{ sel: 'a.nav-link[href*="documentation"]', n: 1 }] });
   await page.goto(BASE + '/admin/dashboard');

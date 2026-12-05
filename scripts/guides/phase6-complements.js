@@ -1,5 +1,5 @@
-// Phase 6 : fonctionnalités complémentaires (profil, extraction détaillée, OEV sortants, import d'appuis,
-// fiche parrain, paiements par région, paramètres du site public, référentiels).
+// Phase 6 : fonctionnalités complémentaires (profil, extraction détaillée, OEV sortants, brouillon de dossier,
+// fiche parrain, paiements par région, filtres des plaintes, paramètres du site public, référentiels).
 const { navigateur, connecter, BASE } = require('./commun');
 const { capturer } = require('./capture');
 
@@ -42,13 +42,14 @@ async function etape(nom, fn) {
     await page.waitForLoadState('networkidle');
     await capturer(page, 'dp-17-dossiers-integres', { sansDefilement: true, reperes: [{ sel: 'a:has-text("Dossiers intégrés")', n: 1 }] });
   });
-  await etape('import appuis', async () => {
-    await page.goto(BASE + '/admin/parrainage/appuis/import');
-    await capturer(page, 'dp-28-import-appuis', { sansDefilement: true, reperes: [{ sel: ':is(a,button):has-text("Modèle Excel")', n: 1 }, { sel: 'input[type=file]', n: 2 }, { sel: 'button:has-text("Importer")', n: 3 }] });
-  });
-  await etape('pilotage extractions DP', async () => {
-    await page.goto(BASE + '/admin/parrainage/pilotage/extractions');
-    await capturer(page, 'dp-29-pilotage-extractions', { sansDefilement: true, reperes: [{ sel: 'select', n: 1 }] });
+  await etape('brouillon', async () => {
+    // Saisie partielle enregistrée comme brouillon, puis listée dans « Brouillons à terminer »
+    await page.goto(BASE + '/admin/oevs/create');
+    await page.fill('#nom', 'COMPAORE');
+    await page.fill('#prenom', 'Aminata');
+    await Promise.all([page.waitForNavigation(), page.click('[data-brouillon]')]);
+    await page.goto(BASE + '/admin/oevs');
+    await capturer(page, 'dp-18-brouillons', { zone: 'section[aria-labelledby="titre-brouillons"]', reperes: [{ sel: 'a:has-text("Reprendre")', n: 1 }] });
   });
   await context.close();
 
@@ -73,7 +74,10 @@ async function etape(nom, fn) {
   });
   await etape('plaintes filtres', async () => {
     await page.goto(BASE + '/admin/plaintes');
-    await capturer(page, 'dgfe-40-plaintes-filtres', { sansDefilement: true, reperes: [{ sel: ':is(a,button):has-text("Nouvelle")', n: 1 }, { sel: 'input[type=search], input[placeholder*="Référence"]', n: 2 }] });
+    await capturer(page, 'dgfe-40-plaintes-filtres', {
+      sansDefilement: true,
+      reperes: [{ sel: '.statut-tabs', n: 1 }, { sel: '#filtre-objet', n: 2 }, { sel: 'button:has-text("Extraire")', n: 3 }],
+    });
   });
   await context.close();
 

@@ -1,6 +1,6 @@
 # Guide du niveau central (agents et responsables DGFE)
 
-Profils : **agent DGFE** et **responsable DGFE**. Version 1.0 – 4 décembre 2026
+Profils : **agent DGFE** et **responsable DGFE**. Version 1.1 – 4 décembre 2026
 
 > Lisez d'abord la [prise en main](00-prise-en-main.md). Les captures utilisent des données
 > **fictives**.
@@ -16,7 +16,7 @@ Vous travaillez sur **tout le pays** :
 2. gérer le **parrainage** : répertoire des parrains, sessions, quotas régionaux, sélection des
    OEV, paiements aux établissements, suivi de fin d'année ;
 3. traiter les **plaintes** venues du site public ;
-4. décider des **désactivations** d'OEV.
+4. décider des **désactivations** d'OEV demandées par les DR.
 
 Le **responsable DGFE** dispose en plus de la consultation des comptes utilisateurs.
 
@@ -26,14 +26,14 @@ Le **responsable DGFE** dispose en plus de la consultation des comptes utilisate
 
 | Fonctionnalité | Menu | Section |
 |---|---|---|
-| Intégrer un OEV, demander un complément, rejeter | Intégration des OEV | 1 |
+| Intégrer un ou plusieurs OEV, demander un complément, rejeter | Intégration des OEV | 1 |
 | Créer, modifier, désactiver ou supprimer un parrain ; gérer ses engagements et conventions | Parrains → Répertoire | 2 |
-| Enregistrer, modifier ou importer les appuis des partenaires (tout le pays) | Parrains → Appuis enregistrés | 2 |
+| Proposer une liste d'OEV à un parrain et l'enregistrer comme appuis ; consulter et modifier les appuis | Parrains → fiche du parrain, Appuis enregistrés | 2 |
 | Créer, modifier ou supprimer une session ; session de rattrapage | Sessions | 3.1 |
 | Répartir les quotas régionaux | Sessions → Quotas | 3.2 |
 | Sélectionner les OEV, ajuster les frais, retirer un OEV, valider la liste définitive | Sessions → Sélection des OEV | 3.3 |
 | Passer en paiement, enregistrer ou annuler la réception des fonds, exporter, clôturer | Sessions → Paiement | 3.4 à 3.6 |
-| Renseigner le suivi de fin d'année ; piloter et extraire | Suivi des parrainés, Pilotage | 3.7 |
+| Renseigner le suivi de fin d'année ; piloter | Suivi des parrainés, Pilotage | 3.7 |
 | Traiter les plaintes | Gestion de plainte | 4 |
 | Décider des désactivations, désactiver ou réactiver un OEV | Liste des OEV → OEV sortants | 5 |
 | Consulter les comptes utilisateurs (responsable DGFE) | Gestion utilisateur | 6 |
@@ -65,6 +65,16 @@ Cliquez sur **Intégrer comme OEV** et confirmez.
 La notification (repère 1) indique le **code OEV** attribué, qui figure désormais sur la fiche.
 
 ![OEV intégré](captures/dgfe-04-oev-integre.jpg)
+
+### Intégrer plusieurs dossiers en une fois
+
+Dans la liste des dossiers validés, cochez les dossiers à intégrer (la case de l'en-tête coche
+tous ceux de la page), puis cliquez sur **Intégrer la sélection (N)** et confirmez. Chaque enfant
+reçoit son code OEV. Un dossier traité entre-temps par un collègue est ignoré et signalé dans le
+message de confirmation.
+
+N'intégrez en lot que des dossiers que vous avez examinés : la vérification des pièces reste
+indispensable.
 
 ### Demander un complément
 
@@ -102,7 +112,9 @@ image, 5 Mo au plus).
 
 ### Gérer un parrain
 
-La fiche d'un parrain présente ses coordonnées, ses appuis par année et ses engagements.
+La fiche d'un parrain présente sa **Marche à suivre** (fiche, engagement, liste d'OEV à lui
+proposer ; ce qui est fait est coché, chaque étape a son lien), ses coordonnées, ses appuis par
+année et ses engagements. Le répertoire rappelle aussi ces étapes.
 
 ![Fiche d'un parrain](captures/dgfe-36-fiche-parrain-actions.jpg)
 
@@ -120,11 +132,21 @@ créée par erreur).
 
 ![Modifier un parrain](captures/dgfe-37-modifier-parrain.jpg)
 
-### Appuis des partenaires
+### Liste d'OEV pour un parrain et appuis
 
-L'onglet **Appuis enregistrés** liste les appuis directs des parrains aux OEV. Le niveau central
-les enregistre pour tout le pays, les DP pour leur province : saisie unitaire, modification et
-import Excel fonctionnent de la même façon (voir le [guide du DP](01-guide-dp.md), § 5).
+Les appuis des parrains ne se saisissent plus un par un ni par import Excel : ils s'enregistrent
+avec la **liste d'OEV** remise au parrain. Sur sa fiche, cliquez sur **Liste d'OEV pour ce
+parrain**, choisissez l'année, la nature d'appui et la zone, cochez **Enregistrer ces N OEV comme
+appuis**, puis téléchargez la liste. La marche à suivre détaillée est dans le
+[guide du DP](01-guide-dp.md), § 5 ; le niveau central travaille sur tout le pays.
+
+Contrairement au DP, vous pouvez inclure les **données d'identité** des enfants (code, nom, date de
+naissance) et du **tuteur**. Cochez-les seulement si une convention avec le parrain le prévoit :
+une confirmation est demandée et l'extraction est tracée dans le journal comme « identité
+complète ».
+
+L'onglet **Appuis enregistrés** liste les appuis de tout le pays ; le crayon d'une ligne en
+corrige le parrain, la nature, le montant, la période ou les observations.
 
 ## 3. Sessions de parrainage
 
@@ -222,14 +244,16 @@ paiement transmise aux services financiers.
 ### 3.5 Suivre les paiements
 
 Onglet **Paiement** : montant à verser, fonds reçus, reste à verser, **RIB manquants**. Les
-établissements sont listés avec leur banque, leur RIB, le nombre d'OEV et le montant. Le
-récapitulatif est aussi disponible **par région**.
+établissements sont listés avec leur banque, leur RIB, le nombre d'OEV et le montant ; un
+établissement sans compte bancaire est marqué **Chèque trésor**. Le récapitulatif est aussi
+disponible **par région**.
 
 ![Onglet Paiement](captures/dgfe-23-paiements.jpg)
 
 > Un OEV **sans établissement** sur sa fiche ne peut pas être payé : le bandeau jaune en indique
-> le nombre. Faites compléter les fiches par les DP. La **banque et le RIB** d'un établissement se
-> renseignent dans *Paramètres → Écoles et centres* (administrateur).
+> le nombre. Les DR complètent l'établissement des OEV retenus, le RIB ou le chèque trésor dans
+> leurs **Listes validées** (voir le [guide du DR](02-guide-dr.md), § 6). Un RIB déjà enregistré
+> se corrige dans *Paramètres → Écoles et centres* (administrateur).
 
 Lorsque les fonds sont parvenus à un établissement :
 
@@ -268,50 +292,64 @@ confirmez : elle passe en **lecture seule**. Seul un administrateur peut ramener
 
 - **Suivi des parrainés** : résultat de l'année et recommandation de chaque OEV retenu, renseignés
   par les DP et par vous (voir le [guide du DP](01-guide-dp.md), § 6).
-- **Pilotage → Tableau de bord** : pour une année (et, au choix, une session, un type d'appui, un
-  sexe, une région) : enveloppe, montant engagé et taux de consommation ; **couverture** (OEV
-  éligibles, bénéficiaires de l'État, appuyés par un partenaire) ; **profil des OEV appuyés** (âge,
-  cycle ou filière, principales vulnérabilités) ; partenaires et natures d'appui ; **résultats**
-  (réussite, redoublement, abandon).
-- **Pilotage → Extractions** : liste de paiement d'une session, liste des OEV appuyés par un
-  parrain. Les extractions sont tracées dans le journal d'audit.
+- **Pilotage** : pour une année scolaire (choisie dans une liste) et, au choix, une session, un
+  type d'appui, un sexe, une région : enveloppe, montant engagé et taux de consommation ;
+  **couverture** (OEV éligibles, bénéficiaires de l'État, appuyés par un partenaire) ; **profil
+  des OEV appuyés** (âge, cycle ou filière, principales vulnérabilités) ; partenaires et natures
+  d'appui ; **résultats** (réussite, redoublement, abandon).
+- Les extractions ont quitté le Pilotage : la **liste de paiement** se télécharge depuis l'onglet
+  *Paiement* de la session (§ 3.5), la **liste d'OEV pour un parrain** depuis sa fiche (§ 2).
+  Elles sont tracées dans le journal d'audit.
 
 ![Pilotage](captures/dgfe-32-pilotage.jpg)
 
-![Extractions du pilotage](captures/dgfe-33-pilotage-extractions.jpg)
-
 ## 4. Traiter les plaintes
 
-Menu **Gestion de plainte** : les plaintes et avis déposés sur le site public (contribution,
-mécontentement, reconnaissance, appréciation), anonymes ou non.
+Menu **Gestion de plainte** : les plaintes déposées sur le site public, anonymes ou non. Une
+pastille sur le menu indique le nombre de plaintes **non lues**. Chaque plainte a une nature :
+
+| Nature | Exemple |
+|---|---|
+| Fraude ou tentative d'arnaque | une personne demande de l'argent ou se fait passer pour un agent |
+| Abus, mauvais traitement ou corruption | un enfant maltraité, un abus de pouvoir, une demande de pot-de-vin |
+| Atteinte à la confidentialité | des informations personnelles divulguées sans autorisation |
+| Contestation liée à une demande | un désaccord sur une décision concernant un dossier |
+| Autre plainte | toute autre situation |
 
 ![Liste des plaintes](captures/dgfe-30-plaintes.jpg)
 
-Ouvrez une plainte : message, lieu, coordonnées du plaignant s'il les a laissées. Faites-la
-avancer avec **Marquer en cours** (repère 1) puis **Marquer comme traitée** (repère 2) ; une
-plainte traitée peut être rouverte.
+Cliquez sur **Voir** pour ouvrir une plainte : message de l'usager, lieu, coordonnées du
+plaignant s'il les a laissées (téléphone et adresse cliquables). La plainte est alors **marquée
+comme lue** à votre nom, avec la date ; la ligne perd son badge « Nouveau ».
 
 ![Fiche d'une plainte](captures/dgfe-31-plainte-fiche.jpg)
 
-Dans la liste, les onglets **Toutes / Nouvelle / En cours / Traitée** (repère 1) filtrent par
-statut et le champ de recherche (repère 2) retrouve une plainte par référence, mot-clé ou lieu.
-Les compteurs du haut indiquent les plaintes nouvelles à prendre en charge.
+Dans la liste, les onglets **Toutes / Non lues / Lues** (repère 1) filtrent les plaintes, la
+liste **Toutes les natures** (repère 2) les trie par nature, et le champ de recherche retrouve une
+plainte par référence, mot-clé ou lieu. **Extraire** (repère 3) télécharge en Excel ou en PDF les
+plaintes affichées, selon les filtres en cours.
 
 ![Filtres des plaintes](captures/dgfe-40-plaintes-filtres.jpg)
+
+La suite donnée à une plainte (enquête, réponse au plaignant) se fait hors de la plateforme.
 
 > Une plainte signalant une **demande d'argent** pour un dossier doit être remontée sans délai à
 > la hiérarchie : toutes les démarches du programme sont gratuites.
 
 ## 5. Désactivations d'OEV
 
-Menu **Liste des OEV** → onglet **OEV sortants** → **Demandes en attente** (repère 1) : les
-demandes des DP (décès, majorité, sortie de la vulnérabilité, perdu de vue). Ouvrez une demande
-(repère 2).
+Les demandes de désactivation viennent des **DR** (décès, majorité, sortie de la vulnérabilité,
+perdu de vue). Quand il y en a, une pastille sur le menu **Liste des OEV** en indique le nombre,
+et le menu ouvre directement les demandes.
+
+Menu **Liste des OEV** → onglet **OEV sortants** → **Demandes en attente** (repère 1). Les boutons
+**Valider** et **Refuser** de chaque ligne permettent de décider sans quitter la liste ; vous
+pouvez aussi ouvrir la demande (repère 2).
 
 ![Demandes de désactivation](captures/dgfe-34-oev-sortants.jpg)
 
 - **Valider la désactivation** (repère 1) : l'OEV ne bénéficie plus d'aucune aide.
-- **Refuser la demande** (repère 2) : indiquez le motif, transmis au DP.
+- **Refuser la demande** (repère 2) : indiquez le motif, affiché sur la fiche de l'OEV.
 
 ![Décision sur une désactivation](captures/dgfe-35-decision-desactivation.jpg)
 
@@ -319,8 +357,11 @@ Vous pouvez aussi :
 
 - **désactiver directement** un OEV depuis sa fiche (bouton *Désactiver l'OEV*, motif
   obligatoire) : la désactivation est immédiate ;
-- **réactiver** un OEV désactivé par erreur : onglet *Désactivés*, ouvrir la fiche, **Réactiver**,
-  avec le motif de la réactivation.
+- traiter l'onglet **Âge de sortie atteint** : les OEV actifs qui ont dépassé l'âge limite, déjà
+  exclus des aides automatiquement ; sur leur fiche, le motif « Devenu majeur » est proposé
+  d'office ;
+- **réactiver** un OEV désactivé par erreur : onglet *Désactivés*, bouton **Réactiver** de la
+  ligne (ou de la fiche), avec le motif de la réactivation.
 
 ## 6. Responsable DGFE : consulter les comptes
 

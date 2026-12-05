@@ -1,4 +1,4 @@
-// Phase 4 : plainte, liste/extraction, désactivation. Phase 5 : administration.
+// Phase 4 : plaintes, liste et extraction, pilotage. Phase 5 : administration.
 const { navigateur, connecter, BASE } = require('./commun');
 const { capturer, confirmer } = require('./capture');
 
@@ -16,16 +16,22 @@ async function etape(nom, fn) {
   await etape('plainte publique', async () => {
     const ctx = await browser.newContext({ ...VP, locale: 'fr-FR' });
     const p = await ctx.newPage();
-    await p.goto(BASE + '/plainte');
-    await p.locator('input[name="objet"][value="mecontentement"]').check({ force: true });
-    await p.fill('#description', 'Une personne a demandé 5 000 FCFA à la famille pour « accélérer » le dossier de l’enfant. (Plainte fictive de démonstration.)');
-    const anonyme = p.locator('#anonyme');
-    if (await anonyme.isChecked()) await anonyme.uncheck({ force: true });
-    await p.fill('#nom', 'ZONGO Pauline');
-    await p.fill('#telephone', '70 98 76 54');
-    const sel = p.locator('form select').first();
-    if (await sel.count()) await sel.selectOption({ index: 1 }).catch(() => {});
-    await Promise.all([p.waitForNavigation(), p.click('form button[type=submit]')]);
+    // Deux plaintes : une signée (fraude), une anonyme (contestation)
+    const plaintes = [
+      { objet: 'fraude', texte: 'Une personne a demandé 5 000 FCFA à la famille pour « accélérer » le dossier de l’enfant. (Plainte fictive de démonstration.)', nom: 'ZONGO Pauline', telephone: '70 98 76 54' },
+      { objet: 'contestation', texte: 'Le dossier de mon neveu a été rejeté sans que la famille sache pourquoi. (Plainte fictive de démonstration.)' },
+    ];
+    for (const pl of plaintes) {
+      await p.goto(BASE + '/plainte');
+      await p.selectOption('#objet', pl.objet);
+      await p.fill('#description', pl.texte);
+      if (pl.nom) {
+        await p.locator('#anonyme').uncheck({ force: true });
+        await p.fill('#nom', pl.nom);
+        await p.fill('#telephone', pl.telephone);
+      }
+      await Promise.all([p.waitForNavigation(), p.click('form.plainte-form button[type=submit]')]);
+    }
     await ctx.close();
   });
 
@@ -34,10 +40,9 @@ async function etape(nom, fn) {
   await etape('plaintes', async () => {
     await page.goto(BASE + '/admin/plaintes');
     await capturer(page, 'dgfe-30-plaintes', { sansDefilement: true });
-    await page.locator('a[href*="/admin/plaintes/"]').first().click();
-    await page.waitForLoadState('networkidle');
-    await capturer(page, 'dgfe-31-plainte-fiche', { reperes: [{ sel: 'button[value="en_cours"]', n: 1 }, { sel: 'button[value="traitee"]', n: 2 }] });
-    await Promise.all([page.waitForNavigation(), page.click('button[value="en_cours"]')]);
+    // Ouvrir une plainte la marque comme lue
+    await Promise.all([page.waitForNavigation(), page.locator('tbody a:has-text("Voir")').first().click()]);
+    await capturer(page, 'dgfe-31-plainte-fiche', { sansDefilement: true });
   });
   await etape('liste OEV', async () => {
     await page.goto(BASE + '/admin/liste-oev');
@@ -57,8 +62,6 @@ async function etape(nom, fn) {
   await etape('pilotage dgfe', async () => {
     await page.goto(BASE + '/admin/parrainage/pilotage');
     await capturer(page, 'dgfe-32-pilotage', { sansDefilement: true });
-    await page.goto(BASE + '/admin/parrainage/pilotage/extractions');
-    await capturer(page, 'dgfe-33-pilotage-extractions', { sansDefilement: true });
   });
   await context.close();
 

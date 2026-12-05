@@ -27,6 +27,10 @@ bash tout.sh
 Variables : `GUIDE_URL` (défaut `http://127.0.0.1:8077`), `BASE_GUIDE` (défaut `oev_guide`),
 `CHROME_PATH`.
 
+Sans base PostgreSQL jetable, un fichier SQLite convient : exportez `DB_CONNECTION=sqlite` et
+donnez le chemin **absolu** du fichier (créé vide au préalable) dans `DB_DATABASE` pour le serveur
+et dans `BASE_GUIDE` pour `tout.sh`. Le navigateur Edge de Windows peut servir de `CHROME_PATH`.
+
 ## Organisation
 
 | Script | Parcours |
@@ -35,10 +39,10 @@ Variables : `GUIDE_URL` (défaut `http://127.0.0.1:8077`), `BASE_GUIDE` (défaut
 | `phase2-circuit.js` | DR : conforme / non conforme ; DP : correction ; DGFE : intégration et complément |
 | `phase3a-parrains-session.js` | DGFE : parrain, engagement, nouvelle session |
 | `phase3b-selection.js` | DGFE : quotas, sélection, liste définitive, passage en paiement |
-| `phase3c-paiement-appuis-suivi.js` | DGFE : réception des fonds ; DP : appui, suivi de fin d'année ; DR : consultation |
-| `phase4-5.js` | Plainte publique et traitement, extraction, pilotage ; administration |
-| `phase4b-desactivation.js` | DP : demande de désactivation ; DGFE : décision |
-| `phase6-complements.js` | Profil, filtrage détaillé et export, OEV sortants, import d'appuis, fiche parrain, paiements par région, paramètres du site, référentiels |
+| `phase3c-paiement-appuis-suivi.js` | DGFE : réception des fonds ; DP : liste d'OEV pour un parrain enregistrée comme appuis, suivi de fin d'année ; DR : listes validées, consultation |
+| `phase4-5.js` | Plaintes publiques et lecture, extraction, pilotage ; administration |
+| `phase4b-desactivation.js` | DR : demande de désactivation ; DGFE : décision |
+| `phase6-complements.js` | Profil, filtrage détaillé et export, OEV sortants, brouillon de dossier, fiche parrain, paiements par région, filtres des plaintes, paramètres du site, référentiels |
 | `pdf.js` | PDF de chaque guide et document (`docs/interne/guides/pdf/`), téléchargeables dans l'espace agents |
 
 **Après toute modification d'un guide** (texte ou captures), relancez `node pdf.js` pour mettre

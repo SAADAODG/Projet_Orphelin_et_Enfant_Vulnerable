@@ -1,6 +1,6 @@
 # Guide du directeur régional (DR)
 
-Profil : **DR** – direction régionale. Version 1.0 – 4 décembre 2026
+Profil : **DR** – direction régionale. Version 1.1 – 4 décembre 2026
 
 > Lisez d'abord la [prise en main](00-prise-en-main.md). Les captures utilisent des données
 > **fictives**.
@@ -15,8 +15,9 @@ Vous **vérifiez la conformité** des dossiers soumis par les DP de votre régio
 - **non conforme** : il est renvoyé au DP avec un motif, pour correction ;
 - **rejet** : décision **définitive**, l'enfant ne sera pas intégré.
 
-Vous traitez aussi les **compléments** demandés par le niveau central, et vous consultez le
-parrainage et les paiements de votre région. Vous ne voyez que les dossiers de **votre région**, à
+Vous traitez aussi les **compléments** demandés par le niveau central, vous complétez les
+**listes validées** avant le paiement (établissements, RIB) et vous **demandez la désactivation**
+des OEV qui doivent sortir du programme. Vous ne voyez que les dossiers de **votre région**, à
 partir de leur soumission.
 
 ### Tout ce que vous pouvez faire
@@ -28,6 +29,8 @@ partir de leur soumission.
 | Traiter un complément demandé par le niveau central | Validation des dossiers | 4 |
 | Consulter les sessions, la sélection et les paiements de votre région | Sessions | 5 |
 | Consulter parrains, suivi des parrainés et pilotage de votre région | Parrains, Suivi des parrainés, Pilotage | 5 |
+| Compléter l'établissement des OEV retenus, le RIB ou le chèque trésor | Listes validées | 6 |
+| Demander la désactivation d'un OEV | Liste des OEV → fiche | 7 |
 | Consulter les OEV et les OEV sortants, filtrer et extraire | Liste des OEV, Filtrage et extraction | [Prise en main](00-prise-en-main.md) |
 
 ## 1. Votre tableau de bord
@@ -116,20 +119,68 @@ apparaît dans le compteur **Complément demandé**. La fiche affiche la demande
 ![Sessions de parrainage](captures/dr-11-sessions.jpg)
 
 - **Paiement** (onglet d'une session validée) : établissements de votre région à payer, avec
-  banque, RIB, nombre d'OEV et montant, et l'état de réception des fonds. Signalez à
-  l'administrateur les établissements sans RIB, et au DP les OEV sans établissement sur leur
-  fiche : ils ne peuvent pas être payés.
+  banque, RIB (ou « Chèque trésor »), nombre d'OEV et montant, et l'état de réception des fonds.
+  Les OEV sans établissement et les établissements sans RIB ne peuvent pas être payés : complétez-les
+  dans les **Listes validées** (§ 6).
 
 ![Paiements de la région](captures/dr-10-paiements-region.jpg)
 
 - **Parrains** : consultation du répertoire des parrains, de leurs engagements et des appuis
-  enregistrés dans votre région.
+  enregistrés dans votre région ; liste d'OEV pour un parrain depuis sa fiche (voir le
+  [guide du DP](01-guide-dp.md), § 5).
 - **Suivi des parrainés** : résultats de fin d'année et recommandations saisis par les DP de votre
   région ; utile pour relancer une province en retard (« À renseigner »).
 - **Pilotage** : tableau de bord du parrainage de votre région (budget, couverture, profil des
-  OEV appuyés, résultats) et extraction « liste pour un parrain ».
+  OEV appuyés, résultats).
 - **Filtrage et extraction**, **Liste des OEV** et **OEV sortants** : voir la
   [prise en main](00-prise-en-main.md).
+
+## 6. Compléter les listes validées avant le paiement
+
+Menu **Listes validées**. Dès que le niveau central a validé la liste définitive d'une session,
+vous y retrouvez les OEV retenus de votre région, avec leur établissement et l'état du paiement.
+Choisissez la session en haut de la page. Une pastille sur le menu indique le nombre de points à
+compléter.
+
+Les cartes du haut (repère 1) filtrent la liste : **OEV retenus**, **OEV sans établissement**,
+**établissements sans RIB**, établissements **payés par chèque trésor**.
+
+![Listes validées](captures/dr-12-listes-validees.jpg)
+
+Pour chaque ligne à compléter :
+
+- **OEV sans établissement** → **Choisir l'établissement** : choisissez l'école de la commune de
+  l'OEV (ou le centre de formation de sa province) dans la liste. S'il est absent, ouvrez **Absent
+  de la liste : l'ajouter** et saisissez son nom, public ou privé, sa banque et son RIB. La fiche
+  de l'OEV est mise à jour avec cet établissement.
+- **Établissement sans RIB** → **Renseigner le RIB** (banque et RIB), ou **Chèque trésor** si
+  l'établissement n'a pas de compte bancaire : il sera payé par chèque trésor.
+
+Un établissement déjà payé ne peut plus être modifié ici. Une fois la session clôturée, la page
+est en consultation seule.
+
+## 7. Demander la désactivation d'un OEV
+
+Un OEV qui ne doit plus bénéficier d'aucune aide (décès, majorité, sortie de la vulnérabilité,
+perdu de vue) doit être désactivé. Vous en faites la **demande**, souvent sur signalement du DP ;
+le niveau central la valide ou la refuse.
+
+1. Ouvrez la fiche de l'OEV (Liste des OEV).
+2. Cliquez sur **Demander la désactivation**, choisissez le **motif** (repère 1) et précisez-le
+   (repère 2 : date du décès, pièce reçue…). Les précisions sont obligatoires pour le motif
+   « Autre ».
+3. Cliquez sur **Envoyer la demande** et confirmez.
+
+![Demande de désactivation](captures/dr-13-demande-desactivation.jpg)
+
+La fiche indique que la demande est en attente du niveau central ; l'OEV reste bénéficiaire tant
+qu'elle n'est pas validée.
+
+![Demande en attente](captures/dr-14-desactivation-demandee.jpg)
+
+> **Âge de sortie atteint** : l'onglet de ce nom, dans *Liste des OEV → OEV sortants*, liste les
+> OEV qui ont dépassé l'âge limite. Ils sont déjà exclus des aides, automatiquement. Ouvrez leur
+> fiche pour demander la désactivation : le motif « Devenu majeur » est proposé d'office.
 
 ## Questions fréquentes
 
@@ -138,3 +189,6 @@ retourner par une demande de complément, puis renvoyez-le au DP.
 
 **Le DP me demande de modifier un dossier soumis.** Déclarez-le non conforme en indiquant la
 correction attendue : il redevient modifiable par le DP.
+
+**Le DP me signale un enfant décédé ou parti.** Demandez vous-même la désactivation depuis la
+fiche de l'OEV (§ 7) : le DP ne peut plus la demander.

@@ -1,6 +1,6 @@
 # Guide de l'administrateur
 
-Profils : **administrateur** et **superAdmin**. Version 1.0 – 4 décembre 2026
+Profils : **administrateur** et **superAdmin**. Version 1.1 – 4 décembre 2026
 
 > Lisez d'abord la [prise en main](00-prise-en-main.md). Les captures utilisent des données
 > **fictives**.
@@ -83,8 +83,8 @@ Menu **Gestion role et permission**. Les rôles prévus :
 
 | Rôle | Périmètre | Principales permissions |
 |---|---|---|
-| DP | Sa province | Constituer les dossiers, enregistrer les appuis, suivre les parrainés |
-| DR | Sa région | Valider les dossiers (conformité) |
+| DP | Sa province | Constituer les dossiers, enregistrer les appuis (liste d'OEV d'un parrain), suivre les parrainés |
+| DR | Sa région | Valider les dossiers (conformité), compléter les listes validées, demander les désactivations |
 | agent DGFE | Tout le pays | Intégrer les OEV, plaintes, parrains, sessions, appuis, suivis |
 | responsable DGFE | Tout le pays | Comme l'agent DGFE, plus la consultation des utilisateurs |
 | administrateur, superAdmin | Tout le pays | Toutes les permissions |
@@ -132,8 +132,13 @@ parrainage sont bloqués (compteur « RIB manquants » de l'onglet Paiement).
 
 Pour **ajouter un établissement** : région, province, commune, nature (école ou centre de
 formation), nom, et si possible CEB, statut (public, privé, communautaire), type, **banque**
-(repère 1) et **RIB** (repère 2). Il est aussitôt proposé dans le formulaire du dossier pour sa
+(repère 1), **RIB** (repère 2) et **mode de paiement** : virement, ou **chèque trésor** pour un
+établissement sans compte bancaire. Il est aussitôt proposé dans le formulaire du dossier pour sa
 commune.
+
+Les DP (et les DR) peuvent aussi ajouter un établissement absent depuis le formulaire du dossier,
+et les DR renseigner un RIB manquant ou choisir le chèque trésor dans les **Listes validées**. Ces
+ajouts sont tracés dans le journal. Un **RIB déjà enregistré** ne se modifie qu'ici.
 
 ![Ajouter une école](captures/admin-16-nouvelle-ecole.jpg)
 

@@ -58,6 +58,10 @@ async function capturer(page, nom, options = {}) {
   const fichier = path.join(SORTIE, nom + '.jpg');
   const format = { type: 'jpeg', quality: 85 };
   if (options.zone) {
+    // Capture en page entière : un bandeau collant (barre du haut) se dessinerait au milieu de la zone
+    await page.evaluate(() => document.querySelectorAll('body *').forEach((e) => {
+      if (getComputedStyle(e).position === 'sticky') { e.dataset.guideSticky = '1'; e.style.position = 'static'; }
+    }));
     const loc = page.locator(options.zone).first();
     const b = await loc.boundingBox();
     const m = options.marge ?? 16;
@@ -71,6 +75,7 @@ async function capturer(page, nom, options = {}) {
       clip: { x, y, width: Math.min(vp.width - Math.max(0, b.x - m), b.width + 2 * m), height: Math.min(vp.height * 1.6, b.height + 2 * m) },
       fullPage: true,
     });
+    await page.evaluate(() => document.querySelectorAll('[data-guide-sticky]').forEach((e) => { e.style.position = ''; delete e.dataset.guideSticky; }));
   } else {
     await page.screenshot({ ...format, path: fichier });
   }

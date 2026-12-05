@@ -1,6 +1,6 @@
 # Prise en main de la plateforme
 
-Guide commun à tous les profils. Version 1.0 – 4 décembre 2026
+Guide commun à tous les profils. Version 1.1 – 4 décembre 2026
 
 > Les captures de ce guide ont été réalisées sur une base de démonstration : les noms d'enfants,
 > de familles et de parrains sont **fictifs**.
@@ -53,10 +53,12 @@ région ; le niveau central voit tout le pays.
 | 1 | **Menu latéral** | Accès aux modules autorisés pour votre profil. Le bouton ☰ en haut à gauche le replie pour agrandir la zone de travail. |
 | 2 | **Recherche rapide** | Retrouver un OEV par son code (ex. OEV-2026-0101), son nom ou son prénom. |
 | 3 | **Mode clair / sombre** | Change l'apparence de l'écran ; n'a aucun effet sur les données. |
-| 4 | **Menu du compte** | Profil, paramètres du compte (mot de passe), déconnexion. |
+| 4 | **Menu du compte** | Profil et mot de passe, guide utilisateur, documentation, déconnexion. |
 
 Les cartes du tableau de bord sont cliquables : elles ouvrent directement la liste des dossiers
-correspondants (par exemple « Non conformes »).
+correspondants (par exemple « Non conformes »). Une **pastille rouge** sur une entrée du menu
+signale un travail en attente : plaintes non lues, demandes de désactivation, points à compléter
+dans les listes validées.
 
 ## 3. Votre compte
 
@@ -64,10 +66,10 @@ Cliquez sur votre nom en haut à droite pour ouvrir le menu du compte.
 
 ![Menu du compte](captures/commun-04-menu-compte.jpg)
 
-- **Profil** : votre nom et votre adresse électronique.
-- **Paramètres du compte** : changement du mot de passe.
+- **Profil** : votre nom, votre adresse électronique et votre mot de passe.
 - **Mon guide utilisateur** (repère 1) : ouvre directement le guide de votre profil (DP, DR,
   niveau central ou administrateur).
+- **Télécharger mon guide (PDF)** : le même guide, à imprimer ou à consulter hors connexion.
 - **Documentation** : tous les guides, la charte d'utilisation et la fiche de traitement.
 - **Déconnexion** : à faire systématiquement en quittant votre poste, surtout s'il est partagé.
 
@@ -84,16 +86,19 @@ l'administrateur.
 
 ### Changer son mot de passe
 
-1. Menu du compte → **Paramètres du compte**.
-2. Saisissez votre **mot de passe actuel** (repère 1).
-3. Saisissez le **nouveau mot de passe** (repère 2, 8 caractères au moins) puis **confirmez-le**
+Le changement du mot de passe se fait sur la même page **Profil**, dans le bloc **Changer le mot
+de passe**, sous vos informations personnelles.
+
+1. Saisissez votre **mot de passe actuel** (repère 1).
+2. Saisissez le **nouveau mot de passe** (repère 2, 8 caractères au moins) puis **confirmez-le**
    (repère 3).
-4. Cliquez sur **Modifier le mot de passe**.
+3. Cliquez sur **Modifier le mot de passe**.
 
 ![Changement du mot de passe](captures/commun-05-mot-de-passe.jpg)
 
-Changez le mot de passe provisoire remis à la création du compte dès la première connexion, et
-chaque fois que vous pensez qu'il a pu être vu.
+Vous êtes alors **déconnecté**, et vos sessions ouvertes sur d'autres postes sont fermées :
+reconnectez-vous avec le nouveau mot de passe. Changez le mot de passe provisoire remis à la
+création du compte dès la première connexion, et chaque fois que vous pensez qu'il a pu être vu.
 
 ## 4. Trouver un OEV
 
@@ -111,8 +116,10 @@ L'onglet **OEV sortants** (repère 1) de la Liste des OEV présente :
 
 - **Désactivés** : les OEV qui ne bénéficient plus d'aucune aide, avec le motif (décès,
   majorité, sortie de la vulnérabilité, perdu de vue…) et la date ;
-- **Demandes en attente** : les demandes de désactivation pas encore décidées par le niveau
-  central.
+- **Demandes en attente** : les demandes de désactivation faites par les DR, pas encore décidées
+  par le niveau central ;
+- **Âge de sortie atteint** : les OEV encore actifs qui ont dépassé l'âge limite (*Paramètres →
+  Âge des OEV*). Ils sont déjà exclus des aides, automatiquement, et restent à désactiver.
 
 Un filtre par motif et une recherche par code ou nom sont disponibles.
 

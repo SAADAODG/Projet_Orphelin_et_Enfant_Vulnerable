@@ -1,4 +1,4 @@
-// Phase 4b : demande de désactivation (DP) et décision (DGFE).
+// Phase 4b : demande de désactivation (DR : le DP ne la demande plus) et décision (DGFE).
 const { navigateur, connecter, BASE } = require('./commun');
 const { capturer, confirmer } = require('./capture');
 
@@ -12,9 +12,9 @@ async function etape(nom, fn) {
   const browser = await navigateur();
   let context, page;
 
-  // ---------- DP : demande de désactivation ----------
-  ({ context, page } = await connecter(browser, 'dp', VP));
-  await etape('désactivation DP', async () => {
+  // ---------- DR : demande de désactivation ----------
+  ({ context, page } = await connecter(browser, 'dr', VP));
+  await etape('désactivation DR', async () => {
     await page.goto(BASE + '/admin/liste-oev?q=YAMEOGO');
     await page.locator('tbody tr:has-text("YAMEOGO") a[href*="/admin/oevs/"]').first().click();
     await page.waitForLoadState('networkidle');
@@ -22,11 +22,11 @@ async function etape(nom, fn) {
     await page.locator('#formDesactivation').waitFor({ state: 'visible' });
     await page.selectOption('#desactivation_motif', 'perdu_de_vue');
     await page.fill('#desactivation_commentaire', 'La famille a quitté la commune en octobre 2026 sans laisser d’adresse.');
-    await capturer(page, 'dp-30-demande-desactivation', { zone: '#formDesactivation', reperes: [{ sel: '#desactivation_motif', n: 1 }, { sel: '#desactivation_commentaire', n: 2 }] });
+    await capturer(page, 'dr-13-demande-desactivation', { zone: '#formDesactivation', reperes: [{ sel: '#desactivation_motif', n: 1 }, { sel: '#desactivation_commentaire', n: 2 }] });
     await page.locator('#formDesactivation button[type=submit]').click();
     if (await page.locator('.swal2-confirm').isVisible({ timeout: 1500 }).catch(() => false)) await Promise.all([page.waitForNavigation(), page.click('.swal2-confirm')]);
     else await page.waitForLoadState('networkidle');
-    await capturer(page, 'dp-31-desactivation-demandee', { sansDefilement: true });
+    await capturer(page, 'dr-14-desactivation-demandee', { sansDefilement: true });
   });
   await context.close();
 

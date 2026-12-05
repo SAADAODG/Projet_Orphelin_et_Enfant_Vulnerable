@@ -1,4 +1,5 @@
-// Phase 3c : réception des fonds (DGFE), appui d'un partenaire et suivi de fin d'année (DP), consultations (DR).
+// Phase 3c : réception des fonds (DGFE), liste d'OEV pour un parrain enregistrée comme appuis et suivi de fin
+// d'année (DP), listes validées et consultations (DR).
 const { navigateur, connecter, BASE } = require('./commun');
 const { capturer, confirmer } = require('./capture');
 
@@ -29,26 +30,28 @@ const VP = { viewport: { width: 1280, height: 800 } };
   await capturer(page, 'dgfe-26-export-paiement', { zone: '#exportPaiementModal .modal-content' });
   await context.close();
 
-  // ---------- DP : appui d'un partenaire ----------
+  // ---------- DP : liste d'OEV pour un parrain, enregistrée comme appuis ----------
+  // (la saisie unitaire et l'import Excel d'appuis ont été retirés : la liste remise au parrain vaut appui)
   ({ context, page } = await connecter(browser, 'dp', VP));
+  await page.goto(BASE + '/admin/parrainage/parrains/1');
+  await capturer(page, 'dp-20-fiche-parrain', { sansDefilement: true, reperes: [{ sel: 'a:has-text("Liste d’OEV pour ce parrain")', n: 1 }] });
+  await Promise.all([page.waitForNavigation(), page.click('a:has-text("Liste d’OEV pour ce parrain")')]);
+  // Nature proposée par le parrain (présélectionnée) ; la case d'enregistrement n'est active qu'avec une nature
+  if (!(await page.locator('#nature_id').inputValue())) {
+    await page.locator('#nature_id').selectOption({ index: 1 });
+    await Promise.all([page.waitForNavigation(), page.click('button:has-text("Actualiser l’aperçu")')]);
+  }
+  await page.locator('#enregistrer_appuis').check();
+  await page.fill('#montant_appui', '85000');
+  // Formulaire entier (de la nature d'appui aux boutons de téléchargement) : plus haut que la fenêtre
+  await capturer(page, 'dp-21-liste-oev-parrain', {
+    zone: '#formParrain',
+    marge: 8,
+    reperes: [{ sel: '#nature_id', n: 1 }, { sel: 'label[for="enregistrer_appuis"]', n: 2 }, { sel: 'button[data-export-excel]', n: 3 }],
+  });
+  await Promise.all([page.waitForEvent('download'), page.click('button[data-export-excel]')]);
   await page.goto(BASE + '/admin/parrainage/appuis');
-  await capturer(page, 'dp-20-appuis', { sansDefilement: true, reperes: [{ sel: '[data-bs-target="#nouvelAppuiModal"]', n: 1 }] });
-  await page.click('[data-bs-target="#nouvelAppuiModal"]');
-  const m = page.locator('#nouvelAppuiModal');
-  await m.waitFor({ state: 'visible' });
-  await m.locator('#recherche_oev').fill('SAWADOGO Boukary');
-  await m.locator('[data-oev-resultats] button, [data-oev-resultats] a').first().waitFor({ timeout: 8000 });
-  await capturer(page, 'dp-21-appui-recherche-oev', { zone: '#nouvelAppuiModal .modal-content', reperes: [{ sel: '#nouvelAppuiModal #recherche_oev', n: 1 }, { sel: '#nouvelAppuiModal [data-oev-resultats] > *', n: 2 }] });
-  await m.locator('[data-oev-resultats] button, [data-oev-resultats] a').first().click();
-  await m.locator('#parrain_id').selectOption({ index: 1 });
-  const nature = await m.locator('#nature_appui_id option').evaluateAll((os) => (os.find((o) => /Matériel/i.test(o.textContent)) || os[1]).value);
-  await m.locator('#nature_appui_id').selectOption(nature);
-  await m.locator('#montant').fill('85000');
-  await m.locator('#date_debut').fill('2026-10-05');
-  await m.locator('#observations').fill('Kit scolaire complet et vélo pour se rendre à l’école (6 km).');
-  await capturer(page, 'dp-22-appui-formulaire', { zone: '#nouvelAppuiModal .modal-content', reperes: [{ sel: '#nouvelAppuiModal #parrain_id', n: 1 }, { sel: '#nouvelAppuiModal #nature_appui_id', n: 2 }, { sel: '#nouvelAppuiModal #montant', n: 3 }] });
-  await Promise.all([page.waitForNavigation(), m.locator('button[type=submit]').click()]);
-  await capturer(page, 'dp-23-appui-enregistre', { sansDefilement: true });
+  await capturer(page, 'dp-23-appuis', { sansDefilement: true });
 
   // ---------- DP : suivi de fin d'année ----------
   await page.goto(BASE + '/admin/parrainage/suivis');
@@ -82,8 +85,10 @@ const VP = { viewport: { width: 1280, height: 800 } };
   await capturer(page, 'dp-27-pilotage', { sansDefilement: true });
   await context.close();
 
-  // ---------- DR : consultation du paiement de sa région ----------
+  // ---------- DR : listes validées, consultation du paiement de sa région ----------
   ({ context, page } = await connecter(browser, 'dr', VP));
+  await page.goto(BASE + '/admin/parrainage/listes-validees');
+  await capturer(page, 'dr-12-listes-validees', { sansDefilement: true, reperes: [{ sel: 'section[aria-label="À compléter"]', n: 1 }] });
   await page.goto(BASE + `/admin/parrainage/sessions/${SESSION}/paiements`);
   await capturer(page, 'dr-10-paiements-region', { sansDefilement: true });
   await page.goto(BASE + '/admin/parrainage/sessions');
