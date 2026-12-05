@@ -1050,11 +1050,14 @@
                                                 'valeurs' => $vListe('types_handicap'),
                                                 'requis' => true,
                                             ])</div>
-                                            <div class="col-12">@include('oevs.champs._texte', [
+                                            {{-- Détails demandés seulement pour le type « Autres » --}}
+                                            <div class="col-12" data-si="types_handicap[]:autre">@include('oevs.champs._texte', [
                                                 'nom' => 'nature_handicap',
-                                                'label' => 'Détails sur le handicap',
+                                                'label' => 'Précisez le handicap',
                                                 'valeur' => $v('nature_handicap'),
                                                 'max' => 255,
+                                                'requis' => true,
+                                                'erreur' => 'Précisez le handicap.',
                                             ])</div>
                                         </div>
                                     </div>
@@ -1717,14 +1720,13 @@
                                     ['Autre vulnérabilité', 'vulnerabilite_precision', null, 'vulnerabilites[]:autre'],
                                     ['Handicap', 'handicap'],
                                     ['Type de handicap', 'types_handicap[]', null, 'handicap:1'],
-                                    ['Détails du handicap', 'nature_handicap', null, 'handicap:1'],
+                                    ['Précision du handicap', 'nature_handicap', null, 'handicap:1&&types_handicap[]:autre'],
                                     ['Maladie', 'maladie_chronique'],
                                     ['Nom de la maladie', 'maladie_nom', null, 'maladie_chronique:1'],
                                     ['Suivi clinique', 'suivi_clinique', null, 'maladie_chronique:1'],
                                     ['Source de revenu', 'source_revenu'],
                                     ['Revenu annuel du ménage', 'revenu_menage_annuel', 'fcfa'],
                                     ['Personnes du ménage', 'taille_menage'],
-                                    ['Niveau de revenu', 'niveau_revenu_calcule'],
                                     ['Logement', 'logement'],
                                 ],
                             ],

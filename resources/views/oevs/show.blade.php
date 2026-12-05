@@ -136,7 +136,7 @@
             <span class="badge rounded-pill text-bg-danger" title="Âge de sortie : {{ $oev->ageLimite() }} ans (Paramètres > Âge des OEV)"><i class="bi bi-hourglass-bottom" aria-hidden="true"></i> Âge de sortie atteint</span>
           @endif
           @if ($oev->handicap)
-            <span class="oev-puce"><i class="bi bi-universal-access" aria-hidden="true"></i>{{ $oev->nature_handicap }}</span>
+            <span class="oev-puce"><i class="bi bi-universal-access" aria-hidden="true"></i>{{ $oev->nature_handicap ?: 'Situation de handicap' }}</span>
           @endif
         </div>
       </div>
@@ -342,7 +342,7 @@
             {!! $info('Situation de handicap', $oev->handicap ? 'Oui' : 'Non') !!}
             @if ($oev->handicap)
               {!! $infoSi('Type de handicap', implode(', ', $oev->libelles('types_handicap', Oev::TYPES_HANDICAP))) !!}
-              {!! $infoSi('Détails du handicap', $oev->nature_handicap) !!}
+              {!! $infoSi('Précision du handicap', $oev->nature_handicap) !!}
             @endif
             {!! $infoSi('Maladie', $oev->maladie_chronique === null ? null : ($oev->maladie_chronique ? ($oev->maladie_nom ?: 'Oui') : 'Non')) !!}
             @if ($oev->maladie_chronique)

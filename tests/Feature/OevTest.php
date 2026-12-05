@@ -317,7 +317,20 @@ class OevTest extends TestCase
 
         $this->post(route('oevs.store'), $this->donneesOev(['handicap' => '1', 'types_handicap' => ['moteur', 'visuel'], 'nature_handicap' => 'Utilise un fauteuil']))
             ->assertSessionHasNoErrors();
-        $this->assertSame(['moteur', 'visuel'], Oev::firstOrFail()->types_handicap);
+        $oev = Oev::firstOrFail();
+        $this->assertSame(['moteur', 'visuel'], $oev->types_handicap);
+        // La précision n'accompagne que le type « Autres »
+        $this->assertNull($oev->nature_handicap);
+
+        // « Autres » : la précision est exigée, puis enregistrée
+        $this->post(route('oevs.store'), $this->donneesOev(['nom' => 'AUTRE', 'handicap' => '1', 'types_handicap' => ['autre']]))
+            ->assertSessionHasErrors('nature_handicap');
+        $this->post(route('oevs.store'), $this->donneesOev(['nom' => 'AUTRE', 'handicap' => '1', 'types_handicap' => ['albinisme', 'autre'], 'nature_handicap' => 'Bec-de-lièvre']))
+            ->assertSessionHasNoErrors();
+        $this->assertSame('Bec-de-lièvre', Oev::where('nom', 'AUTRE')->value('nature_handicap'));
+
+        // Le formulaire n'affiche pas le niveau du revenu calculé (classé par le serveur)
+        $this->get(route('oevs.create'))->assertOk()->assertDontSee('classé automatiquement')->assertSee('data-si="types_handicap[]:autre"', false);
     }
 
     // ---------- Fiche d'identification (champs OEV) ----------

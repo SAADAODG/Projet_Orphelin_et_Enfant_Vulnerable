@@ -51,6 +51,8 @@ final class MiseEnFormeOev
         self::effacer($v, $v['pere_vivant'] !== 'non', ['pere_date_deces', 'pere_deces_confirme']);
         self::effacer($v, ($v['lieu_de_vie'] ?? null) !== 'autre', ['lieu_de_vie_precision']);
         self::effacer($v, ! $v['handicap'], ['types_handicap', 'nature_handicap']);
+        // La précision n'accompagne que le type « Autres »
+        self::effacer($v, ! in_array('autre', (array) ($v['types_handicap'] ?? []), true), ['nature_handicap']);
         self::effacer($v, ! in_array($v['groupe_population'] ?? null, Oev::GROUPES_MOBILES, true), ['lieu_provenance', 'lieu_provenance_commune_id']);
         self::effacer($v, ! $v['tuteur_a_cnib'], ['tuteur_cnib']);
         self::effacer($v, $v['tuteur_lien'] !== 'autre_parent', ['tuteur_lien_precision']);

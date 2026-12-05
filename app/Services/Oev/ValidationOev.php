@@ -299,7 +299,8 @@ class ValidationOev
             'handicap' => ['required', 'boolean'],
             'types_handicap' => ['nullable', 'array', 'required_if:handicap,1'],
             'types_handicap.*' => [Rule::in(array_keys(Oev::TYPES_HANDICAP))],
-            'nature_handicap' => ['nullable', 'string', 'max:255'],
+            // Précision demandée pour le type « Autres » seulement
+            'nature_handicap' => ['nullable', Rule::requiredIf($request->input('handicap') === '1' && in_array('autre', (array) $request->input('types_handicap'), true)), 'string', 'max:255'],
             'maladie_chronique' => ['nullable', 'boolean'],
             'maladie_nom' => ['nullable', 'required_if:maladie_chronique,1', 'string', 'max:150'],
             'suivi_clinique' => ['nullable', 'required_if:maladie_chronique,1', 'boolean'],
@@ -440,6 +441,7 @@ class ValidationOev
 
         return [
             'types_handicap.required_if' => 'Précisez le type de handicap.',
+            'nature_handicap.required' => 'Type de handicap « Autres » : précisez le handicap.',
             'required_if' => 'Le champ « :attribute » est obligatoire avec cette réponse.',
             'systeme_educatif.required' => self::OBLIGATOIRE_SCOLARISE,
             'etablissement_actuel.required' => self::OBLIGATOIRE_SCOLARISE,

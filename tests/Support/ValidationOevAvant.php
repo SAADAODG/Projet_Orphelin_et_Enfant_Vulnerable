@@ -309,7 +309,8 @@ class ValidationOevAvant
             'handicap' => ['required', 'boolean'],
             'types_handicap' => ['nullable', 'array', 'required_if:handicap,1'],
             'types_handicap.*' => [Rule::in(array_keys(Oev::TYPES_HANDICAP))],
-            'nature_handicap' => ['nullable', 'string', 'max:255'],
+            // Décembre 2026 : précision demandée pour le type « Autres » seulement (comme ValidationOev)
+            'nature_handicap' => ['nullable', Rule::requiredIf($entree('handicap') === '1' && in_array('autre', (array) $entree('types_handicap'), true)), 'string', 'max:255'],
             'maladie_chronique' => ['nullable', 'boolean'],
             'maladie_nom' => ['nullable', 'required_if:maladie_chronique,1', 'string', 'max:150'],
             'suivi_clinique' => ['nullable', 'required_if:maladie_chronique,1', 'boolean'],
@@ -437,6 +438,7 @@ class ValidationOevAvant
         $effacer($validated['pere_vivant'] !== 'non', ['pere_date_deces', 'pere_deces_confirme']);
         $effacer(($validated['lieu_de_vie'] ?? null) !== 'autre', ['lieu_de_vie_precision']);
         $effacer(! $validated['handicap'], ['types_handicap', 'nature_handicap']);
+        $effacer(! in_array('autre', (array) ($validated['types_handicap'] ?? []), true), ['nature_handicap']);
         $effacer(! in_array($validated['groupe_population'] ?? null, Oev::GROUPES_MOBILES, true), ['lieu_provenance', 'lieu_provenance_commune_id']);
         $effacer(! $validated['tuteur_a_cnib'], ['tuteur_cnib']);
         $effacer($validated['tuteur_lien'] !== 'autre_parent', ['tuteur_lien_precision']);
