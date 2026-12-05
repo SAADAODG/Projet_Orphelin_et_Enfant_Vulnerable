@@ -191,10 +191,10 @@ class OevTest extends TestCase
         $this->post(route('oevs.store'), $this->donneesOev(['nom' => 'ZONGO', 'revenu_menage_annuel' => '600000']))
             ->assertSessionHasErrors('taille_menage');
 
-        // Le formulaire demande le revenu et la taille du ménage, et affiche le seuil
+        // Le formulaire demande le revenu et la taille du ménage (le classement, lui, n'est pas affiché)
         $this->get(route('oevs.create'))->assertOk()
             ->assertSee('name="revenu_menage_annuel"', false)->assertSee('name="taille_menage"', false)
-            ->assertSee('247 806 FCFA</span> par personne et par an', false);
+            ->assertDontSee('Seuil national de pauvreté');
     }
 
     // ---------- Doublons (homonymes) ----------
