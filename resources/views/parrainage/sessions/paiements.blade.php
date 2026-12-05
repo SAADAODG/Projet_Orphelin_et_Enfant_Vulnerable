@@ -21,7 +21,7 @@
 @endphp
 
 @section('content')
-<div class="container-fluid px-3 px-lg-4 py-4">
+<div class="container-fluid px-3 px-lg-4 py-4 session-lisible">
   <div class="page-heading">
     <div class="page-heading-copy">
       <span class="page-icon"><i class="bi bi-bank" aria-hidden="true"></i></span>
