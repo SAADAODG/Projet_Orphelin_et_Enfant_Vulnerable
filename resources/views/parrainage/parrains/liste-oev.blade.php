@@ -56,7 +56,7 @@
           <h2 class="h5 mb-1 section-title"><i class="bi bi-person-heart" aria-hidden="true"></i><span>OEV à proposer à {{ $parrain->nom }}</span></h2>
           <p class="text-muted mb-0">
             <strong>1.</strong> Ajustez si besoin l’année, la nature d’appui et la zone (les OEV déjà appuyés pour cette nature sont exclus).
-            <strong>2.</strong> Téléchargez la liste en Excel ou en PDF@if ($peutEnregistrerAppuis), en l’enregistrant comme appuis du parrain@endif.
+            <strong>2.</strong> Téléchargez la liste en Excel ou en PDF{{ $peutEnregistrerAppuis ? ', en l’enregistrant comme appuis du parrain' : '' }}.
           </p>
         </div>
       </div>

@@ -369,7 +369,9 @@ class PilotageParrainageTest extends TestCase
         $this->actingAs($this->central)->get(route('parrainage.liste-parrain', ['vue' => 'paiement']))->assertRedirect(route('parrainage.parrains.index'));
         $this->actingAs($this->dp)->get(route('parrainage.liste-parrain', ['parrain_id' => $this->parrain->id]))->assertOk()
             ->assertSee('OEV à proposer à ' . $this->parrain->nom, false)->assertDontSee('Choisir une session validée')
-            ->assertDontSee('Choisir un parrain');
+            ->assertDontSee('Choisir un parrain')
+            // Marche à suivre : texte rendu, sans directive Blade affichée telle quelle
+            ->assertSee('en l’enregistrant comme appuis du parrain', false)->assertDontSee('@if', false)->assertDontSee('@endif', false);
         $this->actingAs($this->dp)->get(route('parrainage.liste-parrain.export', ['parrain_id' => $this->parrain->id, 'format' => 'pdf', 'filtre' => 1]))
             ->assertOk()->assertHeader('content-type', 'application/pdf');
     }
