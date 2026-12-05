@@ -6,9 +6,7 @@ use App\Http\Controllers\Concerns\CloisonneParZone;
 use App\Models\AppuiPartenaire;
 use App\Models\EngagementParrain;
 use App\Models\JournalActivite;
-use App\Models\NatureAppui;
 use App\Models\Parrain;
-use App\Support\Montant;
 use App\Support\Permissions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,7 +18,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Module « Parrains », vue « Répertoire des parrains » : le niveau central gère le répertoire
- * (identité, engagements) ; les autres le consultent. La zone d'intervention se choisit à l'extraction
+ * (identité, protocoles d'entente) ; les autres le consultent. La zone d'intervention se choisit à l'extraction
  * de la liste d'OEV proposée au parrain (Pilotage > Extractions).
  */
 class ParrainController extends Controller
@@ -88,7 +86,6 @@ class ParrainController extends Controller
                 ->groupBy('annee')
                 ->orderByDesc('annee')
                 ->get(),
-            'natures' => NatureAppui::actives()->get(),
         ]);
     }
 
@@ -135,37 +132,34 @@ class ParrainController extends Controller
         return redirect()->route('parrainage.parrains.index')->with('success', 'Parrain supprimé.');
     }
 
+    /**
+     * Protocole d'entente signé avec le parrain (anciennement « engagement ») : document obligatoire, date de signature,
+     * durée. Le nombre d'OEV, la nature et les critères se choisissent à chaque appui (liste d'OEV pour ce parrain).
+     */
     public function storeEngagement(Request $request, Parrain $parrain): RedirectResponse
     {
-        $request->merge(['montant_prevu' => Montant::normaliserSaisie($request->input('montant_prevu'))]);
         $donnees = $request->validateWithBag('engagement', [
             'date_engagement' => ['required', 'date'],
             'duree_mois' => ['nullable', 'integer', 'min:1', 'max:600'],
-            'natures_appui' => ['nullable', 'array'],
-            'natures_appui.*' => ['integer', Rule::exists('natures_appui', 'id')],
-            'nombre_oev_prevu' => ['nullable', 'integer', 'min:1'],
-            'montant_prevu' => ['nullable', 'integer', 'min:0'],
-            'convention' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,doc,docx', 'max:5120'],
+            'convention' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png,doc,docx', 'max:5120'],
         ], [
-            'convention.mimes' => 'La convention doit être un fichier PDF, Word ou une image.',
-            'convention.max' => 'La convention ne doit pas dépasser 5 Mo.',
+            'date_engagement.required' => 'Indiquez la date de signature du protocole d’entente.',
+            'convention.required' => 'Chargez le protocole d’entente signé.',
+            'convention.mimes' => 'Le protocole doit être un fichier PDF, Word ou une image.',
+            'convention.max' => 'Le protocole ne doit pas dépasser 5 Mo.',
         ]);
 
+        $fichier = $request->file('convention');
         $engagement = $parrain->engagements()->create(collect($donnees)->except('convention')->all() + [
-            'natures_appui' => array_map('intval', $donnees['natures_appui'] ?? []),
+            'natures_appui' => [],
+            'convention_chemin' => $fichier->store("parrains/{$parrain->id}", 'local'),
+            'convention_nom' => $fichier->getClientOriginalName(),
             'created_by' => $request->user()->id,
         ]);
-        if ($request->hasFile('convention')) {
-            $fichier = $request->file('convention');
-            $engagement->update([
-                'convention_chemin' => $fichier->store("parrains/{$parrain->id}", 'local'),
-                'convention_nom' => $fichier->getClientOriginalName(),
-            ]);
-        }
 
-        JournalActivite::consigner('parrain.engagement', $parrain, "Engagement du {$engagement->date_engagement->format('d/m/Y')} ajouté");
+        JournalActivite::consigner('parrain.engagement', $parrain, "Protocole d’entente du {$engagement->date_engagement->format('d/m/Y')} chargé");
 
-        return redirect()->route('parrainage.parrains.show', $parrain)->with('success', 'Engagement enregistré.');
+        return redirect()->route('parrainage.parrains.show', $parrain)->with('success', 'Protocole d’entente enregistré.');
     }
 
     public function destroyEngagement(Parrain $parrain, EngagementParrain $engagement): RedirectResponse
@@ -174,9 +168,9 @@ class ParrainController extends Controller
 
         $this->supprimerConvention($engagement);
         $engagement->delete();
-        JournalActivite::consigner('parrain.engagement_suppression', $parrain, "Engagement du {$engagement->date_engagement->format('d/m/Y')} supprimé");
+        JournalActivite::consigner('parrain.engagement_suppression', $parrain, "Protocole d’entente du {$engagement->date_engagement->format('d/m/Y')} supprimé");
 
-        return redirect()->route('parrainage.parrains.show', $parrain)->with('success', 'Engagement supprimé.');
+        return redirect()->route('parrainage.parrains.show', $parrain)->with('success', 'Protocole d’entente supprimé.');
     }
 
     public function convention(Parrain $parrain, EngagementParrain $engagement): StreamedResponse

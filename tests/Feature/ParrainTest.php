@@ -140,22 +140,32 @@ class ParrainTest extends TestCase
         $this->assertModelMissing($vierge);
     }
 
-    public function test_un_engagement_s_enregistre_avec_sa_convention(): void
+    public function test_un_protocole_d_entente_s_enregistre_avec_son_document(): void
     {
         Storage::fake('local');
+        $route = route('parrainage.parrains.engagements.store', $this->parrain);
 
-        $this->actingAs($this->central)->post(route('parrainage.parrains.engagements.store', $this->parrain), [
+        // Le document signé est obligatoire
+        $this->actingAs($this->central)->post($route, ['date_engagement' => '2026-09-15', 'duree_mois' => 24])
+            ->assertSessionHasErrorsIn('engagement', 'convention');
+
+        // Nombre d'OEV, montant et natures ne se saisissent plus ici (ils se choisissent à chaque appui) : ignorés
+        $this->post($route, [
             'date_engagement' => '2026-09-15', 'duree_mois' => 24, 'nombre_oev_prevu' => 50, 'montant_prevu' => '5 000 000',
-            'natures_appui' => [$this->nature('scolaire')->id, $this->nature('sante')->id],
-            'convention' => UploadedFile::fake()->create('convention.pdf', 200, 'application/pdf'),
+            'natures_appui' => [$this->nature('scolaire')->id],
+            'convention' => UploadedFile::fake()->create('protocole.pdf', 200, 'application/pdf'),
         ])->assertSessionHasNoErrors();
 
-        $engagement = $this->parrain->engagements()->sole();
-        $this->assertSame(5_000_000, $engagement->montant_prevu);
-        $this->assertSame(['Scolaire', 'Santé'], $engagement->natures()->pluck('libelle')->all());
-        Storage::disk('local')->assertExists($engagement->convention_chemin);
+        $protocole = $this->parrain->engagements()->sole();
+        $this->assertSame(24, (int) $protocole->duree_mois);
+        $this->assertNull($protocole->montant_prevu);
+        $this->assertNull($protocole->nombre_oev_prevu);
+        Storage::disk('local')->assertExists($protocole->convention_chemin);
 
-        $this->actingAs($this->dp)->get(route('parrainage.parrains.engagements.convention', [$this->parrain, $engagement]))->assertOk();
+        $this->get(route('parrainage.parrains.show', $this->parrain))->assertOk()
+            ->assertSee('Protocoles d’entente', false)->assertSee('protocole.pdf')->assertSee('15/09/2028')
+            ->assertDontSee('Nombre d’OEV prévu', false);
+        $this->actingAs($this->dp)->get(route('parrainage.parrains.engagements.convention', [$this->parrain, $protocole]))->assertOk();
     }
 
     public function test_le_dp_enregistre_un_appui_pour_un_oev_integre_de_sa_province(): void

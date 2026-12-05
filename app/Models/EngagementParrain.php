@@ -6,7 +6,11 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Collection;
 
-/** Engagement pris par un parrain : durée, natures d'appui proposées, nombre d'OEV et montant prévus. */
+/**
+ * Protocole d'entente signé avec un parrain (table « engagements_parrain », nom historique) : document signé
+ * (convention_*), date de signature, durée. Natures, nombre d'OEV et montant prévus ne sont plus saisis (anciens
+ * engagements seulement) : ils se choisissent à chaque appui.
+ */
 class EngagementParrain extends Model
 {
     protected $table = 'engagements_parrain';

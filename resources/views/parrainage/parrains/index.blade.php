@@ -30,8 +30,8 @@
   <div class="alert alert-light border mt-3 mb-0 small d-flex flex-wrap gap-3 align-items-center">
     <strong><i class="bi bi-signpost-split me-1" aria-hidden="true"></i> Avec un parrain :</strong>
     <span><span class="badge rounded-pill text-bg-primary">1</span> Enregistrer le parrain</span>
-    <span><span class="badge rounded-pill text-bg-primary">2</span> Saisir son engagement</span>
-    <span><span class="badge rounded-pill text-bg-primary">3</span> Lui remettre une liste d’OEV (enregistrée comme appuis)</span>
+    <span><span class="badge rounded-pill text-bg-primary">2</span> Charger son protocole d’entente</span>
+    <span><span class="badge rounded-pill text-bg-primary">3</span> À chaque appui, lui remettre une liste d’OEV : nature, nombre d’OEV, critères (enregistrée comme appuis)</span>
     <span class="text-muted">La fiche de chaque parrain guide ces étapes.</span>
   </div>
 
@@ -43,7 +43,7 @@
           @if (array_filter($filtres, fn ($v) => $v !== null && $v !== ''))
             Résultats filtrés — <a href="{{ route('parrainage.parrains.index') }}" class="text-decoration-none">retirer les filtres</a>
           @else
-            Cliquez sur un parrain pour ouvrir sa fiche (engagements, appuis).
+            Cliquez sur un parrain pour ouvrir sa fiche (protocoles d’entente, appuis).
           @endif
         </p>
       </div>

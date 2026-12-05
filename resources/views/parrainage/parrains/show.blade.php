@@ -49,11 +49,11 @@
     $nbAppuis = (int) $parAnnee->sum('appuis');
     $etapesParrain = [
         ['fait' => true, 'titre' => 'Fiche du parrain', 'texte' => 'Nom, type et contact enregistrés.', 'lien' => $gere ? [route('parrainage.parrains.edit', $parrain), 'Modifier'] : null],
-        ['fait' => $nbEngagements > 0, 'titre' => 'Son engagement', 'texte' => $nbEngagements ? "{$nbEngagements} engagement(s) : natures d’appui, nombre d’OEV, convention." : 'Ce que le parrain s’engage à financer (natures d’appui, nombre d’OEV, convention).',
-            'lien' => $gere ? ['#formEngagement', $nbEngagements ? 'Ajouter un engagement' : 'Saisir l’engagement'] : null],
+        ['fait' => $nbEngagements > 0, 'titre' => 'Son protocole d’entente', 'texte' => $nbEngagements ? "{$nbEngagements} protocole(s) d’entente chargé(s)." : 'Charger le protocole d’entente signé avec le parrain (date de signature, durée).',
+            'lien' => $gere ? ['#formEngagement', $nbEngagements ? 'Ajouter un protocole' : 'Charger le protocole'] : null],
         ['fait' => $nbAppuis > 0, 'titre' => 'Liste d’OEV à lui proposer', 'texte' => $nbAppuis
                 ? "{$nbAppuis} appui(s) enregistré(s) à partir des listes remises."
-                : 'Les OEV prioritaires de la zone, pas encore appuyés : la liste téléchargée est enregistrée comme appuis du parrain.',
+                : 'À chaque appui : nature, nombre d’OEV et critères ; la liste téléchargée est enregistrée comme appuis du parrain.',
             'lien' => [route('parrainage.liste-parrain', ['parrain_id' => $parrain->id]), 'Préparer la liste']],
     ];
   @endphp
@@ -124,44 +124,50 @@
 
     <div class="col-12">
       <section class="oev-carte">
-        <h2 class="oev-carte-titre"><i class="bi bi-file-earmark-text" aria-hidden="true"></i> Engagements</h2>
+        {{-- Protocoles d'entente (anciens « engagements ») : le document signé, sa date et sa durée. Le nombre d'OEV
+             et les critères se choisissent à chaque appui, dans « Liste d'OEV pour ce parrain ». --}}
+        <h2 class="oev-carte-titre"><i class="bi bi-file-earmark-text" aria-hidden="true"></i> Protocoles d’entente</h2>
         @if ($parrain->engagements->isEmpty())
-          <p class="text-muted">Aucun engagement enregistré.</p>
+          <p class="text-muted">Aucun protocole d’entente chargé.</p>
         @else
           <div class="table-responsive">
             <table class="table align-middle">
               <thead>
                 <tr>
-                  <th scope="col">Date</th>
+                  <th scope="col">Signé le</th>
                   <th scope="col">Durée</th>
-                  <th scope="col">Natures d’appui</th>
-                  <th scope="col" class="text-end">OEV prévus</th>
-                  <th scope="col" class="text-end">Montant prévu</th>
-                  <th scope="col">Convention</th>
+                  <th scope="col">Échéance</th>
+                  <th scope="col">Document</th>
                   @if ($gere)<th scope="col" class="text-end">Action</th>@endif
                 </tr>
               </thead>
               <tbody>
                 @foreach ($parrain->engagements as $engagement)
+                  @php($echeance = $engagement->duree_mois ? $engagement->date_engagement->copy()->addMonths($engagement->duree_mois) : null)
                   <tr>
                     <td>{{ $engagement->date_engagement->format('d/m/Y') }}</td>
                     <td>{{ $engagement->duree_mois ? $engagement->duree_mois . ' mois' : '—' }}</td>
-                    <td class="small">{{ $engagement->natures()->pluck('libelle')->implode(', ') ?: '—' }}</td>
-                    <td class="text-end">{{ $engagement->nombre_oev_prevu ?? '—' }}</td>
-                    <td class="text-end text-nowrap">{{ $engagement->montant_prevu !== null ? Montant::fcfa($engagement->montant_prevu) : '—' }}</td>
                     <td>
-                      @if ($engagement->convention_chemin)
-                        <a href="{{ route('parrainage.parrains.engagements.convention', [$parrain, $engagement]) }}" target="_blank" rel="noopener"><i class="bi bi-paperclip" aria-hidden="true"></i> {{ $engagement->convention_nom }}</a>
+                      @if ($echeance)
+                        {{ $echeance->format('d/m/Y') }}
+                        @if ($echeance->isPast())<span class="badge rounded-pill text-bg-secondary ms-1">Échu</span>@else<span class="badge rounded-pill text-bg-success ms-1">En cours</span>@endif
                       @else
                         —
                       @endif
                     </td>
+                    <td>
+                      @if ($engagement->convention_chemin)
+                        <a href="{{ route('parrainage.parrains.engagements.convention', [$parrain, $engagement]) }}" target="_blank" rel="noopener"><i class="bi bi-paperclip" aria-hidden="true"></i> {{ $engagement->convention_nom }}</a>
+                      @else
+                        <span class="text-warning-emphasis small"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Document à charger</span>
+                      @endif
+                    </td>
                     @if ($gere)
                       <td class="text-end">
-                        <form method="POST" action="{{ route('parrainage.parrains.engagements.destroy', [$parrain, $engagement]) }}" data-confirm="Supprimer cet engagement ?" data-confirm-danger>
+                        <form method="POST" action="{{ route('parrainage.parrains.engagements.destroy', [$parrain, $engagement]) }}" data-confirm="Supprimer ce protocole d’entente ?" data-confirm-danger>
                           @csrf
                           @method('DELETE')
-                          <button class="btn btn-outline-danger btn-sm" type="submit" aria-label="Supprimer l’engagement"><i class="bi bi-trash" aria-hidden="true"></i></button>
+                          <button class="btn btn-outline-danger btn-sm" type="submit" aria-label="Supprimer le protocole d’entente"><i class="bi bi-trash" aria-hidden="true"></i></button>
                         </form>
                       </td>
                     @endif
@@ -175,49 +181,29 @@
         @if ($gere)
           @php($erreurs = $errors->getBag('engagement'))
           <button class="btn btn-outline-primary btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#formEngagement" aria-expanded="{{ $erreurs->any() ? 'true' : 'false' }}" aria-controls="formEngagement">
-            <i class="bi bi-plus-lg" aria-hidden="true"></i> Ajouter un engagement
+            <i class="bi bi-plus-lg" aria-hidden="true"></i> Charger un protocole d’entente
           </button>
           <form class="collapse mt-3 {{ $erreurs->any() ? 'show' : '' }}" id="formEngagement" method="POST" action="{{ route('parrainage.parrains.engagements.store', $parrain) }}" enctype="multipart/form-data">
             @csrf
             <div class="row g-3">
-              <div class="col-sm-4">
-                <label class="form-label" for="date_engagement">Date <span class="text-danger">*</span></label>
+              <div class="col-sm-6 col-lg-3">
+                <label class="form-label" for="date_engagement">Date de signature <span class="text-danger">*</span></label>
                 <input class="form-control @if ($erreurs->has('date_engagement')) is-invalid @endif" id="date_engagement" name="date_engagement" type="date" value="{{ old('date_engagement') }}" required>
                 @if ($erreurs->has('date_engagement'))<div class="invalid-feedback">{{ $erreurs->first('date_engagement') }}</div>@endif
               </div>
-              <div class="col-sm-4">
+              <div class="col-sm-6 col-lg-3">
                 <label class="form-label" for="duree_mois">Durée (mois)</label>
                 <input class="form-control @if ($erreurs->has('duree_mois')) is-invalid @endif" id="duree_mois" name="duree_mois" type="number" min="1" max="600" value="{{ old('duree_mois') }}">
                 @if ($erreurs->has('duree_mois'))<div class="invalid-feedback">{{ $erreurs->first('duree_mois') }}</div>@endif
               </div>
-              <div class="col-sm-4">
-                <label class="form-label" for="nombre_oev_prevu">Nombre d’OEV prévu</label>
-                <input class="form-control @if ($erreurs->has('nombre_oev_prevu')) is-invalid @endif" id="nombre_oev_prevu" name="nombre_oev_prevu" type="number" min="1" value="{{ old('nombre_oev_prevu') }}">
-                @if ($erreurs->has('nombre_oev_prevu'))<div class="invalid-feedback">{{ $erreurs->first('nombre_oev_prevu') }}</div>@endif
-              </div>
-              <div class="col-sm-6">
-                <label class="form-label" for="montant_prevu">Montant prévu (FCFA)</label>
-                <input class="form-control @if ($erreurs->has('montant_prevu')) is-invalid @endif" id="montant_prevu" name="montant_prevu" type="text" inputmode="numeric" value="{{ old('montant_prevu') }}">
-                @if ($erreurs->has('montant_prevu'))<div class="invalid-feedback">{{ $erreurs->first('montant_prevu') }}</div>@endif
-              </div>
-              <div class="col-sm-6">
-                <label class="form-label" for="convention">Convention <span class="text-muted small">(PDF, Word ou image, 5 Mo max)</span></label>
-                <input class="form-control @if ($erreurs->has('convention')) is-invalid @endif" id="convention" name="convention" type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png">
+              <div class="col-lg-6">
+                <label class="form-label" for="convention">Protocole d’entente signé <span class="text-danger">*</span> <span class="text-muted small">(PDF, Word ou image, 5 Mo max)</span></label>
+                <input class="form-control @if ($erreurs->has('convention')) is-invalid @endif" id="convention" name="convention" type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" required>
                 @if ($erreurs->has('convention'))<div class="invalid-feedback">{{ $erreurs->first('convention') }}</div>@endif
               </div>
-              <div class="col-12">
-                <span class="form-label d-block">Natures d’appui proposées</span>
-                <div class="d-flex flex-wrap gap-3">
-                  @foreach ($natures as $nature)
-                    <div class="form-check">
-                      <input class="form-check-input" type="checkbox" id="nature-{{ $nature->id }}" name="natures_appui[]" value="{{ $nature->id }}" @checked(in_array($nature->id, array_map('intval', old('natures_appui', [])), true))>
-                      <label class="form-check-label" for="nature-{{ $nature->id }}">{{ $nature->libelle }}</label>
-                    </div>
-                  @endforeach
-                </div>
-              </div>
             </div>
-            <button class="btn btn-primary btn-sm mt-3" type="submit"><i class="bi bi-check-lg" aria-hidden="true"></i> Enregistrer l’engagement</button>
+            <p class="small text-muted mt-2 mb-0">Le nombre d’OEV, la nature d’appui et les critères se choisissent à chaque appui, dans « Liste d’OEV pour ce parrain ».</p>
+            <button class="btn btn-primary btn-sm mt-3" type="submit"><i class="bi bi-check-lg" aria-hidden="true"></i> Enregistrer le protocole</button>
           </form>
         @endif
       </section>
