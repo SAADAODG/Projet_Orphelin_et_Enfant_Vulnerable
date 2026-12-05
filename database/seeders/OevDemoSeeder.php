@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\Commune;
 use App\Models\Oev;
 use App\Models\User;
+use App\Support\PiecesDeDemonstration;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -81,7 +82,7 @@ class OevDemoSeeder extends Seeder
             $donnees = $this->fiche();
             $identification = Carbon::parse($donnees['date_identification']);
 
-            Oev::create($donnees + array_filter([
+            $oev = Oev::create($donnees + array_filter([
                 'numero_dossier' => Oev::genererNumeroDossier(),
                 'statut_dossier' => $etat,
                 'created_by' => $dp?->id,
@@ -94,9 +95,14 @@ class OevDemoSeeder extends Seeder
                 'integre_at' => $identification->copy()->addDays(15),
                 'integre_par' => $central?->id,
             ] : []));
+            // Un dossier transmis (soumis, validé, intégré) est complet : ses pièces exigées sont jointes (fictives) ;
+            // les dossiers encore en constitution restent incomplets, à compléter par le DP
+            if ($etat !== Oev::ETAT_BROUILLON) {
+                PiecesDeDemonstration::completer($oev);
+            }
         }
 
-        $this->command?->info(count($etats) . ' dossiers OEV créés (' . self::INTEGRES . ' intégrés).');
+        $this->command?->info(count($etats) . ' dossiers OEV créés (' . self::INTEGRES . ' intégrés), pièces fictives jointes aux dossiers transmis.');
     }
 
     /** Une fiche complète et cohérente, telle que le formulaire l'enregistrerait (sections dans l'ordre des tirages). */
