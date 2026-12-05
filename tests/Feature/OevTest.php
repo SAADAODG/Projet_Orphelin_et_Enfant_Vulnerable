@@ -524,16 +524,18 @@ class OevTest extends TestCase
     {
         $donnees = $this->donneesOev(['situation_scolaire' => 'non_scolarise', 'raison_non_scolarisation' => 'insecurite', 'souhait_avenir' => 'formation', 'tuteur_a_cnib' => '0']);
         unset($donnees['etablissement_actuel'], $donnees['classe'], $donnees['frais_scolarite'], $donnees['type_etablissement'], $donnees['systeme_educatif']);
-        $pieces = array_intersect_key($this->pieces(), array_flip(['acte_naissance', 'photo', 'enquete_sociale']));
+        // La photo et la demande manuscrite sont facultatives : soumis sans elles
+        $pieces = array_intersect_key($this->pieces(), array_flip(['acte_naissance', 'enquete_sociale']));
 
         $this->actingAs($this->dp)->post(route('oevs.store'), $donnees + $pieces + ['soumettre' => '1'])->assertSessionHasNoErrors();
 
         $oev = Oev::firstOrFail();
-        $this->assertSame(['acte_naissance', 'photo', 'enquete_sociale'], array_keys($oev->piecesRequises()));
+        $this->assertSame(['acte_naissance', 'enquete_sociale'], array_keys($oev->piecesRequises()));
         $this->assertNull($oev->tuteur_cnib, 'Pas de numéro de CNIB si le tuteur n’en a pas');
         $this->assertSame(Oev::ETAT_SOUMIS, $oev->statut_dossier);
-        // Les pièces non demandées ne sont ni affichées ni décrites
-        $this->get(route('oevs.show', $oev))->assertSee('3 pièce(s) sur 3', false)->assertDontSee('Non demandé')->assertDontSee('Certificat de scolarité');
+        // Les pièces non demandées ne sont ni affichées ni décrites ; les facultatives sont signalées comme telles
+        $this->get(route('oevs.show', $oev))->assertSee('2 pièce(s) sur 2', false)->assertDontSee('Non demandé')->assertDontSee('Certificat de scolarité')
+            ->assertSee('Photo d’identité de l’enfant', false)->assertSee('Facultative');
     }
 
     public function test_un_parent_decede_ne_peut_pas_etre_le_tuteur(): void

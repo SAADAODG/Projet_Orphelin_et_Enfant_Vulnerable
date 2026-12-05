@@ -1587,7 +1587,7 @@
                         <strong>{{ $enMo($maxFichiersKo['acte_naissance']) }} max par fichier</strong> (photo : JPG ou PNG,
                         {{ $enMo($maxFichiersKo['photo']) }} max),
                         <strong>{{ $enMo($maxEnvoiKo) }} au total</strong>. Les pièces peuvent être ajoutées plus tard,
-                        mais le dossier doit être complet pour être soumis au DR (la demande manuscrite est facultative).
+                        mais le dossier doit être complet pour être soumis au DR (la demande manuscrite et la photo sont facultatives).
                     </p>
                     <div class="alert alert-danger py-2" data-alerte-taille hidden></div>
                     <div class="row g-3">

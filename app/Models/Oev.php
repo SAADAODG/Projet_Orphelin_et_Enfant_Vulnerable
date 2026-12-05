@@ -318,7 +318,7 @@ class Oev extends Model
     ];
 
     /** Pièces acceptées mais jamais exigées : elles ne comptent pas pour un dossier complet. */
-    public const PIECES_FACULTATIVES = ['demande_manuscrite'];
+    public const PIECES_FACULTATIVES = ['demande_manuscrite', 'photo'];
 
     protected $table = 'oevs';
 

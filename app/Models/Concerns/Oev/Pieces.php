@@ -43,8 +43,8 @@ trait Pieces
     /**
      * Pièces exigées pour cet enfant, d'après ses réponses :
      * pas d'acte de naissance → pas d'acte à charger ; non scolarisé → pas de certificat de scolarité ;
-     * tuteur sans CNIB → pas de CNIB à charger. La photo et l'enquête sociale sont toujours demandées ; la demande
-     * manuscrite est facultative (voir piecesAcceptees()).
+     * tuteur sans CNIB → pas de CNIB à charger. L'enquête sociale est toujours demandée ; la demande manuscrite et
+     * la photo sont facultatives (voir piecesAcceptees()).
      *
      * @return array<string, string> type => libellé
      */
@@ -64,8 +64,8 @@ trait Pieces
         $faux = fn ($valeur) => $valeur === false || $valeur === 0 || $valeur === '0';
 
         return match ($type) {
-            // Facultative (demande manuscrite) : acceptée, jamais exigée
-            'demande_manuscrite' => false,
+            // Facultatives (demande manuscrite, photo) : acceptées, jamais exigées
+            'demande_manuscrite', 'photo' => false,
             'acte_naissance' => ! $faux($reponses['a_acte_naissance'] ?? null),
             'certificat_scolarite', 'fiche_frais' => ($reponses['situation_scolaire'] ?? null) === 'scolarise',
             // Bulletin, diplôme ou attestation : quand l'enfant a fréquenté un établissement l'année précédente
@@ -109,7 +109,6 @@ trait Pieces
         $fournie = fn (Builder $q, string $type) => $q->whereHas('documents', fn ($d) => $d->where('type', $type));
 
         return $query
-            ->where(fn ($q) => $fournie($q, 'photo'))
             ->where(fn ($q) => $fournie($q, 'enquete_sociale'))
             ->where(fn ($q) => $q->where('a_acte_naissance', false)->orWhere(fn ($q) => $fournie($q, 'acte_naissance')))
             ->where(fn ($q) => $q->whereNull('situation_scolaire')->orWhere('situation_scolaire', '!=', 'scolarise')

@@ -179,7 +179,7 @@ PNG, **5 Mo au plus par fichier** ; photo en JPG ou PNG, 2 Mo au plus ; 30 Mo au
 | CNIB du parent ou tuteur (copie légalisée) | si le tuteur en possède une |
 | Extrait d'acte de naissance ou jugement supplétif | si l'enfant en possède un |
 | Bulletin, diplôme ou attestation de succès | si l'enfant a fréquenté un établissement l'année précédente |
-| Photo d'identité de l'enfant | toujours |
+| Photo d'identité de l'enfant | **facultative** |
 | Fiche des frais de scolarité fournie par l'établissement | si l'enfant est scolarisé |
 | Rapport d'enquête sociale sur la famille | toujours |
 
