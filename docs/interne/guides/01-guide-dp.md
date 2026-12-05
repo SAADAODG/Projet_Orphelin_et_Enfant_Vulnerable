@@ -336,7 +336,9 @@ des parrainés** : les suivis **à renseigner** apparaissent en premier.
 
 ![Suivi des parrainés](captures/dp-24-suivis.jpg)
 
-Cliquez sur le bouton de la ligne pour ouvrir le formulaire :
+Cliquez sur le bouton de la ligne (**Renseigner** ou **Modifier**) : le formulaire s'ouvre dans une
+fenêtre, avec le nom, le code et la session de l'OEV en titre. **Annuler** la ferme sans rien
+enregistrer ; en cas d'oubli ou d'erreur, la fenêtre se rouvre avec le message.
 
 1. **Résultat de l'année** (repère 1) : admis en classe supérieure, redouble, abandon ou exclusion
    (pour un OEV en formation, les choix proposés concernent la formation). La moyenne est
@@ -353,12 +355,9 @@ Cliquez sur le bouton de la ligne pour ouvrir le formulaire :
    n'écrasent pas celles du dossier initial et se consultent depuis la fiche de l'OEV. La liste
    indique « Pièces : x/3 » et signale un **certificat manquant**.
 4. **Nouveau parrainage ?** (repère 2) : recommandé ou non, avec une observation si utile.
-5. **Enregistrer** (repère 3).
+5. **Enregistrer** (repère 3), en bas de la fenêtre.
 
 ![Formulaire de suivi](captures/dp-25-suivi-formulaire.jpg)
-
-> Sur un écran étroit, le bouton **Enregistrer** peut se trouver à droite, hors de la vue : faites
-> défiler le tableau horizontalement pour l'atteindre.
 
 ![Suivi enregistré](captures/dp-26-suivi-enregistre.jpg)
 

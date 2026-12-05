@@ -13,10 +13,8 @@
 <style nonce="{{ $cspNonce }}">
   .suivi-filtres { display: flex; flex-wrap: wrap; gap: .5rem; }
   .suivi-filtres .form-select { width: auto; min-width: 9rem; }
-  .suivi-form { background: var(--admin-surface-soft); border: 1px solid var(--admin-border); border-radius: 14px; padding: 1rem 1.1rem; }
   .suivi-form .form-label { font-size: .8rem; font-weight: 600; color: var(--admin-muted); margin-bottom: .3rem; }
   .suivi-form .btn-group .btn { font-size: .8rem; }
-  .oev-liste tr.suivi-detail > td { background: transparent; border-top: 0; padding-top: 0; }
 </style>
 @endpush
 
@@ -135,8 +133,6 @@
                   $oev = $ligne->oev;
                   $suivi = $ligne->suivi;
                   $formation = $ligne->type_appui === SessionParrainage::TYPE_FORMATION;
-                  $ouvert = $ligneEnErreur === $ligne->id;
-                  $valeur = fn (string $champ, $defaut = null) => $ouvert ? old($champ, $defaut) : $defaut;
                   // Année suivie : la scolarité de la fiche avant le suivi (la fiche, elle, est passée à l'année suivante)
                   $avant = array_merge(FicheApresSuivi::photographier($oev), $suivi?->fiche_avant ?? []);
                   $classeSuivie = $avant['classe'];
@@ -179,8 +175,7 @@
                   </td>
                   <td class="text-end">
                     @if ($peutRenseigner)
-                      <button class="btn btn-sm {{ $suivi ? 'btn-outline-secondary' : 'btn-primary' }} text-nowrap" type="button" data-bs-toggle="collapse" data-bs-target="#suivi-{{ $ligne->id }}"
-                              aria-expanded="{{ $ouvert ? 'true' : 'false' }}" aria-controls="suivi-{{ $ligne->id }}">
+                      <button class="btn btn-sm {{ $suivi ? 'btn-outline-secondary' : 'btn-primary' }} text-nowrap" type="button" data-bs-toggle="modal" data-bs-target="#suivi-{{ $ligne->id }}">
                         <i class="bi {{ $suivi ? 'bi-pencil' : 'bi-journal-plus' }}" aria-hidden="true"></i> {{ $suivi ? 'Modifier' : 'Renseigner' }}
                       </button>
                     @else
@@ -188,10 +183,23 @@
                     @endif
                   </td>
                 </tr>
-                @if ($peutRenseigner)
-                  <tr class="collapse suivi-detail {{ $ouvert ? 'show' : '' }}" id="suivi-{{ $ligne->id }}">
-                    <td colspan="6">
+              @endforeach
+            </tbody>
+          </table>
+        </div>
+
+        {{-- Formulaire de suivi de chaque OEV : une fenêtre ouverte par le bouton de sa ligne (rouverte en cas d'erreur) --}}
+        @if ($peutRenseigner)
+          @foreach ($lignes as $ligne)
                       @php
+                        $oev = $ligne->oev;
+                        $suivi = $ligne->suivi;
+                        $formation = $ligne->type_appui === SessionParrainage::TYPE_FORMATION;
+                        $ouvert = $ligneEnErreur === $ligne->id;
+                        $valeur = fn (string $champ, $defaut = null) => $ouvert ? old($champ, $defaut) : $defaut;
+                        $avant = array_merge(FicheApresSuivi::photographier($oev), $suivi?->fiche_avant ?? []);
+                        $classeSuivie = $avant['classe'];
+                        $bareme = Oev::baremeMoyenne($classeSuivie);
                         $classes = Oev::toutesLesClasses();
                         $classeSuperieure = SuiviParrainage::classeSuivante($classeSuivie, 'admis');
                         $classeConnue = $classeSuperieure !== null;
@@ -208,12 +216,27 @@
                         // Passage dans un autre cycle (CM2 → 6e…) : nouvel établissement, nouveaux frais
                         $changeCycle = $classeConnue && Oev::niveauDeLaClasse($classeSuperieure) !== Oev::niveauDeLaClasse($classeSuivie);
                       @endphp
-                      <form class="suivi-form" method="POST" action="{{ route('parrainage.suivis.enregistrer', $ligne) }}" data-suivi enctype="multipart/form-data"
+                  <div class="modal fade" id="suivi-{{ $ligne->id }}" tabindex="-1" aria-labelledby="suivi-titre-{{ $ligne->id }}" aria-hidden="true" @if ($ouvert) data-ouvrir @endif>
+                    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+                      <form class="modal-content suivi-form" method="POST" action="{{ route('parrainage.suivis.enregistrer', $ligne) }}" data-suivi enctype="multipart/form-data"
                             data-classe-superieure="{{ $classes[$classeSuperieure] ?? '' }}" data-classe-actuelle="{{ $classes[$classeSuivie] ?? '' }}"
                             data-change-cycle="{{ $changeCycle ? '1' : '0' }}">
                         @csrf
                         @method('PUT')
                         <input type="hidden" name="ligne_id" value="{{ $ligne->id }}">
+                        <div class="modal-header">
+                          <div>
+                            <h2 class="modal-title h5" id="suivi-titre-{{ $ligne->id }}"><i class="bi bi-journal-check me-1" aria-hidden="true"></i> Suivi {{ $ligne->session->annee }} · {{ $oev->nom }} {{ $oev->prenom }} <span class="oev-code fs-6 fw-normal">{{ $oev->reference() }}</span></h2>
+                            <p class="small text-muted mb-0">
+                              {{ $formation ? 'Formation professionnelle' : 'Scolaire' }} · Session n°{{ $ligne->session->numero }}
+                              @if ($formation && $avant['formation_filiere']) · {{ $avant['formation_filiere'] }}
+                              @elseif (! $formation && $classeSuivie) · {{ Oev::toutesLesClasses()[$classeSuivie] ?? $classeSuivie }}@if ($avant['etablissement_actuel']) ({{ $avant['etablissement_actuel'] }})@endif
+                              @endif
+                            </p>
+                          </div>
+                          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+                        </div>
+                        <div class="modal-body">
                         <div class="row g-3 align-items-end">
                           <div class="col-12 col-xl-auto">
                             <span class="form-label d-block">Résultat de l’année <span class="text-danger">*</span></span>
@@ -264,7 +287,7 @@
                                 @endforeach
                               </fieldset>
                               {{-- Classe calculée : supérieure si admis, la même sinon --}}
-                              <span class="d-block small text-primary fw-semibold mt-1" data-classe-auto @if ($orientation !== SuiviParrainage::ECOLE || ! $classeConnue) hidden @endif></span>
+                              <div class="small text-primary fw-semibold mt-1" data-classe-auto @if ($orientation !== SuiviParrainage::ECOLE || ! $classeConnue) hidden @endif></div>
                             </div>
                             {{-- Continue l'école : établissement et frais de l'année prochaine --}}
                             <div class="w-100 d-none d-xl-block" aria-hidden="true"></div>
@@ -389,24 +412,23 @@
                             <input class="form-control form-control-sm" id="o-{{ $ligne->id }}" name="observation" type="text" maxlength="1000"
                                    value="{{ $valeur('observation', $suivi?->observation) }}" placeholder="Ex : très assidu, besoin de fournitures…">
                           </div>
-                          <div class="col-auto">
-                            <button class="btn btn-primary btn-sm" type="submit"><i class="bi bi-check-lg" aria-hidden="true"></i> Enregistrer</button>
-                          </div>
                         </div>
                         @if ($ouvert && $errors->any())
-                          <div class="text-danger small mt-2">{{ implode(' ', $errors->all()) }}</div>
+                          <div class="alert alert-danger small mt-3 mb-0">{{ implode(' ', $errors->all()) }}</div>
                         @endif
                         @if ($suivi)
                           <p class="small text-muted mt-2 mb-0">Renseigné par {{ $suivi->auteur?->name ?? '—' }} le {{ $suivi->updated_at->format('d/m/Y') }}.</p>
                         @endif
+                        </div>
+                        <div class="modal-footer">
+                          <button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">Annuler</button>
+                          <button class="btn btn-primary" type="submit"><i class="bi bi-check-lg" aria-hidden="true"></i> Enregistrer</button>
+                        </div>
                       </form>
-                    </td>
-                  </tr>
-                @endif
-              @endforeach
-            </tbody>
-          </table>
-        </div>
+                    </div>
+                  </div>
+          @endforeach
+        @endif
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
           <small class="text-muted">Affichage de {{ $lignes->firstItem() }} à {{ $lignes->lastItem() }} sur {{ $lignes->total() }} OEV parrainé(s)</small>
           {{ $lignes->links() }}
@@ -560,9 +582,9 @@
       };
       if (choixEcole) {
         choixEcole.addEventListener('change', majAutre);
-        var ligneFormulaire = form.closest('.collapse');
-        if (ligneFormulaire.classList.contains('show')) { chargerEcoles(); }
-        ligneFormulaire.addEventListener('show.bs.collapse', chargerEcoles);
+        var fenetre = form.closest('.modal');
+        if (fenetre.hasAttribute('data-ouvrir')) { chargerEcoles(); }
+        fenetre.addEventListener('show.bs.modal', chargerEcoles);
       }
       form.querySelectorAll('[data-champ-ecole] [data-defaut]').forEach(function (c) {
         c.addEventListener('input', function () { c.dataset.modifie = '1'; });
@@ -592,6 +614,10 @@
       });
       majAnneeProchaine(true);
     });
+
+    // Erreur de saisie : la fenêtre du suivi concerné se rouvre avec le message
+    var aRouvrir = document.querySelector('.modal[data-ouvrir]');
+    if (aRouvrir && window.bootstrap) { bootstrap.Modal.getOrCreateInstance(aRouvrir).show(); }
   });
 </script>
 @endpush
