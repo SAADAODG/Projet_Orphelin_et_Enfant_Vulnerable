@@ -113,8 +113,8 @@ situation du ménage.
 
 Pour un enfant en situation de handicap, cochez le ou les **types de handicap** : personne
 handicapée motrice, visuelle, auditive, psychosociale / mentale ou intellectuelle, personne
-atteinte d'albinisme, personne de petite taille, polyhandicap / handicap multiple, ou autres
-(précisez dans « Détails sur le handicap »).
+atteinte d'albinisme, personne de petite taille, polyhandicap / handicap multiple, ou autres.
+Pour « Autres » seulement, un champ **Précisez le handicap** s'affiche ; il est alors obligatoire.
 
 Les situations marquées d'une baguette ✨ (repère 1) sont **cochées automatiquement** d'après vos
 réponses précédentes : « Orphelin » quand un parent est décédé, « Handicap » quand l'enfant vit
@@ -123,9 +123,9 @@ avec un handicap, « Problème de santé grave » quand il souffre d'une maladie
 ![Étape 3 : situation de vulnérabilité](captures/dp-05-etape3-situation.jpg)
 
 **Revenu du ménage.** Saisissez le **revenu annuel estimé du ménage** (en FCFA) et le **nombre de
-personnes du ménage**. Le **niveau du revenu** est classé automatiquement d'après le revenu par
-personne, comparé au seuil national de pauvreté monétaire (**247 806 FCFA par personne et par
-an**) :
+personnes du ménage**. La plateforme en déduit le **niveau du revenu** (il n'est pas affiché dans
+le formulaire), d'après le revenu par personne comparé au seuil national de pauvreté monétaire
+(**247 806 FCFA par personne et par an**) :
 
 | Revenu par personne et par an | Niveau du revenu |
 |---|---|
