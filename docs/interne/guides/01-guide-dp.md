@@ -284,9 +284,9 @@ demandez sa création à la DGFE.
 2. Ajustez l'**année scolaire**, la **nature d'appui** (repère 1) et la zone. Les natures que le
    parrain s'est engagé à financer sont signalées « proposée par le parrain ». Les OEV **déjà
    appuyés pour cette nature cette année** sont exclus. Affinez
-   au besoin (sexe, statut, vulnérabilité, niveau d'étude, handicap, âge), puis
-   **Actualiser l'aperçu** : les enfants sont classés du besoin le plus urgent au moins urgent
-   (score de besoin).
+   au besoin (sexe, statut, vulnérabilité, niveau d'étude, handicap, âge) : l'aperçu se met à
+   jour **automatiquement** à chaque filtre. Les enfants sont classés du besoin le plus urgent au
+   moins urgent (score de besoin).
 3. Cochez les **données à extraire**. Par défaut, la liste est anonymisée (initiales, âge,
    profil) ; les données d'identité et du tuteur sont réservées au niveau central.
 4. Cochez **Enregistrer ces N OEV comme appuis** (repère 2) et, si vous le connaissez, le

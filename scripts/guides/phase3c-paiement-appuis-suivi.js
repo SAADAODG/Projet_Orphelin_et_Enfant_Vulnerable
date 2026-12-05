@@ -38,8 +38,8 @@ const VP = { viewport: { width: 1280, height: 800 } };
   await Promise.all([page.waitForNavigation(), page.click('a:has-text("Liste d’OEV pour ce parrain")')]);
   // Nature proposée par le parrain (présélectionnée) ; la case d'enregistrement n'est active qu'avec une nature
   if (!(await page.locator('#nature_id').inputValue())) {
-    await page.locator('#nature_id').selectOption({ index: 1 });
-    await Promise.all([page.waitForNavigation(), page.click('button:has-text("Actualiser l’aperçu")')]);
+    // Filtre automatique : choisir la nature recharge l'aperçu
+    await Promise.all([page.waitForNavigation(), page.locator('#nature_id').selectOption({ index: 1 })]);
   }
   await page.locator('#enregistrer_appuis').check();
   await page.fill('#montant_appui', '85000');

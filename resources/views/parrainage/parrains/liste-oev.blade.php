@@ -153,7 +153,7 @@
                   @if ($f['nature'])
                     Appui « {{ $f['nature']->libelle }} » {{ $f['annee'] }} : ces OEV ne seront plus proposés pour cette nature cette année, ni par un autre parrain, ni par l’État.
                   @else
-                    Choisissez d’abord la nature d’appui (puis « Actualiser l’aperçu »).
+                    Choisissez d’abord la nature d’appui.
                   @endif
                 </p>
                 <div class="ms-4 col-sm-6 col-lg-3">
@@ -174,7 +174,9 @@
           <p class="small text-muted mb-0 me-auto" data-limite-message @unless ($pdfTropGrand) hidden @endunless>
             @if ($pdfTropGrand) PDF limité à {{ Montant::nombre(FichiersExtraction::PDF_LIGNES_MAX) }} lignes : exportez en Excel ou affinez les filtres. @endif
           </p>
-          <button class="btn btn-outline-secondary" type="submit"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Actualiser l’aperçu</button>
+          {{-- Les filtres s'appliquent automatiquement (bouton gardé sans JavaScript) --}}
+          <span class="small text-muted"><i class="bi bi-lightning-charge me-1" aria-hidden="true"></i>Les filtres s’appliquent automatiquement.</span>
+          <noscript><button class="btn btn-outline-secondary" type="submit"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Actualiser l’aperçu</button></noscript>
           <button class="btn btn-outline-primary" type="submit" formaction="{{ route('parrainage.liste-parrain.export') }}" name="format" value="pdf" @disabled($pdfTropGrand)><i class="bi bi-filetype-pdf" aria-hidden="true"></i> PDF</button>
           <button class="btn btn-primary" type="submit" formaction="{{ route('parrainage.liste-parrain.export') }}" name="format" value="xlsx" data-export-excel><i class="bi bi-file-earmark-excel" aria-hidden="true"></i> Excel</button>
         </div>
@@ -214,6 +216,37 @@
   document.addEventListener('DOMContentLoaded', function () {
     var formulaire = document.getElementById('formParrain');
     if (!formulaire) return;
+
+    // Filtres appliqués automatiquement : listes aussitôt, listes à cocher à leur fermeture, âges après une pause
+    // de frappe. Les données à extraire, l'enregistrement des appuis et le montant ne relancent pas la recherche.
+    var CLE = 'liste-parrain-retour';
+    try {
+      var retour = JSON.parse(sessionStorage.getItem(CLE) || 'null');
+      sessionStorage.removeItem(CLE);
+      if (retour) { window.scrollTo(0, retour.y || 0); }
+    } catch (e) {}
+    var appliquer = function () {
+      try { sessionStorage.setItem(CLE, JSON.stringify({ y: window.scrollY })); } catch (e) {}
+      formulaire.requestSubmit ? formulaire.requestSubmit() : formulaire.submit();
+    };
+    var minuterie;
+    formulaire.addEventListener('change', function (e) {
+      var multi = e.target.closest('[data-multi]');
+      if (multi) { multi.dataset.modifie = '1'; return; }
+      if (['annee', 'nature_id'].indexOf(e.target.name) !== -1) { clearTimeout(minuterie); appliquer(); }
+    });
+    formulaire.addEventListener('input', function (e) {
+      if (['age_min', 'age_max'].indexOf(e.target.name) === -1) { return; }
+      clearTimeout(minuterie);
+      minuterie = setTimeout(appliquer, 700);
+    });
+    formulaire.querySelectorAll('[data-multi]').forEach(function (liste) {
+      liste.addEventListener('hidden.bs.dropdown', function () { if (liste.dataset.modifie) { appliquer(); } });
+    });
+    // Entrée dans un champ : actualise l'aperçu (sans quoi le premier bouton, « PDF », lancerait l'export)
+    formulaire.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); clearTimeout(minuterie); appliquer(); }
+    });
 
     // Localité : les provinces d'une région ne se choisissent qu'une fois la région cochée
     formulaire.querySelectorAll('[data-region]').forEach(function (bloc) {
