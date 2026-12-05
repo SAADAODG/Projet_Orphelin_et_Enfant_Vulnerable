@@ -89,29 +89,48 @@
             @include('parrainage.selection._filtre-localites', ['localites' => $localites, 'regions' => $f['regions'], 'provinces' => $f['provinces'], 'label' => 'Zone d’intervention'])
           </div>
 
-          {{-- Autres critères à choix multiple --}}
-          <div class="col-6 col-md-3 col-lg-2">@include('parrainage.selection._filtre-multiple', ['nom' => 'sexe', 'label' => 'Sexe', 'options' => Oev::SEXES, 'valeurs' => $f['sexe']])</div>
-          <div class="col-6 col-md-3 col-lg-3">@include('parrainage.selection._filtre-multiple', ['nom' => 'statut', 'label' => 'Statut OEV', 'options' => Oev::STATUTS, 'valeurs' => $f['statut']])</div>
-          <div class="col-md-6 col-lg-3">@include('parrainage.selection._filtre-multiple', ['nom' => 'vulnerabilite', 'label' => 'Vulnérabilité', 'options' => Oev::vulnerabilites(), 'valeurs' => $f['vulnerabilite'], 'tous' => 'Toutes'])</div>
-          <div class="col-6 col-md-3 col-lg-2">@include('parrainage.selection._filtre-multiple', ['nom' => 'niveau_etude', 'label' => 'Niveau d’étude', 'options' => Oev::NIVEAUX_ETUDE, 'valeurs' => $f['niveau_etude']])</div>
-          <div class="col-6 col-md-3 col-lg-2">@include('parrainage.selection._filtre-multiple', ['nom' => 'handicap', 'label' => 'Handicap', 'options' => ['1' => 'Oui', '0' => 'Non'], 'valeurs' => $f['handicap']])</div>
-          <div class="col-3 col-lg-1">
-            <label class="form-label" for="age_min">Âge min.</label>
-            <input class="form-control form-control-sm" id="age_min" name="age_min" type="number" min="0" max="25" value="{{ $f['age_min'] }}">
-          </div>
-          <div class="col-3 col-lg-1">
-            <label class="form-label" for="age_max">Âge max.</label>
-            <input class="form-control form-control-sm" id="age_max" name="age_max" type="number" min="0" max="25" value="{{ $f['age_max'] }}">
-          </div>
           {{-- Nombre d'OEV demandé pour cet appui : les plus urgents parmi ceux qui correspondent aux filtres --}}
           <div class="col-6 col-md-3 col-lg-2">
             <label class="form-label fw-semibold" for="nombre_oev">Nombre d’OEV à appuyer</label>
             <input class="form-control form-control-sm" id="nombre_oev" name="nombre_oev" type="number" min="1" step="1" value="{{ $f['limite'] }}" placeholder="Tous">
           </div>
 
-          {{-- Données à extraire --}}
+          {{-- Autres critères à choix multiple : bloc pliable (déplié d'office si un critère est choisi) --}}
+          @php
+            $nbCriteres = count(array_filter([$f['sexe'], $f['statut'], $f['vulnerabilite'], $f['niveau_etude'], $f['handicap'], $f['age_min'], $f['age_max']], fn ($v) => $v !== null && $v !== []));
+          @endphp
           <div class="col-12">
-            <h3 class="h6 mb-1">Données à extraire</h3>
+            <div class="bloc-repliable" data-repliable="parrain-criteres" @if (! $nbCriteres) data-replie @endif>
+              <button class="bloc-repliable-titre" type="button" data-repliable-bouton aria-expanded="true">
+                <i class="bi bi-chevron-down" aria-hidden="true"></i> Autres critères (sexe, statut, vulnérabilité, niveau, handicap, âge)
+                @if ($nbCriteres)<span class="badge rounded-pill text-bg-primary">{{ $nbCriteres }}</span>@endif
+              </button>
+              <div class="row g-3" data-repliable-corps>
+                <div class="col-6 col-md-3 col-lg-2">@include('parrainage.selection._filtre-multiple', ['nom' => 'sexe', 'label' => 'Sexe', 'options' => Oev::SEXES, 'valeurs' => $f['sexe']])</div>
+                <div class="col-6 col-md-3 col-lg-3">@include('parrainage.selection._filtre-multiple', ['nom' => 'statut', 'label' => 'Statut OEV', 'options' => Oev::STATUTS, 'valeurs' => $f['statut']])</div>
+                <div class="col-md-6 col-lg-3">@include('parrainage.selection._filtre-multiple', ['nom' => 'vulnerabilite', 'label' => 'Vulnérabilité', 'options' => Oev::vulnerabilites(), 'valeurs' => $f['vulnerabilite'], 'tous' => 'Toutes'])</div>
+                <div class="col-6 col-md-3 col-lg-2">@include('parrainage.selection._filtre-multiple', ['nom' => 'niveau_etude', 'label' => 'Niveau d’étude', 'options' => Oev::NIVEAUX_ETUDE, 'valeurs' => $f['niveau_etude']])</div>
+                <div class="col-6 col-md-3 col-lg-2">@include('parrainage.selection._filtre-multiple', ['nom' => 'handicap', 'label' => 'Handicap', 'options' => ['1' => 'Oui', '0' => 'Non'], 'valeurs' => $f['handicap']])</div>
+                <div class="col-3 col-lg-1">
+                  <label class="form-label" for="age_min">Âge min.</label>
+                  <input class="form-control form-control-sm" id="age_min" name="age_min" type="number" min="0" max="25" value="{{ $f['age_min'] }}">
+                </div>
+                <div class="col-3 col-lg-1">
+                  <label class="form-label" for="age_max">Âge max.</label>
+                  <input class="form-control form-control-sm" id="age_max" name="age_max" type="number" min="0" max="25" value="{{ $f['age_max'] }}">
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {{-- Données à extraire : bloc pliable (plié par défaut, les données anonymisées étant cochées d'office) --}}
+          <div class="col-12">
+            <div class="bloc-repliable" data-repliable="parrain-donnees" data-replie>
+              <button class="bloc-repliable-titre" type="button" data-repliable-bouton aria-expanded="true">
+                <i class="bi bi-chevron-down" aria-hidden="true"></i> Données à extraire
+                <span class="small fw-normal text-muted" data-nb-donnees></span>
+              </button>
+              <div data-repliable-corps>
             <p class="small text-muted mb-2">Les initiales sont la première lettre du nom et du prénom (ex : « OA » pour OUEDRAOGO Awa).
               @unless ($central) Les données d’identité et du tuteur sont réservées au niveau central. @endunless</p>
             <div class="ext-donnees">
@@ -128,6 +147,8 @@
                   @endforeach
                 </fieldset>
               @endforeach
+            </div>
+              </div>
             </div>
           </div>
 
@@ -267,9 +288,11 @@
       });
     });
 
-    // Confirmation demandée dès qu'une donnée d'identité est cochée
+    // Confirmation demandée dès qu'une donnée d'identité est cochée ; nombre de données cochées dans le titre du bloc
     var confirmation = formulaire.querySelector('[data-confirmation-identite]');
+    var nbDonnees = formulaire.querySelector('[data-nb-donnees]');
     var maj = function () {
+      if (nbDonnees) { nbDonnees.textContent = '(' + formulaire.querySelectorAll('input[name="donnees[]"]:checked').length + ' cochée(s))'; }
       if (!confirmation) return;
       confirmation.hidden = !formulaire.querySelector('input[data-identite]:checked');
     };

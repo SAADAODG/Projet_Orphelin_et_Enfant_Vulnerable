@@ -179,9 +179,15 @@
   @else
     {{-- ================= Recherche des éligibles ================= --}}
     <section class="panel mt-3">
-      <form class="sel-filtres" method="GET" action="{{ route('parrainage.sessions.selection', $session) }}" id="formFiltresSelection">
+      <form class="sel-filtres bloc-repliable" method="GET" action="{{ route('parrainage.sessions.selection', $session) }}" id="formFiltresSelection"
+            data-repliable="selection-filtres" @if (! $nbFiltres) data-replie @endif>
         <input type="hidden" name="onglet" value="eligibles">
-        <div class="row g-2">
+        {{-- Filtres pliables (nombreux) : dépliés d'office quand un filtre est actif --}}
+        <button class="bloc-repliable-titre px-0 pt-0" type="button" data-repliable-bouton aria-expanded="true">
+          <i class="bi bi-chevron-down" aria-hidden="true"></i> Filtres (recherche, scolarité, sexe, âge, statut, vulnérabilité, localité…)
+          @if ($nbFiltres)<span class="badge rounded-pill text-bg-primary">{{ $nbFiltres }}</span>@endif
+        </button>
+        <div class="row g-2" data-repliable-corps>
           <div class="col-sm-6 col-lg-2">{!! $select('eligibilite', 'Éligibilité', ['oui' => 'Éligibles uniquement', 'non' => 'Non éligibles uniquement'], $f['eligibilite']) !!}</div>
           <div class="col-lg-4">
             <label class="form-label" for="s-q">Recherche</label>

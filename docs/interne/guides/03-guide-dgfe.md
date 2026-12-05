@@ -202,7 +202,8 @@ Onglet **Sélection des OEV** → **Rechercher et ajouter des OEV**. Les OEV son
 besoin le plus urgent au moins urgent**.
 
 1. **Filtrez** : localité (repère 1, régions entières ou certaines provinces), scolarité, sexe, âge, statut, vulnérabilité, handicap… Les filtres s'appliquent
-   automatiquement.
+   automatiquement. Le bloc des filtres se **plie et se déplie** en cliquant sur son titre ; il
+   est plié tant qu'aucun filtre n'est choisi, et le nombre de filtres actifs s'affiche à côté.
 
 ![Filtre par localité](captures/dgfe-16-filtre-localite.jpg)
 

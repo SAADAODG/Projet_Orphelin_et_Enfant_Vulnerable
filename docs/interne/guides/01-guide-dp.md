@@ -286,12 +286,16 @@ demandez sa création à la DGFE.
 
 2. Pour chaque appui, choisissez l'**année scolaire**, la **nature d'appui** (repère 1), la zone
    et le **nombre d'OEV à appuyer** (vide : tous ceux qui correspondent). Les OEV **déjà appuyés
-   pour cette nature cette année** sont exclus. Affinez au besoin (sexe, statut, vulnérabilité,
-   niveau d'étude, handicap, âge) : l'aperçu se met à jour **automatiquement** à chaque filtre.
+   pour cette nature cette année** sont exclus. Affinez au besoin avec les **Autres critères**
+   (sexe, statut, vulnérabilité, niveau d'étude, handicap, âge) : ce bloc se déplie en cliquant
+   sur son titre, qui indique le nombre de critères choisis. L'aperçu se met à jour
+   **automatiquement** à chaque filtre.
    Les enfants sont classés du besoin le plus urgent au moins urgent (score de besoin) ; avec un
    nombre d'OEV, seuls les plus urgents sont retenus.
-3. Cochez les **données à extraire**. Par défaut, la liste est anonymisée (initiales, âge,
-   profil) ; les données d'identité et du tuteur sont réservées au niveau central.
+3. Au besoin, dépliez **Données à extraire** (le titre indique le nombre de données cochées) et
+   ajustez-les. Par défaut, la liste est anonymisée (initiales, âge, profil) ; les données
+   d'identité et du tuteur sont réservées au niveau central. Les blocs pliés ou dépliés le restent
+   à votre prochaine visite.
 4. Cochez **Enregistrer ces N OEV comme appuis** (repère 2) et, si vous le connaissez, le
    **montant par OEV** (vide : appui en nature).
 5. Téléchargez la liste en **Excel** (repère 3) ou en **PDF**.

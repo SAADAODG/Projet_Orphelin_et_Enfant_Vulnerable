@@ -307,6 +307,42 @@
     }
   }, true);
 
+  // Blocs pliables (filtres, données à extraire…) : <div data-repliable="cle" [data-replie]> contenant le bouton
+  // [data-repliable-bouton] et le contenu [data-repliable-corps]. L'état choisi est mémorisé dans ce navigateur ;
+  // data-replie = plié par défaut.
+  function initRepliables() {
+    document.querySelectorAll("[data-repliable]").forEach(function (bloc) {
+      var bouton = bloc.querySelector("[data-repliable-bouton]");
+      var corps = bloc.querySelector("[data-repliable-corps]");
+      if (!bouton || !corps) {
+        return;
+      }
+      var cle = "oev.repli." + bloc.dataset.repliable;
+      var memorise = null;
+      try {
+        memorise = window.localStorage.getItem(cle);
+      } catch {
+        // Stockage indisponible : état par défaut
+      }
+      var appliquer = function (plie) {
+        corps.hidden = plie;
+        bouton.setAttribute("aria-expanded", plie ? "false" : "true");
+        bloc.classList.toggle("est-replie", plie);
+      };
+      appliquer(memorise === null ? bloc.hasAttribute("data-replie") : memorise === "1");
+      bouton.addEventListener("click", function () {
+        var plie = !corps.hidden;
+        appliquer(plie);
+        try {
+          window.localStorage.setItem(cle, plie ? "1" : "0");
+        } catch {
+          // Préférence non mémorisée
+        }
+      });
+    });
+  }
+  onReady(initRepliables);
+
   // Lien « Page précédente » (remplace href="javascript:…", interdit par la CSP)
   document.addEventListener("click", function (event) {
     if (event.target.closest?.("[data-page-precedente]")) {

@@ -60,6 +60,17 @@ html[data-theme="dark"] {
 .session-lisible .oev-liste thead th { padding: .25rem .55rem; letter-spacing: .03em; }
 .session-lisible .oev-liste td.oev-nom { min-width: 11rem; }
 
+/* ---------- Blocs pliables (filtres, données à extraire) : voir data-repliable dans main.js ---------- */
+.bloc-repliable { border: 1px solid var(--admin-border); border-radius: 12px; background: var(--admin-surface-soft); }
+.bloc-repliable-titre {
+  display: flex; align-items: center; gap: .5rem; width: 100%; padding: .6rem .9rem;
+  background: none; border: 0; text-align: left; font-weight: 700; color: var(--admin-text);
+}
+.bloc-repliable-titre .bi-chevron-down { transition: transform .2s ease; }
+.bloc-repliable.est-replie .bloc-repliable-titre .bi-chevron-down { transform: rotate(-90deg); }
+.bloc-repliable-titre:hover { color: var(--admin-primary); }
+.bloc-repliable > [data-repliable-corps] { padding: 0 .9rem .9rem; }
+
 /* ---------- Badges de statut ---------- */
 .oev-statut {
   --c: var(--admin-muted);
