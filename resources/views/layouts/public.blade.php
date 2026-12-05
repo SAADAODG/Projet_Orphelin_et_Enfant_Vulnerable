@@ -62,11 +62,6 @@
               <i class="bi bi-info-circle"></i> À propos
             </a>
           </li>
-          <li class="nav-item">
-            <a class="public-nav-link" href="{{ route('public.home') }}#faq">
-              <i class="bi bi-question-circle"></i> Questions fréquentes
-            </a>
-          </li>
         </ul>
 
       </div>

@@ -43,7 +43,7 @@ class ModuleSignalementSupprimeTest extends TestCase
 
         $this->assertNotEmpty($menu, 'Menu public introuvable');
         preg_match_all('/<a class="public-nav-link[^"]*" href="([^"]+)"/', $menu[1], $liens);
-        $this->assertSame([route('public.home'), route('public.plainte'), route('public.about'), route('public.home') . '#faq'], $liens[1]);
+        $this->assertSame([route('public.home'), route('public.plainte'), route('public.about')], $liens[1]);
     }
 
     public function test_les_anciennes_adresses_n_existent_plus(): void

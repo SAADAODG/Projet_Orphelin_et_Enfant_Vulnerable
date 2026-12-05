@@ -129,6 +129,17 @@ final class ReglesCoherenceOev
         };
     }
 
+    /** Classe de l'année précédente : pas dans un cycle supérieur au niveau d'étude (actuel ou dernier). */
+    public static function classePrecedenteDansLeNiveau(Request $request, bool $niveauDemande): Closure
+    {
+        return function (string $attribut, $valeur, Closure $echec) use ($request, $niveauDemande): void { // NOSONAR : $attribut imposé par Laravel (règle de validation appelée avec ses 3 paramètres par position)
+            $niveau = $request->input('niveau_etude');
+            if ($niveauDemande && ! Oev::classeDansLeNiveau($valeur, $niveau) && isset(Oev::NIVEAUX_ETUDE[$niveau])) {
+                $echec('La classe de l’année précédente ne peut pas être d’un cycle supérieur au niveau d’étude (« ' . Oev::NIVEAUX_ETUDE[$niveau] . ' »).');
+            }
+        };
+    }
+
     /** Fonds propres de la famille : impossible quand les deux parents sont décédés. */
     public static function sourceRevenuCoherente(bool $deuxParentsDecedes): Closure
     {
