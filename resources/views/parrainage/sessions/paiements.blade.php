@@ -89,7 +89,7 @@
       @if ($central)
         <div class="col-sm-6 col-lg-3">
           <label class="form-label small fw-semibold" for="region_id">Région</label>
-          <select class="form-select form-select-sm" id="region_id" name="region_id">
+          <select class="form-select form-select-sm" id="region_id" name="region_id" data-auto-submit>
             <option value="">Toutes les régions</option>
             @foreach ($localites as $region)
               <option value="{{ $region['id'] }}" @selected($filtres['region_id'] === $region['id'])>{{ $region['nom'] }}</option>
@@ -100,7 +100,7 @@
       @if ($affichage === 'etablissement')
         <div class="col-sm-6 col-lg-2">
           <label class="form-label small fw-semibold" for="paiement">Paiement</label>
-          <select class="form-select form-select-sm" id="paiement" name="paiement">
+          <select class="form-select form-select-sm" id="paiement" name="paiement" data-auto-submit>
             <option value="">Tous</option>
             @foreach (PaiementSessionController::FILTRES_PAIEMENT as $cle => $libelle)
               <option value="{{ $cle }}" @selected($filtres['paiement'] === $cle)>{{ $libelle }}</option>
@@ -109,11 +109,13 @@
         </div>
         <div class="col-sm-6 col-lg-3">
           <label class="form-label small fw-semibold" for="q">Établissement ou RIB</label>
-          <input class="form-control form-control-sm" id="q" name="q" type="search" value="{{ $filtres['q'] }}" placeholder="Nom ou RIB">
+          <input class="form-control form-control-sm" id="q" name="q" type="search" value="{{ $filtres['q'] }}" placeholder="Nom ou RIB" data-recherche-auto>
         </div>
       @endif
-      <div class="col-auto">
-        <button class="btn btn-outline-secondary btn-sm" type="submit"><i class="bi bi-funnel" aria-hidden="true"></i> Filtrer</button>
+      {{-- Filtres appliqués automatiquement (listes aussitôt, recherche après une courte pause de frappe) --}}
+      <div class="col-auto small text-muted pb-1">
+        <i class="bi bi-lightning-charge me-1" aria-hidden="true"></i>Les filtres s’appliquent automatiquement.
+        <noscript><button class="btn btn-outline-secondary btn-sm" type="submit"><i class="bi bi-funnel" aria-hidden="true"></i> Filtrer</button></noscript>
       </div>
     </div>
   </form>
@@ -383,6 +385,17 @@
 @push('scripts')
 <script nonce="{{ $cspNonce }}">
   document.addEventListener('DOMContentLoaded', function () {
+    // Recherche d'un établissement ou d'un RIB : envoyée après une pause de frappe, curseur remis en fin de saisie
+    var recherche = document.querySelector('[data-recherche-auto]');
+    if (recherche) {
+      var minuterie;
+      if (recherche.value) { recherche.focus(); recherche.setSelectionRange(recherche.value.length, recherche.value.length); }
+      recherche.addEventListener('input', function () {
+        clearTimeout(minuterie);
+        minuterie = setTimeout(function () { recherche.form.submit(); }, 700);
+      });
+    }
+
     // Fenêtre d'export : colonnes d'une feuille décochée inactives ; au moins une feuille
     var exportForm = document.getElementById('formExportPaiement');
     if (exportForm) {
