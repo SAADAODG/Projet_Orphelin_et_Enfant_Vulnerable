@@ -30,7 +30,20 @@ html[data-theme="dark"] {
 }
 .oev-onglet:hover { color: var(--admin-primary); background: var(--oev-soft); }
 .oev-onglet.is-active { color: #fff; background: var(--admin-primary); box-shadow: 0 6px 14px color-mix(in srgb, var(--admin-primary) 30%, transparent); }
-@media (max-width: 575.98px) { .oev-onglets { display: flex; } .oev-onglet { flex: 1; justify-content: center; padding-inline: .5rem; } }
+/* « Nouveau dossier » : action principale, mise en relief (bouton vert plein, séparé des onglets) */
+.oev-onglet--action {
+  color: #fff; background: var(--admin-success); margin-left: .5rem; font-size: .95rem;
+  box-shadow: 0 6px 14px color-mix(in srgb, var(--admin-success) 35%, transparent);
+}
+.oev-onglet--action i { font-size: 1.1rem; }
+.oev-onglet--action:hover, .oev-onglet--action:focus-visible {
+  color: #fff; background: color-mix(in srgb, var(--admin-success) 85%, #000); transform: translateY(-1px);
+}
+.oev-onglet--action.is-active { background: var(--admin-success); box-shadow: 0 0 0 3px color-mix(in srgb, var(--admin-success) 30%, transparent); }
+@media (max-width: 575.98px) {
+  .oev-onglets { display: flex; } .oev-onglet { flex: 1; justify-content: center; padding-inline: .5rem; }
+  .oev-onglet--action { flex-basis: 100%; margin-left: 0; }
+}
 
 /* ---------- Badges de statut ---------- */
 .oev-statut {

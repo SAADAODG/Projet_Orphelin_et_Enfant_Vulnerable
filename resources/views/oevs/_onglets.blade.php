@@ -18,8 +18,9 @@
     </a>
   @endcan
   @can('constituer dossiers')
-    <a class="oev-onglet {{ request()->routeIs('oevs.create') ? 'is-active' : '' }}" href="{{ route('oevs.create') }}" @if (request()->routeIs('oevs.create')) aria-current="page" @endif>
-      <i class="bi bi-plus-lg" aria-hidden="true"></i> Nouveau dossier
+    {{-- Action principale de la page : mise en relief (bouton vert plein) --}}
+    <a class="oev-onglet oev-onglet--action {{ request()->routeIs('oevs.create') ? 'is-active' : '' }}" href="{{ route('oevs.create') }}" @if (request()->routeIs('oevs.create')) aria-current="page" @endif>
+      <i class="bi bi-plus-circle-fill" aria-hidden="true"></i> Nouveau dossier
     </a>
   @endcan
 </nav>
