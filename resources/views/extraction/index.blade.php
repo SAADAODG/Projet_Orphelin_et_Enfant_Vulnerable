@@ -154,7 +154,7 @@
           </div>
         </div>
 
-        <div class="col-xl-8">
+        <div class="col-12">
           <div class="ext-groupe">
             <div class="ext-groupe-titre"><i class="bi bi-mortarboard" aria-hidden="true"></i> Scolarité et formation</div>
             <div class="row g-2">
@@ -166,16 +166,6 @@
               <div class="col-sm-6 col-lg-4">@include('extraction._filtre', ['nom' => 'appreciation', 'label' => 'Appréciation (année précédente)', 'options' => Oev::APPRECIATIONS, 'valeur' => $f['appreciation'], 'tous' => 'Toutes'])</div>
               <div class="col-sm-6 col-lg-4">@include('extraction._filtre', ['nom' => 'performance_scolaire', 'label' => 'Performances', 'options' => Oev::PERFORMANCES_SCOLAIRES, 'valeur' => $f['performance_scolaire'], 'tous' => 'Toutes'])</div>
               <div class="col-sm-6 col-lg-4">@include('extraction._filtre', ['nom' => 'formation_professionnelle', 'label' => 'Formation professionnelle', 'options' => $ouiNon, 'valeur' => $f['formation_professionnelle']])</div>
-            </div>
-          </div>
-        </div>
-
-        <div class="col-xl-4">
-          <div class="ext-groupe">
-            <div class="ext-groupe-titre"><i class="bi bi-clipboard-data" aria-hidden="true"></i> Identification du cas</div>
-            <div class="row g-2">
-              <div class="col-12">@include('extraction._filtre', ['nom' => 'identifie_par', 'label' => 'Identifié par', 'options' => Oev::IDENTIFIE_PAR, 'valeur' => $f['identifie_par']])</div>
-              <div class="col-12">@include('extraction._filtre', ['nom' => 'niveau_priorite', 'label' => 'Niveau de priorité', 'options' => Oev::NIVEAUX, 'valeur' => $f['niveau_priorite']])</div>
             </div>
           </div>
         </div>

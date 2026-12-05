@@ -74,9 +74,6 @@ class ValidationOev
         'quartier' => 'quartier / précision de l’adresse',
         'lieu_provenance' => 'lieu de provenance',
         'lieu_provenance_commune_id' => 'lieu de provenance',
-        'gestionnaire_nom' => 'nom du gestionnaire du cas',
-        'gestionnaire_fonction' => 'fonction / structure du gestionnaire du cas',
-        'gestionnaire_contact' => 'téléphone du gestionnaire du cas',
         'tuteur_sexe' => 'sexe du tuteur',
         'tuteur_lien' => 'lien de parenté du tuteur',
         'tuteur_cnib' => 'numéro CNIB du tuteur',
@@ -111,9 +108,6 @@ class ValidationOev
         'revenu_menage_annuel' => 'revenu annuel estimé du ménage',
         'taille_menage' => 'nombre de personnes du ménage',
         'logement' => 'logement',
-        'date_identification' => 'date d’identification',
-        'identifie_par' => 'personne ou institution ayant identifié l’enfant',
-        'niveau_priorite' => 'niveau de priorité',
         'situation_scolaire' => 'situation scolaire',
         'niveau_etude' => 'niveau d’étude',
         'raison_non_scolarisation' => 'raison de la non-scolarisation',
@@ -169,7 +163,7 @@ class ValidationOev
     private function normaliserSaisie(Request $request): void
     {
         // Le numéro est saisi sans indicatif (8 chiffres) ; on retire espaces et +226 éventuels avant validation.
-        foreach (['contact_tuteur', 'gestionnaire_contact'] as $champTelephone) {
+        foreach (['contact_tuteur'] as $champTelephone) {
             if ($request->filled($champTelephone)) {
                 $request->merge([$champTelephone => Oev::numeroLocal($request->input($champTelephone))]);
             }
@@ -323,16 +317,7 @@ class ValidationOev
             // Ancienne saisie directe (dossiers sans revenu estimatif) ; remplacée par le calcul dès que le revenu est saisi
             'niveau_revenu' => self::choix(Oev::NIVEAUX),
             'logement' => self::choix(Oev::LOGEMENTS),
-
-            // Identification du cas
-            'date_identification' => ['nullable', 'date', 'before_or_equal:today', 'after_or_equal:date_naissance'],
-            'identifie_par' => self::choix(Oev::IDENTIFIE_PAR),
-            'niveau_priorite' => self::choix(Oev::NIVEAUX),
-
-            // Gestionnaire du cas (agent qui suit l'enfant)
-            'gestionnaire_nom' => ['nullable', 'string', 'max:150'],
-            'gestionnaire_fonction' => ['nullable', 'string', 'max:150'],
-            'gestionnaire_contact' => ['nullable', 'regex:/^\d{8}$/'],
+            // « Identification du cas » (date, identifié par, priorité) et « Gestionnaire du cas » ne sont plus saisis
         ];
     }
 
@@ -469,7 +454,6 @@ class ValidationOev
             'tuteur_lien.required' => 'Indiquez le lien du tuteur avec l’enfant.',
             'tuteur_lien_precision.required_if' => 'Précisez quel membre de la famille est le tuteur.',
             'mere_date_deces.after_or_equal' => 'La mère ne peut pas être décédée avant la naissance de l’enfant.',
-            'date_identification.after_or_equal' => 'La date d’identification ne peut pas précéder la naissance de l’enfant.',
             'mere_vivante.required' => 'Indiquez si la mère de l’enfant est vivante.',
             'pere_vivant.required' => 'Indiquez si le père de l’enfant est vivant.',
             'numero_acte_naissance.required_if' => 'Saisissez le numéro de l’acte de naissance de l’enfant.',
@@ -492,7 +476,6 @@ class ValidationOev
             'date_naissance.before_or_equal' => 'La date de naissance ne peut pas être dans le futur.',
             'date_naissance.after' => $messageAge,
             'contact_tuteur.regex' => 'Le numéro de téléphone doit comporter 8 chiffres (ex : 70 12 34 56).',
-            'gestionnaire_contact.regex' => 'Le téléphone du gestionnaire du cas doit comporter 8 chiffres (ex : 70 12 34 56).',
             'taille_menage.required_with' => 'Indiquez le nombre de personnes du ménage : le revenu est comparé au seuil de pauvreté par personne.',
             'lieu_provenance.required' => 'Précisez le lieu de provenance (ville, pays) s’il n’est pas dans la liste.',
         ];

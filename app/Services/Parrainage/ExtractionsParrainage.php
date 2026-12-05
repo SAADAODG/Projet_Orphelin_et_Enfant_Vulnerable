@@ -25,9 +25,6 @@ use Illuminate\Support\LazyCollection;
  */
 class ExtractionsParrainage
 {
-    /** Ordre de tri des priorités : les cas les plus urgents d'abord. */
-    private const ORDRE_PRIORITE = ['eleve' => 0, 'moyen' => 1, 'faible' => 2];
-
     private const REGION = 'Région';
 
     /**
@@ -209,17 +206,17 @@ class ExtractionsParrainage
     }
 
     /**
-     * OEV à proposer à un parrain, par ordre de priorité.
+     * OEV à proposer à un parrain, les plus urgents d'abord (score de besoin).
      *
      * Zone d'intervention : les régions et provinces cochées (« regions », « provinces ») ; aucune cochée =
      * toutes les régions (de la zone de l'utilisateur). Les autres filtres acceptent plusieurs valeurs
      * (« l'une ou l'autre »).
      *
      * La liste n'est jamais chargée en entier : « nombre » est compté par la base et « oevs » est parcouru
-     * par paquets, dans l'ordre de priorité (tri par la base). Chaque OEV porte besoin_estime.
+     * par paquets, les plus urgents d'abord (tri par la base). Chaque OEV porte besoin_estime.
      *
      * @param  array  $f  OEV sans appui de la nature choisie pour l'année : annee, nature, regions, provinces,
-     *                    sexe, statut, vulnerabilite, niveau_priorite, niveau_etude, handicap, age_min, age_max
+     *                    sexe, statut, vulnerabilite, niveau_etude, handicap, age_min, age_max
      * @return array{nombre: int, oevs: LazyCollection<int, Oev>, apercu: callable(int): array<int, Oev>}
      */
     public function listeParrain(User $utilisateur, array $f): array
@@ -232,7 +229,6 @@ class ExtractionsParrainage
             ->tap(fn ($q) => $this->dansLesLocalites($q, $liste('regions'), $liste('provinces')))
             ->when($liste('sexe'), fn ($q, $v) => $q->whereIn('sexe', $v))
             ->when($liste('statut'), fn ($q, $v) => $q->whereIn('statut', $v))
-            ->when($liste('niveau_priorite'), fn ($q, $v) => $q->whereIn('niveau_priorite', $v))
             ->when($liste('niveau_etude'), fn ($q, $v) => $q->whereIn('niveau_etude', $v))
             ->when(count($handicap) === 1, fn ($q) => $q->where('handicap', (bool) $handicap[0]))
             ->when($liste('vulnerabilite'), fn ($q, $codes) => $q->where(function ($q) use ($codes) {
@@ -291,14 +287,13 @@ class ExtractionsParrainage
         }
     }
 
-    /** Priorité du cas (élevée d'abord), puis nom et prénom accolés, comparés octet par octet (comme strcmp). */
+    /** Score de besoin (le plus urgent d'abord), puis nom et prénom accolés, comparés octet par octet (comme strcmp). */
     private function ordonner(Builder $requete): Builder
     {
         $binaire = $requete->getConnection()->getDriverName() === 'pgsql' ? 'COLLATE "C"' : 'COLLATE BINARY';
-        $priorite = collect(self::ORDRE_PRIORITE)->map(fn ($rang, $code) => "WHEN '{$code}' THEN {$rang}")->implode(' ');
 
         return $requete
-            ->orderByRaw("CASE niveau_priorite {$priorite} ELSE 3 END")
+            ->orderByDesc('score_besoin')
             ->orderByRaw("(COALESCE(nom, '') || COALESCE(prenom, '')) {$binaire}")
             ->orderBy('id');
     }
@@ -334,7 +329,8 @@ class ExtractionsParrainage
             'cycle' => ['Cycle ou filière', fn (Oev $o) => self::cycle($o), false],
             'classe' => ['Classe', fn (Oev $o) => Oev::toutesLesClasses()[$o->classe] ?? $o->classe, false],
             'besoin' => ['Besoin financier estimé (FCFA)', fn (Oev $o) => (int) $o->besoin_estime, false],
-            'priorite' => ['Priorité', fn (Oev $o) => Oev::NIVEAUX[$o->niveau_priorite] ?? 'Non précisée', false],
+            // Clé conservée (choix enregistrés) : urgence déduite du score de besoin
+            'priorite' => ['Urgence du besoin', fn (Oev $o) => ScoreBesoin::niveau((int) $o->score_besoin)[0], false],
             'tuteur' => ['Parent / tuteur', fn (Oev $o) => trim($o->nom_tuteur . ' ' . $o->prenom_tuteur), true],
             'telephone_tuteur' => ['Téléphone du tuteur', fn (Oev $o) => $o->contact_tuteur, true],
         ];

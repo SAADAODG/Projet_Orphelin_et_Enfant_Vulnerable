@@ -52,8 +52,6 @@ class ExtractionController extends Controller
             'source_revenu' => Oev::SOURCES_REVENU,
             'niveau_revenu' => Oev::NIVEAUX,
             'logement' => Oev::LOGEMENTS,
-            'identifie_par' => Oev::IDENTIFIE_PAR,
-            'niveau_priorite' => Oev::NIVEAUX,
             'situation_scolaire' => Oev::SITUATIONS_SCOLAIRES,
             'niveau_etude' => Oev::NIVEAUX_ETUDE,
             'classe' => Oev::toutesLesClasses(),
@@ -72,7 +70,6 @@ class ExtractionController extends Controller
         'integre_at' => 'Date d’intégration',
         'soumis_at' => 'Date de soumission au DR',
         'created_at' => 'Date de constitution',
-        'date_identification' => 'Date d’identification',
     ];
 
     public const TRIS = [
@@ -185,9 +182,8 @@ class ExtractionController extends Controller
             'Identité' => ['Nom', 'Prénom(s)', 'Sexe', 'Date de naissance', 'Âge', 'Lieu de naissance', 'Nationalité', 'Acte de naissance', 'N° acte de naissance', 'Statut OEV', 'Groupe de population'],
             'Localité' => ['Région', 'Province', 'Commune', 'Village / ville', 'Quartier', 'Lieu de provenance'],
             'Parents et tuteur' => ['Mère', 'Mère vivante', 'Décès de la mère', 'Père', 'Père vivant', 'Décès du père', 'Qui s’occupe de l’enfant', 'Parent / tuteur', 'Téléphone du tuteur', 'CNIB du tuteur', 'Prêt à continuer', 'Lieu de vie'],
-            'Situation et santé' => ['Vulnérabilités', 'Handicap', 'Type de handicap', 'Maladie', 'Source de revenu', 'Niveau de revenu', 'Logement'],
+            'Situation et santé' => ['Vulnérabilités', 'Handicap', 'Type de handicap', 'Maladie', 'Source de revenu', 'Revenu annuel du ménage (FCFA)', 'Personnes du ménage', 'Niveau de revenu', 'Logement'],
             'Scolarité et formation' => ['Situation scolaire', 'Niveau d’étude', 'Classe précédente', 'Moyenne annuelle', 'Appréciation', 'Établissement actuel', 'Public / privé', 'Classe actuelle', 'Frais de scolarité (FCFA)', 'Performances', 'Formation professionnelle'],
-            'Suivi du cas' => ['Date d’identification', 'Identifié par', 'Priorité', 'Gestionnaire du cas', 'Tél. du gestionnaire'],
         ];
         $disponibles = array_keys($this->colonnesExport());
         $groupes = array_map(fn (array $libelles) => array_values(array_intersect($libelles, $disponibles)), $groupes);
@@ -329,6 +325,8 @@ class ExtractionController extends Controller
             'Type de handicap' => $multi('types_handicap', Oev::TYPES_HANDICAP),
             'Maladie' => self::maladie(...),
             'Source de revenu' => $lib('source_revenu', Oev::SOURCES_REVENU),
+            'Revenu annuel du ménage (FCFA)' => fn (Oev $o) => $o->revenu_menage_annuel ?? '',
+            'Personnes du ménage' => fn (Oev $o) => $o->taille_menage ?? '',
             'Niveau de revenu' => $lib('niveau_revenu', Oev::NIVEAUX),
             'Logement' => $lib('logement', Oev::LOGEMENTS),
             'Situation scolaire' => $lib('situation_scolaire', Oev::SITUATIONS_SCOLAIRES),
@@ -342,11 +340,6 @@ class ExtractionController extends Controller
             'Frais de scolarité (FCFA)' => fn (Oev $o) => $o->frais_scolarite ?? '',
             'Performances' => $lib('performance_scolaire', Oev::PERFORMANCES_SCOLAIRES),
             'Formation professionnelle' => self::formation(...),
-            'Date d’identification' => fn (Oev $o) => $date($o->date_identification),
-            'Identifié par' => $lib('identifie_par', Oev::IDENTIFIE_PAR),
-            'Priorité' => $lib('niveau_priorite', Oev::NIVEAUX),
-            'Gestionnaire du cas' => fn (Oev $o) => $o->gestionnaire_nom ?? '',
-            'Tél. du gestionnaire' => fn (Oev $o) => $o->gestionnaire_contact ?? '',
             'Constitué le' => fn (Oev $o) => $date($o->created_at),
             'Soumis au DR le' => fn (Oev $o) => $date($o->soumis_at),
             'Intégré le' => fn (Oev $o) => $date($o->integre_at),

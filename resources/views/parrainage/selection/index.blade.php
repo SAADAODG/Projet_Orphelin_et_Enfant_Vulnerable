@@ -190,7 +190,6 @@
           @if ($lesDeux)
             <div class="col-sm-6 col-lg-2">@include('parrainage.selection._filtre-multiple', ['nom' => 'type', 'label' => 'Type d’appui', 'options' => [SessionParrainage::TYPE_SCOLAIRE => 'Scolaire', SessionParrainage::TYPE_FORMATION => 'Formation'], 'valeurs' => $f['type']])</div>
           @endif
-          <div class="col-sm-6 col-lg-2">@include('parrainage.selection._filtre-multiple', ['nom' => 'niveau_priorite', 'label' => 'Priorité du cas', 'options' => Oev::NIVEAUX, 'valeurs' => $f['niveau_priorite'], 'tous' => 'Toutes'])</div>
           <div class="col-sm-6 col-lg-2">@include('parrainage.selection._filtre-multiple', ['nom' => 'scolarite', 'label' => 'Scolarité', 'options' => $situations, 'valeurs' => $f['scolarite'], 'tous' => 'Toutes'])</div>
           <div class="col-6 col-lg-2">@include('parrainage.selection._filtre-multiple', ['nom' => 'sexe', 'label' => 'Sexe', 'options' => Oev::SEXES, 'valeurs' => $f['sexe']])</div>
 
@@ -344,7 +343,7 @@
               <thead>
                 <tr>
                   @if ($modifiable)<th><input class="form-check-input" type="checkbox" data-tout-cocher aria-label="Tout cocher sur cette page" @checked(count($motifs) < count($eligibles->items()))></th>@endif
-                  <th>OEV</th><th>Statut</th><th class="sel-wrap">Vulnérabilités</th><th>Priorité</th><th>Localité</th><th>Scolarité</th><th class="text-end">Montant prévu</th>
+                  <th>OEV</th><th>Statut</th><th class="sel-wrap">Vulnérabilités</th><th>Localité</th><th>Scolarité</th><th class="text-end">Montant prévu</th>
                 </tr>
               </thead>
               <tbody>
@@ -380,7 +379,6 @@
                     </td>
                     <td><span class="oev-statut oev-statut--{{ $oev->statut }}">{{ $oev->libelle('statut', Oev::STATUTS) }}</span></td>
                     <td class="sel-wrap small">{{ implode(', ', $oev->libelles('vulnerabilites', Oev::vulnerabilites())) ?: '—' }}</td>
-                    <td>{{ $oev->niveau_priorite ? Oev::NIVEAUX[$oev->niveau_priorite] : '—' }}</td>
                     <td class="small">{{ $oev->commune?->nom }} <span class="text-muted">· {{ $oev->province?->nom }}</span></td>
                     <td class="small">
                       @if ($oev->situation_scolaire === 'scolarise')

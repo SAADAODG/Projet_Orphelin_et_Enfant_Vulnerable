@@ -136,24 +136,26 @@ class ExtractionTest extends TestCase
 
     public function test_l_export_excel_reprend_les_filtres_et_les_colonnes_choisies(): void
     {
-        $this->enfant(['nom' => 'GARCON', 'sexe' => 'M', 'gestionnaire_nom' => 'KABORE Issa']);
+        $this->enfant(['nom' => 'GARCON', 'sexe' => 'M', 'revenu_menage_annuel' => 720000, 'taille_menage' => 5]);
         $this->enfant(['nom' => 'FILLE']);
 
+        // « Gestionnaire du cas » n'est plus proposé : colonne ignorée, comme une colonne inconnue
         $reponse = $this->actingAs($this->central)->get(route('extraction.export', [
-            'sexe' => 'M', 'format' => 'xlsx', 'colonnes' => ['Nom', 'Sexe', 'Gestionnaire du cas', 'Colonne inconnue'],
+            'sexe' => 'M', 'format' => 'xlsx', 'colonnes' => ['Nom', 'Sexe', 'Revenu annuel du ménage (FCFA)', 'Personnes du ménage', 'Gestionnaire du cas', 'Colonne inconnue'],
         ]));
         $reponse->assertOk()->assertDownload();
         $contenu = $this->classeur($reponse);
 
-        $this->assertStringContainsString('Nom | Sexe | Gestionnaire du cas', $contenu);
-        $this->assertStringContainsString('GARCON | Masculin | KABORE Issa', $contenu);
+        $this->assertStringContainsString('Nom | Sexe | Revenu annuel du ménage (FCFA) | Personnes du ménage', $contenu);
+        $this->assertStringContainsString('GARCON | Masculin | 720,000 | 5', $contenu);
         $this->assertStringNotContainsString('FILLE', $contenu);
         $this->assertStringNotContainsString('Code OEV', $contenu, 'Seules les colonnes cochées sont extraites');
         $this->assertStringNotContainsString('Colonne inconnue', $contenu);
+        $this->assertStringNotContainsString('Gestionnaire du cas', $contenu);
 
         $journal = JournalActivite::where('action', 'extraction.oev')->sole();
         $this->assertSame(1, $journal->details['lignes']);
-        $this->assertSame(['Nom', 'Sexe', 'Gestionnaire du cas'], $journal->details['colonnes']);
+        $this->assertSame(['Nom', 'Sexe', 'Revenu annuel du ménage (FCFA)', 'Personnes du ménage'], $journal->details['colonnes']);
     }
 
     public function test_l_export_pdf_et_ses_controles(): void

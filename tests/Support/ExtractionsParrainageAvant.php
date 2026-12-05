@@ -25,9 +25,6 @@ use Illuminate\Support\Collection;
 /** ANCIENNE version (tri en mémoire), conservée pour le test d’équivalence. Ne pas utiliser dans l’application. */
 class ExtractionsParrainageAvant
 {
-    /** Ordre de tri des priorités : les cas les plus urgents d'abord. */
-    private const ORDRE_PRIORITE = ['eleve' => 0, 'moyen' => 1, 'faible' => 2];
-
     /**
      * Liste pour paiement, feuille « Par établissement » : colonnes au choix. Le nombre d'OEV et le montant
      * sont toujours extraits (ils portent les totaux).
@@ -207,7 +204,6 @@ class ExtractionsParrainageAvant
             ->tap(fn ($q) => $this->dansLesLocalites($q, $f['zone_parrain'] ? $parrain : null, $liste('regions'), $liste('provinces')))
             ->when($liste('sexe'), fn ($q, $v) => $q->whereIn('sexe', $v))
             ->when($liste('statut'), fn ($q, $v) => $q->whereIn('statut', $v))
-            ->when($liste('niveau_priorite'), fn ($q, $v) => $q->whereIn('niveau_priorite', $v))
             ->when($liste('niveau_etude'), fn ($q, $v) => $q->whereIn('niveau_etude', $v))
             ->when(count($handicap) === 1, fn ($q) => $q->where('handicap', (bool) $handicap[0]))
             ->when($liste('vulnerabilite'), fn ($q, $codes) => $q->where(function ($q) use ($codes) {
@@ -232,8 +228,9 @@ class ExtractionsParrainageAvant
 
         return $requete->get()
             ->each(fn (Oev $oev) => $oev->setAttribute('besoin_estime', $oev->frais_scolarite))
+            // Les plus urgents d'abord (score de besoin), puis nom et prénom (la « priorité du cas » n'existe plus)
             ->sortBy([
-                fn (Oev $a, Oev $b) => (self::ORDRE_PRIORITE[$a->niveau_priorite] ?? 3) <=> (self::ORDRE_PRIORITE[$b->niveau_priorite] ?? 3),
+                fn (Oev $a, Oev $b) => (int) $b->score_besoin <=> (int) $a->score_besoin,
                 fn (Oev $a, Oev $b) => strcmp($a->nom . $a->prenom, $b->nom . $b->prenom),
             ])
             ->values();

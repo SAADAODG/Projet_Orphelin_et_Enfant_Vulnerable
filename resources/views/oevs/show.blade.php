@@ -498,31 +498,6 @@
           @endif
         </section>
 
-        {{-- Identification du cas --}}
-        @if ($oev->date_identification || $oev->identifie_par || $oev->niveau_priorite || $oev->gestionnaire_nom)
-          <section class="oev-carte">
-            <h2 class="oev-carte-titre"><i class="bi bi-clipboard-data" aria-hidden="true"></i> Identification du cas</h2>
-            <div class="small d-grid gap-1">
-              @if ($oev->date_identification)<div class="d-flex justify-content-between gap-2"><span class="text-muted">Date d’identification</span><strong>{{ $oev->date_identification->format('d/m/Y') }}</strong></div>@endif
-              @if ($oev->identifie_par)<div class="d-flex justify-content-between gap-2"><span class="text-muted">Identifié par</span><strong class="text-end">{{ $oev->libelle('identifie_par', Oev::IDENTIFIE_PAR) }}</strong></div>@endif
-              @if ($oev->niveau_priorite)
-                <div class="d-flex justify-content-between gap-2">
-                  <span class="text-muted">Priorité</span>
-                  <span class="badge rounded-pill text-bg-{{ ['faible' => 'secondary', 'moyen' => 'warning', 'eleve' => 'danger'][$oev->niveau_priorite] ?? 'secondary' }}">{{ $oev->libelle('niveau_priorite', Oev::NIVEAUX) }}</span>
-                </div>
-              @endif
-            </div>
-            @if ($oev->gestionnaire_nom || $oev->gestionnaire_fonction || $oev->gestionnaire_contact)
-              <div class="small d-grid gap-1 mt-3 pt-2 border-top">
-                <span class="fw-semibold"><i class="bi bi-person-badge me-1" aria-hidden="true"></i>Gestionnaire du cas</span>
-                @if ($oev->gestionnaire_nom)<div class="d-flex justify-content-between gap-2"><span class="text-muted">Nom</span><strong class="text-end">{{ $oev->gestionnaire_nom }}</strong></div>@endif
-                @if ($oev->gestionnaire_fonction)<div class="d-flex justify-content-between gap-2"><span class="text-muted">Fonction / structure</span><strong class="text-end">{{ $oev->gestionnaire_fonction }}</strong></div>@endif
-                @if ($oev->gestionnaire_contact)<div class="d-flex justify-content-between gap-2"><span class="text-muted">Téléphone</span><a class="fw-bold text-end" href="tel:{{ str_replace(' ', '', $oev->gestionnaire_contact) }}">{{ $oev->gestionnaire_contact }}</a></div>@endif
-              </div>
-            @endif
-          </section>
-        @endif
-
         {{-- Parrainages de l'État et leur suivi de fin d'année --}}
         @if ($parrainages->isNotEmpty())
           <section class="oev-carte">

@@ -77,7 +77,9 @@ class SelectionParrainageTest extends TestCase
 
         $enBase = (int) app(SelectionParrainage::class)->eligibles($this->nouvelleSession())->first()->score;
 
-        $this->assertSame(20 + 20 + 10 + 5 + 10 + 10 + 10 + 4 + 5, ScoreBesoin::calculer($oev));
+        // La priorité du cas (ancienne fiche) ne compte plus : statut 20, handicap 10, maladie 5, mendicité 10,
+        // revenu faible 10, sans abri 10, deux vulnérabilités graves 4, tuteur qui ne peut plus 5
+        $this->assertSame(20 + 10 + 5 + 10 + 10 + 10 + 4 + 5, ScoreBesoin::calculer($oev));
         $this->assertSame(ScoreBesoin::calculer($oev), $enBase);
         $this->assertSame(['Critique', 'danger'], ScoreBesoin::niveau($enBase));
     }
@@ -116,7 +118,7 @@ class SelectionParrainageTest extends TestCase
         // Plusieurs valeurs d'un même filtre : l'une ou l'autre
         $this->assertEqualsCanonicalizing(['ICI', 'PARTIELLE_P1'], $this->eligibles($session, ['vulnerabilite' => ['orphelin', 'abandon']]));
         $this->assertEqualsCanonicalizing(['ICI', 'PARTIELLE_P2', 'AILLEURS'], $this->eligibles($session, ['sexe' => ['F']]));
-        $this->assertEqualsCanonicalizing(['ICI', 'PARTIELLE_P1', 'PARTIELLE_P2', 'AILLEURS'], $this->eligibles($session, ['niveau_priorite' => ['moyen', 'eleve']]));
+        $this->assertEqualsCanonicalizing(['ICI', 'PARTIELLE_P1', 'PARTIELLE_P2', 'AILLEURS'], $this->eligibles($session, ['sexe' => ['F', 'M']]));
 
         // Par l'écran : filtres multiples affichés, puis « tout ajouter » avec les mêmes filtres
         $filtres = ['onglet' => 'eligibles', 'regions' => [$this->region->id, $partielle->id], 'provinces' => [$p1->id]];
@@ -217,7 +219,8 @@ class SelectionParrainageTest extends TestCase
         $this->assertSame(['PETIT_ORPHELIN'], $this->eligibles($session, ['vulnerabilite' => 'abandon']));
         $this->assertSame(['PETIT_ORPHELIN'], $this->eligibles($session, ['age_max' => 8]));
         $this->assertSame(['GRAND_HANDICAP'], $this->eligibles($session, ['age_min' => 12, 'handicap' => '1']));
-        $this->assertSame(['GRAND_HANDICAP'], $this->eligibles($session, ['niveau_priorite' => 'eleve']));
+        // Le filtre « priorité du cas » n'existe plus : il est ignoré
+        $this->assertCount(4, $this->eligibles($session, ['niveau_priorite' => 'eleve']));
         $this->assertSame(['A_INSCRIRE'], $this->eligibles($session, ['scolarite' => SelectionParrainage::A_SCOLARISER]));
         $this->assertNotContains('A_INSCRIRE', $this->eligibles($session, ['scolarite' => SelectionParrainage::SCOLARISE]));
     }

@@ -36,7 +36,7 @@ class PilotageParrainageController extends Controller
 {
     /** États d'une session dont la liste définitive peut être extraite pour paiement. */
     /** Filtres à choix multiple de la liste pour un parrain. */
-    private const FILTRES_MULTIPLES = ['regions', 'provinces', 'sexe', 'statut', 'vulnerabilite', 'niveau_priorite', 'niveau_etude', 'handicap'];
+    private const FILTRES_MULTIPLES = ['regions', 'provinces', 'sexe', 'statut', 'vulnerabilite', 'niveau_etude', 'handicap'];
 
     private const ETATS_PAIEMENT = [SessionParrainage::ETAT_VALIDEE, SessionParrainage::ETAT_PAIEMENT, SessionParrainage::ETAT_CLOTUREE];
 
@@ -302,7 +302,6 @@ class PilotageParrainageController extends Controller
             'sexe' => $plusieurs('sexe', Oev::SEXES),
             'statut' => $plusieurs('statut', Oev::STATUTS),
             'vulnerabilite' => $plusieurs('vulnerabilite', Oev::vulnerabilites()),
-            'niveau_priorite' => $plusieurs('niveau_priorite', Oev::NIVEAUX),
             'niveau_etude' => $plusieurs('niveau_etude', Oev::NIVEAUX_ETUDE),
             'handicap' => $plusieurs('handicap', ['1' => 1, '0' => 1]),
             'age_min' => is_numeric($request->input('age_min')) ? max(0, min(25, (int) $request->input('age_min'))) : null,

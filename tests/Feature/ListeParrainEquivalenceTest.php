@@ -47,14 +47,16 @@ class ListeParrainEquivalenceTest extends TestCase
         // Noms piégeux pour un tri octet par octet sur « nom + prénom » : préfixes, casse, accents, espaces
         $noms = [['AB', 'C'], ['A', 'BZ'], ['ab', 'c'], ['ÉLODIE', 'A'], ['ELODIE', 'B'], ['A B', 'C'], ['ZONGO', ''], ['zongo', 'a'],
             ['KABORE', 'Awa'], ['KABORE', 'awa'], ['OUEDRAOGO', 'Issa'], ['OUÉDRAOGO', 'Issa']];
-        $priorites = [null, 'eleve', 'moyen', 'faible'];
+        // Scores de besoin variés (statut, logement) : la liste est triée du plus urgent au moins urgent
+        $statuts = ['orphelin_pere', 'orphelin_double', 'vulnerable', 'orphelin_mere'];
         $oevs = collect();
         foreach ($noms as $i => [$nom, $prenom]) {
-            foreach ($priorites as $j => $priorite) {
+            foreach ($statuts as $j => $statut) {
                 $oevs->push(Oev::create([
                     'nom' => $nom, 'prenom' => $prenom . ($j ? (string) $j : ''), 'sexe' => ($i + $j) % 2 ? 'F' : 'M',
-                    'date_naissance' => now()->subYears(6 + ($i + $j) % 12)->toDateString(), 'statut' => 'orphelin_pere',
-                    'handicap' => ($i * $j) % 3 === 0, 'systeme_educatif' => 'classique', 'niveau_etude' => 'primaire', 'niveau_priorite' => $priorite,
+                    'date_naissance' => now()->subYears(6 + ($i + $j) % 12)->toDateString(), 'statut' => $statut,
+                    'logement' => $i % 3 ? 'location' : 'sans_abri',
+                    'handicap' => ($i * $j) % 3 === 0, 'systeme_educatif' => 'classique', 'niveau_etude' => 'primaire',
                     'frais_scolarite' => ($i + $j) % 4 ? 20_000 + $i * 1000 : null,
                     'nom_tuteur' => 'TUTEUR', 'prenom_tuteur' => 'Issa', 'contact_tuteur' => '+226 70 00 00 00',
                     'region_id' => ($j % 2 ? $ailleurs : $ici)->province->region_id, 'province_id' => ($j % 2 ? $ailleurs : $ici)->province_id,
@@ -84,34 +86,32 @@ class ListeParrainEquivalenceTest extends TestCase
                 foreach ([[], [$ici->province->region_id]] as $regions) {
                     foreach ([[], ['F'], ['M', 'F']] as $sexe) {
                         foreach ([[], ['1'], ['0'], ['1', '0']] as $handicap) {
-                            foreach ([[], ['eleve', 'faible']] as $priorite) {
-                                foreach (['central' => $central, 'dr' => $dr] as $niveau => $utilisateur) {
-                                    $f = [
-                                        'source' => $origine, 'session' => $session, 'annee' => '2026-2027', 'nature' => $nature, 'zone_parrain' => false,
-                                        'regions' => $regions, 'provinces' => [], 'sexe' => $sexe, 'statut' => [], 'vulnerabilite' => [],
-                                        'niveau_priorite' => $priorite, 'niveau_etude' => [], 'handicap' => $handicap, 'age_min' => null, 'age_max' => null,
-                                    ];
-                                    $attendu = $ancien->listeParrain($parrain, $utilisateur, $f)->map(fn (Oev $o) => [$o->id, $o->besoin_estime])->all();
-                                    $liste = $nouveau->listeParrain($utilisateur, $f);
-                                    $obtenu = $liste['oevs']->map(fn (Oev $o) => [$o->id, $o->besoin_estime])->values()->all();
-                                    $contexte = "{$origine}, nature " . ($nature?->code ?? 'aucune') . ', zone ' . ($regions ? 'région' : 'toutes')
-                                        . ', sexe ' . implode('+', $sexe) . ', handicap ' . implode('+', $handicap) . ', priorité ' . implode('+', $priorite) . ", {$niveau}";
-                                    $this->assertSame($attendu, $obtenu, "Écart pour {$contexte}");
-                                    $this->assertSame(count($attendu), $liste['nombre'], "Nombre faux pour {$contexte}");
-                                    $apercu = array_map(fn (Oev $o) => [$o->id, $o->besoin_estime], ($liste['apercu'])(10));
-                                    $this->assertSame(array_slice($attendu, 0, 10), $apercu, "Aperçu faux pour {$contexte}");
-                                    $combinaisons++;
-                                }
+                            foreach (['central' => $central, 'dr' => $dr] as $niveau => $utilisateur) {
+                                $f = [
+                                    'source' => $origine, 'session' => $session, 'annee' => '2026-2027', 'nature' => $nature, 'zone_parrain' => false,
+                                    'regions' => $regions, 'provinces' => [], 'sexe' => $sexe, 'statut' => [], 'vulnerabilite' => [],
+                                    'niveau_etude' => [], 'handicap' => $handicap, 'age_min' => null, 'age_max' => null,
+                                ];
+                                $attendu = $ancien->listeParrain($parrain, $utilisateur, $f)->map(fn (Oev $o) => [$o->id, $o->besoin_estime])->all();
+                                $liste = $nouveau->listeParrain($utilisateur, $f);
+                                $obtenu = $liste['oevs']->map(fn (Oev $o) => [$o->id, $o->besoin_estime])->values()->all();
+                                $contexte = "{$origine}, nature " . ($nature?->code ?? 'aucune') . ', zone ' . ($regions ? 'région' : 'toutes')
+                                    . ', sexe ' . implode('+', $sexe) . ', handicap ' . implode('+', $handicap) . ", {$niveau}";
+                                $this->assertSame($attendu, $obtenu, "Écart pour {$contexte}");
+                                $this->assertSame(count($attendu), $liste['nombre'], "Nombre faux pour {$contexte}");
+                                $apercu = array_map(fn (Oev $o) => [$o->id, $o->besoin_estime], ($liste['apercu'])(10));
+                                $this->assertSame(array_slice($attendu, 0, 10), $apercu, "Aperçu faux pour {$contexte}");
+                                $combinaisons++;
                             }
                         }
                     }
                 }
             }
         }
-        $this->assertSame(3 * 2 * 3 * 4 * 2 * 2, $combinaisons);
+        $this->assertSame(3 * 2 * 3 * 4 * 2, $combinaisons);
         // Le jeu de données exerce bien la liste (pas une égalité entre listes vides)
         $base = ['session' => $session, 'annee' => '2026-2027', 'nature' => null, 'zone_parrain' => false, 'regions' => [], 'provinces' => [],
-            'sexe' => [], 'statut' => [], 'vulnerabilite' => [], 'niveau_priorite' => [], 'niveau_etude' => [], 'handicap' => [], 'age_min' => null, 'age_max' => null];
+            'sexe' => [], 'statut' => [], 'vulnerabilite' => [], 'niveau_etude' => [], 'handicap' => [], 'age_min' => null, 'age_max' => null];
         $this->assertGreaterThan(30, $nouveau->listeParrain($central,['source' => 'eligibles'] + $base)['nombre']);
     }
 }

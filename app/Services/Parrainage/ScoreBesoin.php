@@ -6,16 +6,16 @@ use App\Models\Oev;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Score d'urgence du besoin d'un OEV (0 à 100), pour classer les éligibles d'une session :
- * plus le score est élevé, plus l'enfant est prioritaire. Calculé à partir de la fiche d'identification.
+ * Score d'urgence du besoin d'un OEV (0 à 80), pour classer les éligibles d'une session et les listes d'OEV
+ * des parrains : plus le score est élevé, plus l'enfant est prioritaire. Calculé à partir de la fiche
+ * d'identification (le « niveau de priorité du cas » n'est plus saisi ni compté).
  *
  * Le même barème sert au calcul en base (tri et filtre de la sélection) et au détail affiché.
  */
 final class ScoreBesoin
 {
-    /** Critère => [libellé, champ, [valeur => points]] ; total maximal : 100. */
+    /** Critère => [libellé, champ, [valeur => points]] ; total maximal : 80. */
     public const BAREME = [
-        'priorite' => ['Priorité du cas', 'niveau_priorite', ['eleve' => 20, 'moyen' => 12, 'faible' => 4]],
         'statut' => ['Situation d’orphelin', 'statut', ['orphelin_double' => 20, 'orphelin_mere' => 14, 'orphelin_pere' => 12, 'vulnerable' => 6]],
         'source_revenu' => ['Source du revenu', 'source_revenu', ['mendicite' => 10, 'ong_services' => 7, 'aide_famille' => 4, 'fonds_propres' => 0]],
         'niveau_revenu' => ['Niveau du revenu', 'niveau_revenu', ['faible' => 10, 'moyen' => 5, 'eleve' => 0]],
@@ -92,7 +92,7 @@ final class ScoreBesoin
 
     /** Champs de la fiche dont dépend le score : leur modification le fait recalculer. */
     public const CHAMPS = [
-        'niveau_priorite', 'statut', 'source_revenu', 'niveau_revenu', 'logement',
+        'statut', 'source_revenu', 'niveau_revenu', 'logement',
         'handicap', 'maladie_chronique', 'vulnerabilites', 'tuteur_pret_continuer',
     ];
 

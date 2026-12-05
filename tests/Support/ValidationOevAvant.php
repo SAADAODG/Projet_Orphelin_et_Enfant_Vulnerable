@@ -124,7 +124,7 @@ class ValidationOevAvant
     public function valider(Request $request): array
     {
         // Le numéro est saisi sans indicatif (8 chiffres) ; on retire espaces et +226 éventuels avant validation.
-        foreach (['contact_tuteur', 'gestionnaire_contact'] as $champTelephone) {
+        foreach (['contact_tuteur'] as $champTelephone) {
             if ($request->filled($champTelephone)) {
                 $request->merge([$champTelephone => Oev::numeroLocal($request->input($champTelephone))]);
             }
@@ -318,16 +318,7 @@ class ValidationOevAvant
             'source_revenu' => [...$choix(Oev::SOURCES_REVENU), $sourceRevenuCoherente],
             'niveau_revenu' => $choix(Oev::NIVEAUX),
             'logement' => $choix(Oev::LOGEMENTS),
-
-            // Identification du cas
-            'date_identification' => ['nullable', 'date', 'before_or_equal:today', 'after_or_equal:date_naissance'],
-            'identifie_par' => $choix(Oev::IDENTIFIE_PAR),
-            'niveau_priorite' => $choix(Oev::NIVEAUX),
-
-            // Gestionnaire du cas (agent qui suit l'enfant)
-            'gestionnaire_nom' => ['nullable', 'string', 'max:150'],
-            'gestionnaire_fonction' => ['nullable', 'string', 'max:150'],
-            'gestionnaire_contact' => ['nullable', 'regex:/^\d{8}$/'],
+            // Décembre 2026 : « Identification du cas » et « Gestionnaire du cas » retirés du formulaire (comme ValidationOev)
 
             // Scolarité
             'situation_scolaire' => ['required', Rule::in(array_keys(Oev::SITUATIONS_SCOLAIRES))],
@@ -403,7 +394,6 @@ class ValidationOevAvant
             'tuteur_lien.required' => 'Indiquez le lien du tuteur avec l’enfant.',
             'tuteur_lien_precision.required_if' => 'Précisez quel membre de la famille est le tuteur.',
             'mere_date_deces.after_or_equal' => 'La mère ne peut pas être décédée avant la naissance de l’enfant.',
-            'date_identification.after_or_equal' => 'La date d’identification ne peut pas précéder la naissance de l’enfant.',
             'mere_vivante.required' => 'Indiquez si la mère de l’enfant est vivante.',
             'pere_vivant.required' => 'Indiquez si le père de l’enfant est vivant.',
             'numero_acte_naissance.required_if' => 'Saisissez le numéro de l’acte de naissance de l’enfant.',
@@ -426,12 +416,10 @@ class ValidationOevAvant
             'date_naissance.before_or_equal' => 'La date de naissance ne peut pas être dans le futur.',
             'date_naissance.after' => $messageAge,
             'contact_tuteur.regex' => 'Le numéro de téléphone doit comporter 8 chiffres (ex : 70 12 34 56).',
-            'gestionnaire_contact.regex' => 'Le téléphone du gestionnaire du cas doit comporter 8 chiffres (ex : 70 12 34 56).',
             'lieu_provenance.required' => 'Précisez le lieu de provenance (ville, pays) s’il n’est pas dans la liste.',
         ] + self::MESSAGES, Oev::DOCUMENTS + self::ATTRIBUTS);
 
         $validated['contact_tuteur'] = Oev::formaterTelephone($validated['contact_tuteur']);
-        $validated['gestionnaire_contact'] = filled($validated['gestionnaire_contact'] ?? null) ? Oev::formaterTelephone($validated['gestionnaire_contact']) : null;
         $validated['date_naissance_estimee'] = (bool) ($validated['date_naissance_estimee'] ?? false);
         // Liste des villages vide ou désactivée : non envoyée, l'ancien village ne doit pas rester
         $validated['village_id'] ??= null;

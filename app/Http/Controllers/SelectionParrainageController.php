@@ -256,7 +256,6 @@ class SelectionParrainageController extends Controller
             'statut' => $plusieurs('statut', Oev::STATUTS),
             'vulnerabilite' => $plusieurs('vulnerabilite', Oev::vulnerabilites()),
             'handicap' => $plusieurs('handicap', ['1' => 1, '0' => 1]),
-            'niveau_priorite' => $plusieurs('niveau_priorite', Oev::NIVEAUX),
             'scolarite' => $plusieurs('scolarite', SelectionParrainage::SITUATIONS),
             'niveau_etude' => $plusieurs('niveau_etude', Oev::NIVEAUX_ETUDE),
             'groupe_population' => $plusieurs('groupe_population', Oev::groupesPopulation()),

@@ -51,7 +51,6 @@ final class CriteresSelection
             }))
             // Oui et non cochés ensemble : aucun filtre
             ->when(count($handicap) === 1, fn ($q) => $q->where('oevs.handicap', (bool) $handicap[0]))
-            ->when($liste('niveau_priorite'), fn ($q, $v) => $q->whereIn('oevs.niveau_priorite', $v))
             ->when($liste('niveau_etude'), fn ($q, $v) => $q->whereIn('oevs.niveau_etude', $v))
             ->when($liste('groupe_population'), fn ($q, $v) => $q->whereIn('oevs.groupe_population', $v))
             ->when($liste('scolarite'), fn ($q, $situations) => $q->where(function ($q) use ($situations) {

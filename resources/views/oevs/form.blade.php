@@ -29,8 +29,6 @@
         'lieu_provenance_commune_id',
         $oev->lieu_provenance_commune_id ?? ($oev->lieu_provenance ? 'autre' : ''),
     );
-    // Gestionnaire du cas : l'agent qui saisit le dossier, par défaut
-    $gestionnaireNom = old('gestionnaire_nom', $oev->exists ? $oev->gestionnaire_nom : auth()->user()->name);
     // Classes dont la moyenne est notée sur 10 (préscolaire, primaire)
     $classesSur10 = collect(Oev::NIVEAUX_NOTES_SUR_10)
         ->flatMap(fn($niveau) => array_keys(Oev::classesDuNiveau($niveau)))
@@ -105,12 +103,6 @@
             'taille_menage',
             'niveau_revenu',
             'logement',
-            'date_identification',
-            'identifie_par',
-            'niveau_priorite',
-            'gestionnaire_nom',
-            'gestionnaire_fonction',
-            'gestionnaire_contact',
         ],
         4 => [
             'situation_scolaire',
@@ -1152,72 +1144,6 @@
                             </div>
                         </div>
 
-                        <div class="col-lg-6">
-                            <div class="oev-bloc">
-                                <div class="oev-bloc-titre"><i class="bi bi-clipboard-data" aria-hidden="true"></i>
-                                    Identification du cas</div>
-                                <div class="row g-3">
-                                    <div class="col-sm-6">@include('oevs.champs._texte', [
-                                        'nom' => 'date_identification',
-                                        'label' => 'Date d’identification',
-                                        'valeur' => $vDate('date_identification'),
-                                        'type' => 'date',
-                                        'attributs' => 'max="' . now()->toDateString() . '" data-apres-naissance',
-                                        'erreur' => 'Entre la naissance de l’enfant et aujourd’hui.',
-                                    ])</div>
-                                    <div class="col-sm-6">@include('oevs.champs._choix', [
-                                        'nom' => 'identifie_par',
-                                        'label' => 'Qui a identifié l’enfant ?',
-                                        'options' => Oev::IDENTIFIE_PAR,
-                                        'valeur' => $v('identifie_par'),
-                                        'mode' => 'liste',
-                                    ])</div>
-                                    <div class="col-12">@include('oevs.champs._choix', [
-                                        'nom' => 'niveau_priorite',
-                                        'label' => 'Niveau de priorité du cas',
-                                        'options' => Oev::NIVEAUX,
-                                        'valeur' => $v('niveau_priorite'),
-                                    ])</div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="col-12">
-                            <div class="oev-bloc">
-                                <div class="oev-bloc-titre"><i class="bi bi-person-badge" aria-hidden="true"></i>
-                                    Gestionnaire du cas</div>
-                                <div class="row g-3">
-                                    <div class="col-md-4">@include('oevs.champs._texte', [
-                                        'nom' => 'gestionnaire_nom',
-                                        'label' => 'Nom et prénom(s)',
-                                        'valeur' => $gestionnaireNom,
-                                        'max' => 150,
-                                        'placeholder' => 'Agent qui suit l’enfant',
-                                    ])</div>
-                                    <div class="col-md-4">@include('oevs.champs._texte', [
-                                        'nom' => 'gestionnaire_fonction',
-                                        'label' => 'Fonction / structure',
-                                        'valeur' => $v('gestionnaire_fonction'),
-                                        'max' => 150,
-                                        'placeholder' => 'ex : travailleur social, service social de…',
-                                    ])</div>
-                                    <div class="col-md-4">
-                                        <label class="form-label" for="gestionnaire_contact">Téléphone</label>
-                                        <div class="input-group">
-                                            <span class="input-group-text">{{ Oev::INDICATIF }}</span>
-                                            <input class="form-control @error('gestionnaire_contact') is-invalid @enderror"
-                                                id="gestionnaire_contact" name="gestionnaire_contact" type="tel"
-                                                inputmode="numeric" data-telephone
-                                                value="{{ $v('gestionnaire_contact') ? implode(' ', str_split(Oev::numeroLocal($v('gestionnaire_contact')), 2)) : '' }}"
-                                                placeholder="70 12 34 56" pattern="\d{2} \d{2} \d{2} \d{2}">
-                                            <div class="invalid-feedback">
-                                                {{ $errors->first('gestionnaire_contact') ?: 'Saisissez les 8 chiffres du numéro (ex : 70 12 34 56).' }}
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
                     </div>
                 </div>
 
@@ -1811,12 +1737,6 @@
                                     ['Personnes du ménage', 'taille_menage'],
                                     ['Niveau de revenu', 'niveau_revenu_calcule'],
                                     ['Logement', 'logement'],
-                                    ['Date d’identification', 'date_identification', 'date_simple'],
-                                    ['Identifié par', 'identifie_par'],
-                                    ['Priorité', 'niveau_priorite'],
-                                    ['Gestionnaire du cas', 'gestionnaire_nom'],
-                                    ['Fonction / structure', 'gestionnaire_fonction'],
-                                    ['Tél. du gestionnaire', 'gestionnaire_contact', 'telephone'],
                                 ],
                             ],
                             [
@@ -2361,9 +2281,7 @@
                 var naissance = document.getElementById('date_naissance').value;
                 var decesMere = document.getElementById('mere_date_deces');
                 var decesPere = document.getElementById('pere_date_deces');
-                var identification = document.getElementById('date_identification');
                 decesMere.min = naissance || '';
-                identification.min = naissance || '';
                 if (naissance) {
                     var d = new Date(naissance);
                     d.setMonth(d.getMonth() - 9);
@@ -2696,7 +2614,7 @@
             champTaille.addEventListener('input', majNiveauRevenu);
 
             /* ----- Téléphone : 8 chiffres groupés par deux (l'indicatif +226 est affiché à part) ----- */
-            [document.getElementById('contact_tuteur'), document.getElementById('gestionnaire_contact')].forEach(
+            [document.getElementById('contact_tuteur')].forEach(
                 function(champTel) {
                     champTel.addEventListener('input', function() {
                         var chiffres = champTel.value.replace(/\D/g, '');

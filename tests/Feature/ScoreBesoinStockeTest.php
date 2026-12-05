@@ -60,18 +60,16 @@ class ScoreBesoinStockeTest extends TestCase
 
         // Tous les croisements des critères à choix (avec « non renseigné ») et des oui / non
         $lignes = [];
-        foreach ($avecNull($bareme['niveau_priorite']) as $priorite) {
-            foreach (array_keys(Oev::STATUTS) as $statut) {
-                foreach ($avecNull($bareme['source_revenu']) as $source) {
-                    foreach ($avecNull($bareme['niveau_revenu']) as $revenu) {
-                        foreach ($avecNull($bareme['logement']) as $logement) {
-                            foreach ([true, false] as $handicap) {
-                                foreach ([null, true, false] as $maladie) {
-                                    foreach ([null, true, false] as $tuteur) {
-                                        $lignes[] = ['niveau_priorite' => $priorite, 'statut' => $statut, 'source_revenu' => $source,
-                                            'niveau_revenu' => $revenu, 'logement' => $logement, 'handicap' => $handicap,
-                                            'maladie_chronique' => $maladie, 'tuteur_pret_continuer' => $tuteur];
-                                    }
+        foreach (array_keys(Oev::STATUTS) as $statut) {
+            foreach ($avecNull($bareme['source_revenu']) as $source) {
+                foreach ($avecNull($bareme['niveau_revenu']) as $revenu) {
+                    foreach ($avecNull($bareme['logement']) as $logement) {
+                        foreach ([true, false] as $handicap) {
+                            foreach ([null, true, false] as $maladie) {
+                                foreach ([null, true, false] as $tuteur) {
+                                    $lignes[] = ['statut' => $statut, 'source_revenu' => $source,
+                                        'niveau_revenu' => $revenu, 'logement' => $logement, 'handicap' => $handicap,
+                                        'maladie_chronique' => $maladie, 'tuteur_pret_continuer' => $tuteur];
                                 }
                             }
                         }
@@ -92,11 +90,12 @@ class ScoreBesoinStockeTest extends TestCase
 
         // Dossiers existants : remplis comme par la migration
         ScoreBesoin::recalculerTout();
-        $attendus = 4 * 4 * 5 * 4 * 7 * 2 * 3 * 3 + 2 + 2 * 2 ** count($graves);
+        $attendus = 4 * 5 * 4 * 7 * 2 * 3 * 3 + 2 + 2 * 2 ** count($graves);
         $this->assertSame($attendus, $this->verifierTousLesDossiers());
-        // Le jeu couvre bien tout l'éventail du score (le statut, obligatoire, vaut au moins 6 points)
+        // Le jeu couvre bien tout l'éventail du score (le statut, obligatoire, vaut au moins 6 points ;
+        // sans la priorité du cas, retirée en décembre 2026, le maximum de ce jeu passe de 90 à 70)
         $this->assertSame(6, (int) Oev::min('score_besoin'));
-        $this->assertSame(90, (int) Oev::max('score_besoin'));
+        $this->assertSame(70, (int) Oev::max('score_besoin'));
     }
 
     public function test_le_score_est_tenu_a_jour_apres_chaque_type_de_modification_sans_polluer_le_journal(): void
@@ -105,13 +104,13 @@ class ScoreBesoinStockeTest extends TestCase
         $this->actingAs(User::factory()->create()->assignRole('DP'));
 
         // Création par le modèle
-        $oev = Oev::create(self::PAR_DEFAUT + ['niveau_priorite' => 'faible', 'numero_dossier' => Oev::genererNumeroDossier()]);
+        $oev = Oev::create(self::PAR_DEFAUT + ['numero_dossier' => Oev::genererNumeroDossier()]);
         $this->assertSame(ScoreBesoin::calculer($oev), (int) $oev->fresh()->score_besoin);
         $this->assertSame((int) $oev->fresh()->score_besoin, (int) $oev->score_besoin, 'La fiche en mémoire reçoit le score');
 
         // Modification de chaque critère, un par un
         $modifications = [
-            'niveau_priorite' => 'eleve', 'statut' => 'orphelin_double', 'source_revenu' => 'mendicite', 'niveau_revenu' => 'faible',
+            'statut' => 'orphelin_double', 'source_revenu' => 'mendicite', 'niveau_revenu' => 'faible',
             'logement' => 'sans_abri', 'handicap' => true, 'maladie_chronique' => true, 'vulnerabilites' => ['abandon', 'travail'],
             'tuteur_pret_continuer' => false,
         ];
@@ -143,8 +142,8 @@ class ScoreBesoinStockeTest extends TestCase
         // Mode différé (traitement en masse) : recalcul en une fois à la fin
         $autre = null;
         ScoreBesoin::differer(function () use ($oev, &$autre) {
-            $oev->update(['niveau_priorite' => 'faible']);
-            $autre = Oev::create(self::PAR_DEFAUT + ['niveau_priorite' => 'eleve', 'numero_dossier' => Oev::genererNumeroDossier()]);
+            $oev->update(['logement' => 'location']);
+            $autre = Oev::create(self::PAR_DEFAUT + ['logement' => 'sans_abri', 'numero_dossier' => Oev::genererNumeroDossier()]);
             // Pendant le traitement, les scores ne sont pas encore recalculés
             $this->assertSame(0, (int) $autre->fresh()->score_besoin);
         });

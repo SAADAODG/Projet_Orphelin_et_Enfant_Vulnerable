@@ -461,11 +461,16 @@ class OevTest extends TestCase
         $this->assertTrue($oev->formation_professionnelle);
 
         $this->assertSame('Djibo', $oev->lieuDeProvenance());
-        $this->assertSame('+226 76 11 22 33', $oev->gestionnaire_contact);
+        // « Identification du cas » et « Gestionnaire du cas » ne sont plus saisis : envoyés quand même, ils sont ignorés
+        $this->assertNull($oev->gestionnaire_nom);
+        $this->assertNull($oev->gestionnaire_contact);
+        $this->assertNull($oev->niveau_priorite);
+        $this->assertNull($oev->identifie_par);
 
         $this->get(route('oevs.show', $oev))->assertOk()
             ->assertSee('Djibo')
-            ->assertSee('KABORE Issa')
+            ->assertDontSee('KABORE Issa')
+            ->assertDontSee('Identification du cas')
             ->assertSee('Personne déplacée interne (PDI)')
             ->assertSee('Famille élargie ou étendue')
             ->assertSee('Précarité du ménage')
