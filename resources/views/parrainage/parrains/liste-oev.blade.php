@@ -103,6 +103,11 @@
             <label class="form-label" for="age_max">Âge max.</label>
             <input class="form-control form-control-sm" id="age_max" name="age_max" type="number" min="0" max="25" value="{{ $f['age_max'] }}">
           </div>
+          {{-- Nombre d'OEV demandé pour cet appui : les plus urgents parmi ceux qui correspondent aux filtres --}}
+          <div class="col-6 col-md-3 col-lg-2">
+            <label class="form-label fw-semibold" for="nombre_oev">Nombre d’OEV à appuyer</label>
+            <input class="form-control form-control-sm" id="nombre_oev" name="nombre_oev" type="number" min="1" step="1" value="{{ $f['limite'] }}" placeholder="Tous">
+          </div>
 
           {{-- Données à extraire --}}
           <div class="col-12">
@@ -189,7 +194,11 @@
           <div>
             <h2 class="h5 mb-1 section-title"><i class="bi bi-eye" aria-hidden="true"></i><span>Aperçu</span></h2>
             <p class="text-muted mb-0">
-              {{ Montant::nombre($nombreListe) }} OEV correspondent aux filtres{{ $nombreListe > 10 ? ' (10 premiers affichés)' : '' }}, les plus urgents d’abord (score de besoin).
+              @if ($f['limite'])
+                <strong>{{ Montant::nombre($nombreListe) }} OEV retenus</strong> (les plus urgents) sur {{ Montant::nombre($nombreCorrespondants) }} correspondant aux filtres{{ $nombreListe > 10 ? ' (10 premiers affichés)' : '' }}.
+              @else
+                {{ Montant::nombre($nombreListe) }} OEV correspondent aux filtres{{ $nombreListe > 10 ? ' (10 premiers affichés)' : '' }}, les plus urgents d’abord (score de besoin).
+              @endif
               L’aperçu, réservé aux agents, nomme les enfants ; le fichier ne contient que les données cochées.
             </p>
           </div>
@@ -236,7 +245,7 @@
       if (['annee', 'nature_id'].indexOf(e.target.name) !== -1) { clearTimeout(minuterie); appliquer(); }
     });
     formulaire.addEventListener('input', function (e) {
-      if (['age_min', 'age_max'].indexOf(e.target.name) === -1) { return; }
+      if (['age_min', 'age_max', 'nombre_oev'].indexOf(e.target.name) === -1) { return; }
       clearTimeout(minuterie);
       minuterie = setTimeout(appliquer, 700);
     });

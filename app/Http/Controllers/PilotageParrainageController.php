@@ -82,6 +82,7 @@ class PilotageParrainageController extends Controller
             'f' => $filtresParrain,
             'natures' => NatureAppui::actives()->get(),
             'nombreListe' => $liste['nombre'],
+            'nombreCorrespondants' => $liste['correspondants'] ?? $liste['nombre'],
             'apercu' => ($liste['apercu'])(10),
             // Aperçu à l'écran (agents) : nom et prénom ; l'extraction, elle, est anonymisée par défaut
             'colonnesApercu' => ExtractionsParrainage::colonnesListeParrain(ExtractionsParrainage::DONNEES_APERCU),
@@ -195,7 +196,7 @@ class PilotageParrainageController extends Controller
         $resume = collect([
             'annee' => $f['annee'],
             'nature' => $f['nature']?->code,
-        ] + collect($f)->only(self::FILTRES_MULTIPLES)->all() + collect($f)->only(['age_min', 'age_max'])->all())
+        ] + collect($f)->only(self::FILTRES_MULTIPLES)->all() + collect($f)->only(['age_min', 'age_max', 'limite'])->all())
             ->filter(fn ($v) => $v !== null && $v !== '' && $v !== [])->all();
 
         JournalActivite::consigner(
@@ -306,6 +307,8 @@ class PilotageParrainageController extends Controller
             'handicap' => $plusieurs('handicap', ['1' => 1, '0' => 1]),
             'age_min' => is_numeric($request->input('age_min')) ? max(0, min(25, (int) $request->input('age_min'))) : null,
             'age_max' => is_numeric($request->input('age_max')) ? max(0, min(25, (int) $request->input('age_max'))) : null,
+            // Nombre d'OEV demandé pour cet appui : les plus urgents (vide = tous ceux qui correspondent)
+            'limite' => is_numeric($request->input('nombre_oev')) && (int) $request->input('nombre_oev') > 0 ? min(100000, (int) $request->input('nombre_oev')) : null,
             'natures_parrain' => $naturesParrain,
         ];
     }

@@ -216,8 +216,9 @@ class ExtractionsParrainage
      * par paquets, les plus urgents d'abord (tri par la base). Chaque OEV porte besoin_estime.
      *
      * @param  array  $f  OEV sans appui de la nature choisie pour l'année : annee, nature, regions, provinces,
-     *                    sexe, statut, vulnerabilite, niveau_etude, handicap, age_min, age_max
-     * @return array{nombre: int, oevs: LazyCollection<int, Oev>, apercu: callable(int): array<int, Oev>}
+     *                    sexe, statut, vulnerabilite, niveau_etude, handicap, age_min, age_max ; limite : nombre d'OEV
+     *                    demandé pour l'appui (les plus urgents), null = tous
+     * @return array{nombre: int, correspondants: int, oevs: LazyCollection<int, Oev>, apercu: callable(int): array<int, Oev>}
      */
     public function listeParrain(User $utilisateur, array $f): array
     {
@@ -248,14 +249,22 @@ class ExtractionsParrainage
         $ordonnee = $this->ordonner(clone $requete);
 
         $besoin = fn (Oev $oev) => $oev->setAttribute('besoin_estime', $oev->frais_scolarite);
+        $relations = ['commune', 'province', 'region'];
+        $correspondants = (clone $requete)->count();
+        // Nombre d'OEV demandé pour cet appui : les plus urgents seulement
+        $limite = isset($f['limite']) && (int) $f['limite'] > 0 ? (int) $f['limite'] : null;
 
         return [
-            'nombre' => (clone $requete)->count(),
+            'nombre' => $limite === null ? $correspondants : min($limite, $correspondants),
+            // OEV correspondant aux filtres, avant la limite au nombre demandé
+            'correspondants' => $correspondants,
             // Identifiants des OEV de la liste (enregistrement des appuis au téléchargement)
-            'ids' => fn () => (clone $requete)->pluck('oevs.id'),
-            'oevs' => FichiersExtraction::dansLOrdre($ordonnee, ['commune', 'province', 'region'], self::PAQUET_LECTURE)->map($besoin),
+            'ids' => fn () => $limite === null ? (clone $requete)->pluck('oevs.id') : (clone $ordonnee)->limit($limite)->pluck('oevs.id'),
+            'oevs' => $limite === null
+                ? FichiersExtraction::dansLOrdre($ordonnee, $relations, self::PAQUET_LECTURE)->map($besoin)
+                : (clone $ordonnee)->with($relations)->limit($limite)->get()->lazy()->map($besoin),
             // Aperçu : les premiers OEV seulement, lus directement dans l'ordre
-            'apercu' => fn (int $nombre) => (clone $ordonnee)->with(['commune', 'province', 'region'])->limit($nombre)->get()->map($besoin)->all(),
+            'apercu' => fn (int $nombre) => (clone $ordonnee)->with($relations)->limit($limite === null ? $nombre : min($nombre, $limite))->get()->map($besoin)->all(),
         ];
     }
 

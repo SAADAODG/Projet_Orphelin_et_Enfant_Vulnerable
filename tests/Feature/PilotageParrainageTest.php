@@ -292,6 +292,26 @@ class PilotageParrainageTest extends TestCase
         $this->actingAs($this->dr)->get(route('parrainage.liste-parrain.export', $parametres + ['nature_id' => $scolaire->id]))->assertSessionHasErrors('enregistrer_appuis');
     }
 
+    public function test_le_nombre_d_oev_demande_limite_l_appui_aux_plus_urgents(): void
+    {
+        $scolaire = NatureAppui::where('code', 'scolaire')->firstOrFail();
+        // Score de besoin : orphelin double (20) > orphelin de mère (14) > orphelin de père (12)
+        $urgent = $this->oev($this->ouagadougou, ['nom' => 'URGENT', 'statut' => 'orphelin_double']);
+        $moyen = $this->oev($this->ouagadougou, ['nom' => 'MOYEN', 'statut' => 'orphelin_mere']);
+        $this->oev($this->ouagadougou, ['nom' => 'MOINS']);
+        $filtres = ['parrain_id' => $this->parrain->id, 'filtre' => 1, 'annee' => '2026-2027', 'nature_id' => $scolaire->id, 'nombre_oev' => 2];
+
+        $this->actingAs($this->dp)->get(route('parrainage.liste-parrain', $filtres))->assertOk()
+            ->assertViewHas('nombreListe', 2)->assertViewHas('nombreCorrespondants', 3)
+            ->assertSee('name="nombre_oev"', false)->assertSee('OEV retenus</strong> (les plus urgents) sur 3', false);
+
+        // Téléchargement avec enregistrement : seuls les 2 plus urgents deviennent des appuis
+        $this->get(route('parrainage.liste-parrain.export', $filtres + ['format' => 'xlsx', 'enregistrer_appuis' => 1]))->assertOk();
+        $this->assertEqualsCanonicalizing([$urgent->id, $moyen->id], AppuiPartenaire::pluck('oev_id')->all());
+        // Sans nombre : tous ceux qui correspondent (ici le dernier, pas encore appuyé)
+        $this->get(route('parrainage.liste-parrain', ['nombre_oev' => ''] + $filtres))->assertOk()->assertViewHas('nombreListe', 1);
+    }
+
     public function test_l_identite_complete_est_reservee_au_niveau_central_avec_confirmation(): void
     {
         $this->oev($this->ouagadougou, ['nom' => 'KABORE', 'prenom' => 'Alice']);
