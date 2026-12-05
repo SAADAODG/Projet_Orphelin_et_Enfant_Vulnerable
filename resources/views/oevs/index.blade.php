@@ -28,7 +28,7 @@
         <div>
           <h2 class="h5 mb-1 section-title" id="titre-brouillons"><i class="bi bi-pencil-square" aria-hidden="true"></i><span>Brouillons à terminer</span>
             <span class="badge rounded-pill text-bg-light border ms-1">{{ $brouillons->count() }}</span></h2>
-          <p class="text-muted mb-0">Saisies enregistrées en cours de route : reprenez-les pour terminer et enregistrer le dossier.</p>
+          <p class="text-muted mb-0">Saisies enregistrées à chaque étape (« Suivant ») : reprenez-les pour terminer et enregistrer le dossier.</p>
         </div>
       </div>
       <ul class="list-group list-group-flush">
@@ -36,7 +36,7 @@
           <li class="list-group-item d-flex flex-wrap align-items-center gap-2 px-0">
             <span class="me-auto">
               <strong>{{ $brouillon->libelle ?: 'Enfant sans nom' }}</strong>
-              <span class="d-block small text-muted">Étape {{ $brouillon->etape }} · enregistré {{ $brouillon->updated_at->diffForHumans() }}</span>
+              <span class="d-block small text-muted">Reprise à l’étape {{ $brouillon->etape }} · enregistré {{ $brouillon->updated_at->diffForHumans() }}</span>
             </span>
             <a class="btn btn-primary btn-sm" href="{{ route('oevs.create', ['brouillon' => $brouillon->id]) }}"><i class="bi bi-arrow-right-circle" aria-hidden="true"></i> Reprendre</a>
             <form method="POST" action="{{ route('oevs.brouillons.destroy', $brouillon) }}" data-confirm="Supprimer ce brouillon ? La saisie sera perdue." data-confirm-danger>

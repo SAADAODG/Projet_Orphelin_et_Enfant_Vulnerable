@@ -1925,13 +1925,9 @@
                     <button type="button" class="btn btn-outline-secondary" data-precedent hidden><i
                             class="bi bi-arrow-left" aria-hidden="true"></i> Précédent</button>
                     @if ($avecBrouillon)
-                        {{-- Brouillon : la saisie est enregistrée telle quelle, à reprendre plus tard (sans les pièces jointes) --}}
-                        <input type="hidden" name="brouillon_id" value="{{ old('brouillon_id', $brouillon?->id) }}">
-                        <input type="hidden" name="etape_brouillon" value="1" data-etape-brouillon>
-                        <button type="submit" class="btn btn-outline-secondary" formaction="{{ route('oevs.brouillons.store') }}"
-                            formnovalidate data-brouillon
-                            title="Enregistre la saisie pour la reprendre plus tard (les pièces jointes ne sont pas conservées)"><i
-                                class="bi bi-floppy" aria-hidden="true"></i> Enregistrer le brouillon</button>
+                        {{-- Brouillon : « Suivant » enregistre la saisie en arrière-plan (sans les pièces jointes), à reprendre après une coupure --}}
+                        <input type="hidden" name="brouillon_id" value="{{ old('brouillon_id', $brouillon?->id) }}"
+                            data-brouillon-id data-url-brouillon="{{ route('oevs.brouillons.store') }}">
                     @endif
                     <span class="text-muted small ms-auto me-2 d-none d-sm-inline" data-compteur></span>
                     <button type="button" class="btn btn-primary px-4" data-suivant>Suivant <i class="bi bi-arrow-right"
@@ -2895,8 +2891,60 @@
                 }
             }
 
+            /* ----- Brouillon (création par le DP) : chaque étape franchie est enregistrée en arrière-plan ----- */
+            var champBrouillon = form.querySelector('[data-brouillon-id]');
+            var envoiBrouillon = Promise.resolve();
+            var brouillonsEnCours = 0;
+
+            function enregistrerBrouillon(etapeFaite, etapeReprise) {
+                if (!champBrouillon) {
+                    return;
+                }
+                brouillonsEnCours++;
+                // Envois à la suite : le second réutilise l'identifiant rendu par le premier (pas de doublon)
+                envoiBrouillon = envoiBrouillon.then(function() {
+                    var donnees = new FormData(form);
+                    donnees.delete('_method');
+                    // Les pièces jointes ne sont pas gardées dans un brouillon : inutile de les envoyer
+                    Object.keys(pieces).forEach(function(type) {
+                        donnees.delete(type);
+                    });
+                    donnees.set('brouillon_id', champBrouillon.value);
+                    donnees.set('etape_brouillon', etapeReprise);
+                    return fetch(champBrouillon.dataset.urlBrouillon, {
+                            method: 'POST',
+                            headers: {
+                                'Accept': 'application/json',
+                                'X-CSRF-TOKEN': form.querySelector('input[name="_token"]').value
+                            },
+                            body: donnees,
+                            credentials: 'same-origin'
+                        })
+                        .then(function(r) {
+                            return r.ok ? r.json() : Promise.reject();
+                        })
+                        .then(function(d) {
+                            champBrouillon.value = d.id;
+                            if (window.Alertes) {
+                                Alertes.succes('Étape ' + etapeFaite + ' enregistrée' + (etapeFaite === etapeFichiers ?
+                                    ' (sans les fichiers joints)' : ''));
+                            }
+                        })
+                        .catch(function() {
+                            if (window.Alertes) {
+                                Alertes.info('Étape ' + etapeFaite +
+                                    ' non enregistrée : connexion perdue. Elle le sera à la prochaine étape.');
+                            }
+                        })
+                        .then(function() {
+                            brouillonsEnCours--;
+                        });
+                });
+            }
+
             function aller(n) {
                 // On peut toujours revenir en arrière ; pour avancer, chaque étape intermédiaire doit être valide.
+                var depart = courante;
                 for (var i = courante; i < n; i++) {
                     if (!validerEtape(i)) {
                         if (i !== courante) {
@@ -2907,6 +2955,9 @@
                     }
                 }
                 afficher(n);
+                if (n > depart) {
+                    enregistrerBrouillon(n - 1, n);
+                }
             }
             btnSuiv.addEventListener('click', function() {
                 aller(courante + 1);
@@ -2928,15 +2979,13 @@
                 }
             });
             form.addEventListener('submit', function(e) {
-                // Brouillon : envoi sans vérification, à l'étape courante ; les fichiers ne sont pas envoyés
-                if (e.submitter && e.submitter.hasAttribute('data-brouillon')) {
-                    form.querySelector('[data-etape-brouillon]').value = courante;
-                    Object.keys(pieces).forEach(function(type) {
-                        document.getElementById(type).value = '';
+                // Brouillon en cours d'envoi : on attend sa réponse, pour que le dossier enregistré supprime bien le brouillon
+                if (brouillonsEnCours > 0) {
+                    e.preventDefault();
+                    var bouton = e.submitter;
+                    envoiBrouillon.then(function() {
+                        form.requestSubmit(bouton || undefined);
                     });
-                    e.submitter.disabled = true;
-                    e.submitter.innerHTML =
-                        '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> Enregistrement…';
                     return;
                 }
                 for (var i = 1; i < total; i++) {

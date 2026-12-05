@@ -126,12 +126,21 @@ class OevTest extends TestCase
         $this->get(route('oevs.create', ['brouillon' => $brouillon->id]))->assertOk()
             ->assertSee('data-etape-initiale="2"', false)
             ->assertSee('value="COMPAORE"', false)
-            ->assertSee('name="brouillon_id" value="' . $brouillon->id . '"', false);
+            ->assertSee('name="brouillon_id" value="' . $brouillon->id . '"', false)
+            // Pas de bouton dédié : c'est « Suivant » qui enregistre
+            ->assertSee('data-url-brouillon="' . route('oevs.brouillons.store') . '"', false)
+            ->assertDontSee('Enregistrer le brouillon');
 
         // Nouvel enregistrement du même brouillon : mis à jour, pas dupliqué
         $this->post(route('oevs.brouillons.store'), ['brouillon_id' => $brouillon->id, 'nom' => 'COMPAORE', 'prenom' => 'Moussa Junior', 'etape_brouillon' => '3']);
         $this->assertSame(1, BrouillonOev::count());
         $this->assertSame(3, $brouillon->refresh()->etape);
+
+        // Enregistrement en arrière-plan par « Suivant » (JSON) : même brouillon, étape de reprise rendue au formulaire
+        $this->postJson(route('oevs.brouillons.store'), ['brouillon_id' => $brouillon->id, 'nom' => 'COMPAORE', 'prenom' => 'Moussa', 'etape_brouillon' => '4'])
+            ->assertOk()->assertExactJson(['id' => $brouillon->id, 'etape' => 4]);
+        $this->assertSame(1, BrouillonOev::count());
+        $this->assertSame(4, $brouillon->refresh()->etape);
 
         // Enregistrement final, vérifié en entier : le dossier est créé et le brouillon supprimé
         $this->post(route('oevs.store'), $this->donneesOev(['nom' => 'COMPAORE', 'brouillon_id' => $brouillon->id]))->assertSessionHasNoErrors();
