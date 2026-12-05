@@ -38,7 +38,7 @@ class ListeReferenceTest extends TestCase
     {
         return $surcharge + [
             'nom' => 'OUEDRAOGO', 'prenom' => 'Awa', 'sexe' => 'F', 'date_naissance' => now()->subYears(9)->toDateString(),
-            'mere_vivante' => 'oui', 'pere_vivant' => 'non', 'a_acte_naissance' => '0',
+            'mere_vivante' => 'oui', 'pere_vivant' => 'non', 'a_acte_naissance' => '0', 'age_estime' => '10',
             'tuteur_lien' => 'oncle_tante', 'tuteur_sexe' => 'M', 'tuteur_a_cnib' => '0', 'tuteur_pret_continuer' => '1', 'handicap' => '0',
             'nom_tuteur' => 'SAWADOGO', 'prenom_tuteur' => 'Issa', 'contact_tuteur' => '70 00 00 00',
             'situation_scolaire' => 'non_scolarise', 'raison_non_scolarisation' => 'financieres', 'souhait_avenir' => 'ecole',

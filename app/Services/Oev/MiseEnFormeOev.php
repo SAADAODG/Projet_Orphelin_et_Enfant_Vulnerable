@@ -26,7 +26,8 @@ final class MiseEnFormeOev
     private static function formater(array $validated): array
     {
         $validated['contact_tuteur'] = Oev::formaterTelephone($validated['contact_tuteur']);
-        $validated['date_naissance_estimee'] = (bool) ($validated['date_naissance_estimee'] ?? false);
+        // Avec un acte de naissance, la date est celle de l'acte : jamais estimée
+        $validated['date_naissance_estimee'] = ! $validated['a_acte_naissance'] && (bool) ($validated['date_naissance_estimee'] ?? false);
         // Liste des villages vide ou désactivée : non envoyée, l'ancien village ne doit pas rester
         $validated['village_id'] ??= null;
         $validated['statut'] = Oev::calculerStatut($validated['mere_vivante'], $validated['pere_vivant']);

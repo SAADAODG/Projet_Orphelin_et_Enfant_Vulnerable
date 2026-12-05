@@ -30,7 +30,6 @@ class PlainteController extends Controller
         $data = $request->validate([
             'objet' => ['required', Rule::in(array_keys(Plainte::OBJETS))],
             'description' => ['required', 'string', 'min:10', 'max:5000'],
-            'anonyme' => ['nullable', 'boolean'],
             'nom' => ['nullable', 'string', 'max:150'],
             'telephone' => ['nullable', 'string', 'max:30', 'regex:/^[0-9+\s().-]{8,}$/'],
             'email' => ['nullable', 'email', 'max:150'],
@@ -44,13 +43,8 @@ class PlainteController extends Controller
             'max' => 'Ce champ est trop long.',
         ]);
 
-        // Anonyme si demandé explicitement, ou si aucune coordonnée n'est laissée
-        $data['anonyme'] = $request->boolean('anonyme')
-            || (blank($data['nom'] ?? null) && blank($data['telephone'] ?? null) && blank($data['email'] ?? null));
-        if ($data['anonyme']) {
-            // Anonyme : aucune information personnelle n'est conservée
-            $data['nom'] = $data['telephone'] = $data['email'] = null;
-        }
+        // Anonyme dès qu'aucune coordonnée n'est laissée
+        $data['anonyme'] = blank($data['nom'] ?? null) && blank($data['telephone'] ?? null) && blank($data['email'] ?? null);
 
         Plainte::create($data + ['reference' => Plainte::genererReference()]);
 

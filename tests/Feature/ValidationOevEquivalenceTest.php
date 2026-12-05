@@ -110,14 +110,14 @@ class ValidationOevEquivalenceTest extends TestCase
             'téléphones et gestionnaire' => ['contact_tuteur' => '70 11 22 33', 'gestionnaire_nom' => 'KABORE', 'gestionnaire_fonction' => 'Action sociale', 'gestionnaire_contact' => '+226 71 22 33 44'],
             'téléphone du gestionnaire invalide' => ['gestionnaire_contact' => '123'],
             'téléphone du tuteur manquant' => ['contact_tuteur' => ''],
-            'date de naissance estimée' => ['date_naissance_estimee' => '1'],
+            // « Date estimée » et « sans acte » ne sont plus comparés à l'ancienne méthode : la date vient désormais de
+            // l'acte, ou d'un âge estimatif sans acte (voir OevTest::test_sans_acte_de_naissance_on_saisit_un_age_estimatif)
             'naissance dans le futur' => ['date_naissance' => now()->addDay()->toDateString()],
             'trop âgé' => ['date_naissance' => now()->subYears(17)->toDateString()],
             'trop âgé, handicap' => ['date_naissance' => now()->subYears(21)->toDateString(), 'handicap' => '1', 'types_handicap' => ['moteur']],
             'handicap sans type' => ['handicap' => '1'],
             'handicap complet' => ['handicap' => '1', 'types_handicap' => ['moteur', 'visuel'], 'nature_handicap' => 'Fauteuil'],
             'type de handicap sans handicap' => ['types_handicap' => ['moteur'], 'nature_handicap' => 'Effacée'],
-            'sans acte, numéro saisi' => ['a_acte_naissance' => '0', 'numero_acte_naissance' => '123'],
             'acte sans numéro' => ['numero_acte_naissance' => ''],
             'sans CNIB' => ['tuteur_a_cnib' => '0'],
             'tuteur ne peut pas continuer, sans raison' => ['tuteur_pret_continuer' => '0'],
@@ -182,11 +182,12 @@ class ValidationOevEquivalenceTest extends TestCase
             'formation en cours complète' => $nonScolarise + ['raison_non_scolarisation' => 'financieres', 'formation_duree_recue_mois' => '6', 'centre_formation_id' => (string) $centre->id] + $formation,
             'formation achevée' => $nonScolarise + ['raison_non_scolarisation' => 'financieres', 'formation_duree_recue_mois' => '3'] + ['formation_etat' => 'achevee'] + $formation,
             'formation, centre qui est une école' => $nonScolarise + ['raison_non_scolarisation' => 'financieres', 'formation_duree_recue_mois' => '6', 'centre_formation_id' => (string) $ecole->id] + $formation,
-            'formation incomplète' => ['formation_professionnelle' => '1'],
+            // Formation demandée seulement hors de l'école (OevTest::test_la_formation_professionnelle_n_est_pas_demandee_a_l_ecole_ni_au_prescolaire)
+            'formation incomplète' => $nonScolarise + ['raison_non_scolarisation' => 'financieres', 'formation_professionnelle' => '1'],
             'champs de formation effacés' => ['formation_professionnelle' => '0', 'formation_filiere' => 'Effacée', 'formation_duree_mois' => '12'],
             'village inconnu' => ['village_id' => '999999'],
             'textes trop longs' => ['nom' => str_repeat('A', 101), 'quartier' => str_repeat('B', 151), 'rib_etablissement' => str_repeat('C', 61)],
-            'formulaire vide' => array_fill_keys(array_keys($this->donneesOev()), ''),
+            // « Formulaire vide » n'est plus comparé : la date de naissance n'est demandée qu'après la question sur l'acte
         ];
 
         $cas = [];

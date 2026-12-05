@@ -52,6 +52,7 @@
             'sexe',
             'date_naissance',
             'date_naissance_estimee',
+            'age_estime',
             'lieu_naissance',
             'nationalite',
             'a_acte_naissance',
@@ -170,7 +171,14 @@
     ];
     // Enfant ni scolarisé ni en formation (en cours) : son souhait est demandé (mêmes règles que Oev::sansScolariteNiFormation)
     $sansScolarite = 'situation_scolaire:non_scolarise|descolarise|non_formelle|foyer_coranique';
-    $sansActivite = "{$sansScolarite}&&formation_professionnelle!:1||{$sansScolarite}&&formation_etat:achevee";
+    // Formation professionnelle : non demandée à un enfant scolarisé ou en éducation non formelle, ni à un déscolarisé du préscolaire
+    // (mêmes règles que Oev::formationProfessionnellePossible) ; $siFormation('x') ajoute une condition à chaque cas
+    $siFormation = fn(?string $condition = null) => collect([
+        'situation_scolaire:non_scolarise|foyer_coranique',
+        'situation_scolaire:descolarise&&niveau_etude!:prescolaire',
+    ])->map(fn($cas) => $condition ? "{$cas}&&{$condition}" : $cas)->implode('||');
+    $sansActivite = "{$sansScolarite}&&formation_professionnelle!:1||{$sansScolarite}&&formation_etat:achevee"
+        . '||situation_scolaire:non_formelle||situation_scolaire:descolarise&&niveau_etude:prescolaire';
     // Souhait « école » formulé selon la situation : retourner à l'école (déscolarisé), intégrer l'école classique…
     $souhaitEcoleSelonSituation = [
         'descolarise' => 'Retourner à l’école',
@@ -600,7 +608,7 @@
                                         'requis' => true,
                                         'erreur' => 'Le nom est obligatoire.',
                                     ])</div>
-                                    <div class="col-md-5">@include('oevs.champs._texte', [
+                                    <div class="col-md-4">@include('oevs.champs._texte', [
                                         'nom' => 'prenom',
                                         'label' => 'Prénom(s) de l’enfant',
                                         'valeur' => $v('prenom'),
@@ -608,36 +616,26 @@
                                         'requis' => true,
                                         'erreur' => 'Le(s) prénom(s) sont obligatoires.',
                                     ])</div>
-                                    <div class="col-md-3">
-                                        @include('oevs.champs._texte', [
-                                            'nom' => 'date_naissance',
-                                            'label' => 'Date de naissance',
-                                            'valeur' => $vDate('date_naissance'),
-                                            'type' => 'date',
-                                            'requis' => true,
-                                            'attributs' =>
-                                                'min="' .
-                                                now()->subYears(App\Models\ParametreOev::ageLimite(true))->addDay()->toDateString() .
-                                                '" max="' .
-                                                now()->toDateString() .
-                                                '"',
-                                            'erreur' =>
-                                                'Date valide requise (moins de ' .
-                                                App\Models\ParametreOev::ageLimite() .
-                                                ' ans, ' .
-                                                App\Models\ParametreOev::ageLimite(true) .
-                                                ' en situation de handicap ; pas de date future).',
-                                        ])
-                                        <div class="form-check mt-1">
-                                            <input type="hidden" name="date_naissance_estimee" value="0">
-                                            @php $dateEstimee = $vBool('date_naissance_estimee') === '1'; @endphp
-                                            <input class="form-check-input" type="checkbox" id="date_naissance_estimee"
-                                                name="date_naissance_estimee" value="1" @checked($dateEstimee)>
-                                            <label class="form-check-label small" for="date_naissance_estimee">Date estimée
-                                                (inscrire 01/01/année)</label>
-                                        </div>
-                                        <div class="form-text" data-age-calcule></div>
-                                    </div>
+                                    <div class="col-md-4">@include('oevs.champs._texte', [
+                                        'nom' => 'nationalite',
+                                        'label' => 'Nationalité',
+                                        'valeur' => $v('nationalite') ?? ($edition ? null : 'Burkinabè'),
+                                        'max' => 100,
+                                    ])</div>
+                                    <div class="col-md-4">@include('oevs.champs._texte', [
+                                        'nom' => 'lieu_naissance',
+                                        'label' => 'Lieu de naissance',
+                                        'valeur' => $lieuNaissance,
+                                        'max' => 150,
+                                        'placeholder' => 'Ville ou village, pays',
+                                    ])</div>
+                                    <div class="col-md-4">@include('oevs.champs._choix', [
+                                        'nom' => 'groupe_population',
+                                        'label' => 'Groupe de population',
+                                        'options' => Oev::groupesPopulation(true),
+                                        'valeur' => $v('groupe_population'),
+                                        'mode' => 'liste',
+                                    ])</div>
                                     <div class="col-md-4">
                                         <span class="form-label d-block">Sexe <span class="text-danger">*</span></span>
                                         <div class="oev-choix" role="radiogroup" aria-label="Sexe">
@@ -654,42 +652,64 @@
                                         <div class="text-danger small mt-1" data-erreur-groupe="sexe" hidden>Ce choix est
                                             obligatoire.</div>
                                     </div>
-                                    <div class="col-md-4">@include('oevs.champs._texte', [
-                                        'nom' => 'lieu_naissance',
-                                        'label' => 'Lieu de naissance',
-                                        'valeur' => $lieuNaissance,
-                                        'max' => 150,
-                                        'placeholder' => 'Ville ou village, pays',
-                                    ])</div>
-                                    <div class="col-md-4">@include('oevs.champs._texte', [
-                                        'nom' => 'nationalite',
-                                        'label' => 'Nationalité',
-                                        'valeur' => $v('nationalite') ?? ($edition ? null : 'Burkinabè'),
-                                        'max' => 100,
-                                    ])</div>
                                     <div class="col-md-4">@include('oevs.champs._choix', [
                                         'nom' => 'a_acte_naissance',
                                         'label' => 'L’enfant a-t-il un acte de naissance ?',
                                         'options' => Oev::OUI_NON,
                                         'valeur' => $vBool('a_acte_naissance'),
                                         'requis' => true,
-                                        'aide' => 'Détermine si l’acte de naissance est demandé dans les pièces.',
+                                        'aide' => 'Oui : date de naissance de l’acte. Non : âge estimatif.',
                                     ])</div>
+                                    {{-- Avec acte : date exacte et numéro de l'acte --}}
+                                    <div class="col-md-4" data-si="a_acte_naissance:1">
+                                        @include('oevs.champs._texte', [
+                                            'nom' => 'date_naissance',
+                                            'label' => 'Date de naissance',
+                                            'valeur' => $vDate('date_naissance'),
+                                            'type' => 'date',
+                                            'requisSi' => 'a_acte_naissance:1',
+                                            'attributs' =>
+                                                'min="' .
+                                                now()->subYears(App\Models\ParametreOev::ageLimite(true))->addDay()->toDateString() .
+                                                '" max="' .
+                                                now()->toDateString() .
+                                                '"',
+                                            'erreur' =>
+                                                'Date valide requise (moins de ' .
+                                                App\Models\ParametreOev::ageLimite() .
+                                                ' ans, ' .
+                                                App\Models\ParametreOev::ageLimite(true) .
+                                                ' en situation de handicap ; pas de date future).',
+                                        ])
+                                        <div class="form-text" data-age-calcule></div>
+                                    </div>
                                     <div class="col-md-4" data-si="a_acte_naissance:1">@include('oevs.champs._texte', [
                                         'nom' => 'numero_acte_naissance',
                                         'label' => 'N° de l’acte de naissance',
                                         'valeur' => $v('numero_acte_naissance'),
                                         'max' => 50,
-                                        'requis' => true,
+                                        'requisSi' => 'a_acte_naissance:1',
                                         'placeholder' => 'Numéro inscrit sur l’acte',
                                         'erreur' => 'Saisissez le numéro de l’acte de naissance.',
                                     ])</div>
-                                    <div class="col-md-4">@include('oevs.champs._choix', [
-                                        'nom' => 'groupe_population',
-                                        'label' => 'Groupe de population',
-                                        'options' => Oev::groupesPopulation(true),
-                                        'valeur' => $v('groupe_population'),
-                                        'mode' => 'liste',
+                                    {{-- Sans acte : âge estimatif (la date enregistrée devient le 1er janvier de l'année estimée) --}}
+                                    @php
+                                        $ageEstime = old('age_estime', ! $oev->a_acte_naissance && $oev->date_naissance ? $oev->date_naissance->age : null);
+                                    @endphp
+                                    <div class="col-md-4" data-si="a_acte_naissance:0">@include('oevs.champs._texte', [
+                                        'nom' => 'age_estime',
+                                        'label' => 'Âge estimatif (en années)',
+                                        'valeur' => $ageEstime,
+                                        'type' => 'number',
+                                        'requisSi' => 'a_acte_naissance:0',
+                                        'attributs' => 'min="0" max="' . (App\Models\ParametreOev::ageLimite(true) - 1) . '" step="1" inputmode="numeric"',
+                                        'placeholder' => 'ex : 8',
+                                        'erreur' =>
+                                            'Âge requis (moins de ' .
+                                            App\Models\ParametreOev::ageLimite() .
+                                            ' ans, ' .
+                                            App\Models\ParametreOev::ageLimite(true) .
+                                            ' en situation de handicap).',
                                     ])</div>
                                 </div>
                             </div>
@@ -1398,7 +1418,7 @@
                             </div>
                         </div>
 
-                        <div class="col-12">
+                        <div class="col-12" data-si="{{ $siFormation() }}">
                             <div class="oev-bloc">
                                 <div class="oev-bloc-titre"><i class="bi bi-tools" aria-hidden="true"></i> Formation
                                     professionnelle</div>
@@ -1645,14 +1665,14 @@
                                 [
                                     ['Nom', 'nom'],
                                     ['Prénom(s)', 'prenom'],
-                                    ['Sexe', 'sexe'],
-                                    ['Date de naissance', 'date_naissance', 'date'],
-                                    ['Date estimée', 'date_naissance_estimee'],
-                                    ['Lieu de naissance', 'lieu_naissance'],
                                     ['Nationalité', 'nationalite'],
-                                    ['Acte de naissance', 'a_acte_naissance'],
-                                    ['N° de l’acte', 'numero_acte_naissance', null, 'a_acte_naissance:1'],
+                                    ['Lieu de naissance', 'lieu_naissance'],
                                     ['Groupe de population', 'groupe_population'],
+                                    ['Sexe', 'sexe'],
+                                    ['Acte de naissance', 'a_acte_naissance'],
+                                    ['Date de naissance', 'date_naissance', 'date', 'a_acte_naissance:1'],
+                                    ['N° de l’acte', 'numero_acte_naissance', null, 'a_acte_naissance:1'],
+                                    ['Âge estimatif (ans)', 'age_estime', null, 'a_acte_naissance:0'],
                                 ],
                             ],
                             [
@@ -1812,16 +1832,16 @@
                                         null,
                                         'situation_scolaire:scolarise&&performance_scolaire:difficultes',
                                     ],
-                                    ['Formation professionnelle', 'formation_professionnelle'],
-                                    ['État', 'formation_etat', null, 'formation_professionnelle:1'],
-                                    ['Filière', 'formation_filiere', null, 'formation_professionnelle:1'],
-                                    ['Type de centre', 'formation_type_centre', null, 'formation_professionnelle:1'],
-                                    ['Durée', 'formation_duree_mois', 'mois', 'formation_professionnelle:1'],
+                                    ['Formation professionnelle', 'formation_professionnelle', null, $siFormation()],
+                                    ['État', 'formation_etat', null, $siFormation('formation_professionnelle:1')],
+                                    ['Filière', 'formation_filiere', null, $siFormation('formation_professionnelle:1')],
+                                    ['Type de centre', 'formation_type_centre', null, $siFormation('formation_professionnelle:1')],
+                                    ['Durée', 'formation_duree_mois', 'mois', $siFormation('formation_professionnelle:1')],
                                     [
                                         'Durée déjà reçue',
                                         'formation_duree_recue_mois',
                                         'mois',
-                                        'formation_professionnelle:1&&formation_etat:en_cours',
+                                        $siFormation('formation_professionnelle:1&&formation_etat:en_cours'),
                                     ],
                                     ['Souhait de l’enfant', 'souhait_avenir', null, $sansActivite],
                                     [
@@ -2169,6 +2189,15 @@
             var champMoyenne = document.getElementById('moyenne_annuelle');
             var classesSur10 = @json($classesSur10);
 
+            // Date de naissance retenue : celle de l'acte, ou le 1er janvier de l'année déduite de l'âge estimatif
+            function dateNaissanceRetenue() {
+                if (conditionRemplie('a_acte_naissance:0')) {
+                    var age = document.getElementById('age_estime').value;
+                    return age === '' ? '' : (new Date().getFullYear() - parseInt(age, 10)) + '-01-01';
+                }
+                return document.getElementById('date_naissance').value;
+            }
+
             function majCoherence() {
                 // Cases déduites des réponses (orphelin, handicap, absence d'acte)
                 form.querySelectorAll('[data-auto]').forEach(function(c) {
@@ -2232,6 +2261,21 @@
                 // Classes proposées selon le niveau d'étude, et jamais en dessous de la classe de l'année précédente
                 // (ex. 5e l'an dernier : la 6e n'est pas proposée cette année)
                 var champClassePrec = document.getElementById('classe_precedente');
+                // Année précédente : pas de classe d'un cycle supérieur au niveau d'étude (actuel ou dernier)
+                // (ex. niveau « primaire » : ni 6e ni Licence). Même règle que Oev::classeDansLeNiveau
+                var cycles = @json(array_keys(Oev::CLASSES));
+                var niveauConnu = conditionRemplie('situation_scolaire:scolarise|descolarise') && champNiveau.value;
+                var cycleMax = niveauConnu ? cycles.indexOf(champNiveau.value) : cycles.length;
+                Array.prototype.forEach.call(champClassePrec.querySelectorAll('optgroup'), function(groupe) {
+                    var interdit = cycles.indexOf(groupe.querySelector('option').dataset.niveau) > cycleMax;
+                    groupe.hidden = interdit;
+                    groupe.querySelectorAll('option').forEach(function(o) {
+                        o.disabled = interdit;
+                        if (interdit && o.selected) {
+                            champClassePrec.value = '';
+                        }
+                    });
+                });
                 var optionPrec = champClassePrec.value ? champClassePrec.options[champClassePrec.selectedIndex] :
                     null;
                 var anneePrecedente = conditionRemplie('ecole_precedente_id:*') && optionPrec;
@@ -2274,7 +2318,7 @@
                 aideClasse.hidden = !aideClasse.textContent;
 
                 // Bornes des dates liées à la naissance
-                var naissance = document.getElementById('date_naissance').value;
+                var naissance = dateNaissanceRetenue();
                 var decesMere = document.getElementById('mere_date_deces');
                 var decesPere = document.getElementById('pere_date_deces');
                 decesMere.min = naissance || '';

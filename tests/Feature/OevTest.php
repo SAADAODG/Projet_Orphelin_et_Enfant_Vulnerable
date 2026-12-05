@@ -447,7 +447,6 @@ class OevTest extends TestCase
     public function test_les_champs_de_la_fiche_sont_enregistres_et_affiches(): void
     {
         $this->actingAs($this->dp)->post(route('oevs.store'), $this->donneesOev([
-            'date_naissance_estimee' => '1',
             'lieu_naissance' => 'Kaya',
             'nationalite' => 'Burkinabè',
             'a_acte_naissance' => '1',
@@ -468,11 +467,12 @@ class OevTest extends TestCase
         ]))->assertSessionHasNoErrors();
 
         $oev = Oev::firstOrFail();
-        $this->assertTrue($oev->date_naissance_estimee);
+        $this->assertFalse($oev->date_naissance_estimee, 'Avec un acte, la date est celle de l’acte');
         $this->assertSame('pdi', $oev->groupe_population);
         $this->assertSame('2023-04-10', $oev->pere_date_deces->toDateString());
         $this->assertSame(['orphelin', 'precarite'], $oev->vulnerabilites);
-        $this->assertTrue($oev->formation_professionnelle);
+        $this->assertFalse($oev->formation_professionnelle, 'Enfant scolarisé : la formation professionnelle n’est pas demandée');
+        $this->assertNull($oev->formation_filiere);
 
         $this->assertSame('Djibo', $oev->lieuDeProvenance());
         // « Identification du cas » et « Gestionnaire du cas » ne sont plus saisis : envoyés quand même, ils sont ignorés
@@ -490,8 +490,6 @@ class OevTest extends TestCase
             ->assertSee('Précarité du ménage')
             ->assertSee('10/04/2023')
             ->assertSee('Oncle / tante')
-            ->assertSee('Couture')
-            ->assertSee('24 mois')
             ->assertSee('Kaya')
             ->assertSee('Secteur 12');
     }
@@ -504,7 +502,7 @@ class OevTest extends TestCase
         unset($pieces['acte_naissance']);
 
         // Enregistré et soumis sans acte : le dossier est complet quand même
-        $this->actingAs($this->dp)->post(route('oevs.store'), $this->donneesOev(['a_acte_naissance' => '0'])
+        $this->actingAs($this->dp)->post(route('oevs.store'), $this->donneesOev(['a_acte_naissance' => '0', 'age_estime' => '11'])
             + $pieces + ['soumettre' => '1'])->assertSessionHasNoErrors();
 
         $oev = Oev::firstOrFail();
@@ -516,7 +514,7 @@ class OevTest extends TestCase
 
     public function test_une_piece_non_demandee_envoyee_quand_meme_est_ignoree(): void
     {
-        $this->actingAs($this->dp)->post(route('oevs.store'), $this->donneesOev(['a_acte_naissance' => '0'])
+        $this->actingAs($this->dp)->post(route('oevs.store'), $this->donneesOev(['a_acte_naissance' => '0', 'age_estime' => '11'])
             + $this->pieces())->assertSessionHasNoErrors();
 
         $this->assertFalse(Oev::firstOrFail()->documents()->where('type', 'acte_naissance')->exists());
@@ -587,7 +585,7 @@ class OevTest extends TestCase
 
         // Numéro d'acte exigé seulement si l'enfant a un acte
         $this->post(route('oevs.store'), $this->donneesOev(['numero_acte_naissance' => '']))->assertSessionHasErrors('numero_acte_naissance');
-        $this->post(route('oevs.store'), $this->donneesOev(['nom' => 'SANS', 'a_acte_naissance' => '0', 'numero_acte_naissance' => '123']))->assertSessionHasNoErrors();
+        $this->post(route('oevs.store'), $this->donneesOev(['nom' => 'SANS', 'a_acte_naissance' => '0', 'age_estime' => '11', 'numero_acte_naissance' => '123']))->assertSessionHasNoErrors();
         $this->assertNull(Oev::where('nom', 'SANS')->value('numero_acte_naissance'), 'Pas de numéro sans acte');
 
         // Lieu de naissance : saisie libre (facultative)
@@ -600,6 +598,32 @@ class OevTest extends TestCase
         $this->assertSame('Abidjan, Côte d’Ivoire', Oev::where('nom', 'ETRANGER')->firstOrFail()->lieuDeNaissance());
         $this->get(route('oevs.show', $local))->assertSee('Secteur 15, Ouagadougou');
         $this->get(route('oevs.show', $local))->assertSee('AN-2015-0457');
+    }
+
+    public function test_sans_acte_de_naissance_on_saisit_un_age_estimatif(): void
+    {
+        $this->actingAs($this->dp);
+
+        // D'abord la question sur l'acte : sans réponse, la date n'est pas encore demandée
+        $this->post(route('oevs.store'), $this->donneesOev(['a_acte_naissance' => '', 'date_naissance' => '']))
+            ->assertSessionHasErrors('a_acte_naissance')->assertSessionDoesntHaveErrors(['date_naissance', 'age_estime']);
+
+        // Avec acte : la date de naissance est exigée
+        $this->post(route('oevs.store'), $this->donneesOev(['date_naissance' => '']))
+            ->assertSessionHasErrors(['date_naissance' => 'L’enfant a un acte de naissance : saisissez la date de naissance inscrite sur l’acte.']);
+
+        // Sans acte : l'âge estimatif est exigé, la date saisie est ignorée
+        $this->post(route('oevs.store'), $this->donneesOev(['a_acte_naissance' => '0', 'age_estime' => '']))
+            ->assertSessionHasErrors(['age_estime' => 'L’enfant n’a pas d’acte de naissance : indiquez son âge estimatif.']);
+        $this->post(route('oevs.store'), $this->donneesOev(['a_acte_naissance' => '0', 'age_estime' => (string) ParametreOev::ageLimite()]))
+            ->assertSessionHasErrors('age_estime');
+
+        $this->post(route('oevs.store'), $this->donneesOev(['nom' => 'ESTIME', 'a_acte_naissance' => '0', 'age_estime' => '9', 'date_naissance' => '2010-06-15']))
+            ->assertSessionHasNoErrors();
+        $oev = Oev::where('nom', 'ESTIME')->firstOrFail();
+        $this->assertSame(now()->subYears(9)->startOfYear()->toDateString(), $oev->date_naissance->toDateString());
+        $this->assertTrue($oev->date_naissance_estimee);
+        $this->assertSame(9, $oev->date_naissance->age);
     }
 
     public function test_maladie_nom_et_suivi_clinique(): void
@@ -773,7 +797,8 @@ class OevTest extends TestCase
     public function test_formation_professionnelle_et_durees(): void
     {
         $this->actingAs($this->dp);
-        $formation = ['formation_professionnelle' => '1', 'formation_etat' => 'en_cours', 'formation_filiere' => 'Couture', 'formation_type_centre' => 'prive'];
+        $formation = ['situation_scolaire' => 'non_scolarise', 'raison_non_scolarisation' => 'financieres', 'souhait_avenir' => 'ne_sait_pas',
+            'formation_professionnelle' => '1', 'formation_etat' => 'en_cours', 'formation_filiere' => 'Couture', 'formation_type_centre' => 'prive'];
 
         $this->post(route('oevs.store'), $this->donneesOev($formation))->assertSessionHasErrors(['formation_duree_mois', 'formation_duree_recue_mois']);
         $this->post(route('oevs.store'), $this->donneesOev($formation + ['formation_duree_mois' => '12', 'formation_duree_recue_mois' => '15']))
@@ -784,6 +809,52 @@ class OevTest extends TestCase
         // Formation achevée : la durée reçue n'est pas demandée, elle vaut la durée totale
         $this->post(route('oevs.store'), $this->donneesOev(['nom' => 'KABORE', 'formation_etat' => 'achevee', 'formation_duree_mois' => '18'] + $formation))->assertSessionHasNoErrors();
         $this->assertSame(18, Oev::where('nom', 'KABORE')->value('formation_duree_recue_mois'));
+    }
+
+    public function test_la_formation_professionnelle_n_est_pas_demandee_a_l_ecole_ni_au_prescolaire(): void
+    {
+        $this->actingAs($this->dp);
+        $formation = ['formation_professionnelle' => '1', 'formation_etat' => 'en_cours', 'formation_filiere' => 'Couture', 'formation_type_centre' => 'prive', 'formation_duree_mois' => '12', 'formation_duree_recue_mois' => '3'];
+        $descolarise = ['situation_scolaire' => 'descolarise', 'raison_non_scolarisation' => 'financieres', 'souhait_avenir' => 'ecole', 'classe' => '',
+            'etablissement_precedent' => '', 'classe_precedente' => '', 'moyenne_annuelle' => '', 'appreciation' => ''];
+
+        // Scolarisé : une formation envoyée par erreur n'est ni exigée ni conservée
+        $this->post(route('oevs.store'), $this->donneesOev(['nom' => 'ELEVE', 'formation_professionnelle' => '1']))->assertSessionHasNoErrors();
+        $this->assertFalse(Oev::where('nom', 'ELEVE')->firstOrFail()->formation_professionnelle);
+
+        // Déscolarisé dès le préscolaire : pas de formation ; son souhait est demandé
+        $this->post(route('oevs.store'), $this->donneesOev(['nom' => 'PETIT', 'niveau_etude' => 'prescolaire'] + $descolarise + $formation))->assertSessionHasNoErrors();
+        $petit = Oev::where('nom', 'PETIT')->firstOrFail();
+        $this->assertSame([false, null, 'ecole'], [$petit->formation_professionnelle, $petit->formation_filiere, $petit->souhait_avenir]);
+
+        // Éducation non formelle : pas de formation non plus
+        $this->post(route('oevs.store'), $this->donneesOev(['nom' => 'NONFORMEL', 'situation_scolaire' => 'non_formelle', 'souhait_avenir' => 'ecole', 'classe' => '',
+            'etablissement_precedent' => '', 'classe_precedente' => '', 'moyenne_annuelle' => '', 'appreciation' => ''] + $formation))->assertSessionHasNoErrors();
+        $this->assertSame([false, null], [Oev::where('nom', 'NONFORMEL')->value('formation_professionnelle'), Oev::where('nom', 'NONFORMEL')->value('formation_filiere')]);
+
+        // Déscolarisé du primaire : la formation est demandée
+        $this->post(route('oevs.store'), $this->donneesOev(['nom' => 'GRAND', 'niveau_etude' => 'primaire'] + $descolarise + $formation))->assertSessionHasNoErrors();
+        $this->assertSame('Couture', Oev::where('nom', 'GRAND')->value('formation_filiere'));
+
+        // Dans le formulaire, le bloc n'apparaît ni pour un scolarisé ni au préscolaire
+        $this->get(route('oevs.create'))->assertOk()
+            ->assertSee('data-si="situation_scolaire:non_scolarise|foyer_coranique||situation_scolaire:descolarise&amp;&amp;niveau_etude!:prescolaire"', false);
+    }
+
+    public function test_la_classe_precedente_n_est_pas_d_un_cycle_superieur_au_niveau(): void
+    {
+        $this->actingAs($this->dp);
+
+        // Niveau primaire : pas de 6e l'année précédente
+        $this->post(route('oevs.store'), $this->donneesOev(['niveau_etude' => 'primaire', 'classe' => 'CM2', 'classe_precedente' => '6e', 'moyenne_annuelle' => '12', 'appreciation' => 'redouble']))
+            ->assertSessionHasErrors(['classe_precedente' => 'La classe de l’année précédente ne peut pas être d’un cycle supérieur au niveau d’étude (« Cycle primaire »).']);
+        // Cycle inférieur ou égal : accepté (CM2 l'an dernier, 6e cette année)
+        $this->post(route('oevs.store'), $this->donneesOev())->assertSessionHasNoErrors();
+
+        // Déscolarisé : comparé à son dernier niveau d'étude
+        $this->post(route('oevs.store'), $this->donneesOev(['nom' => 'PARTI', 'situation_scolaire' => 'descolarise', 'niveau_etude' => 'prescolaire',
+            'raison_non_scolarisation' => 'financieres', 'souhait_avenir' => 'ecole', 'classe' => '', 'classe_precedente' => 'CP1', 'moyenne_annuelle' => '']))
+            ->assertSessionHasErrors('classe_precedente');
     }
 
     public function test_les_vulnerabilites_automatiques_et_grossesse(): void
@@ -821,6 +892,7 @@ class OevTest extends TestCase
     {
         $this->actingAs($this->dp)->post(route('oevs.store'), $this->donneesOev([
             'lieu_de_vie' => 'autre', 'vulnerabilites' => ['autre'], 'tuteur_lien' => 'autre_parent', 'maladie_chronique' => '1', 'formation_professionnelle' => '1',
+            'situation_scolaire' => 'non_scolarise', 'raison_non_scolarisation' => 'financieres',
         ]))->assertSessionHasErrors(['lieu_de_vie_precision', 'vulnerabilite_precision', 'tuteur_lien_precision', 'maladie_nom', 'formation_etat', 'formation_filiere', 'formation_duree_mois'])
             // L'établissement de formation (type de centre, centre) n'est pas exigé
             ->assertSessionDoesntHaveErrors(['formation_type_centre', 'centre_formation_id']);

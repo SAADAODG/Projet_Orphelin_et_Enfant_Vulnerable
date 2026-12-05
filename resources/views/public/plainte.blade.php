@@ -33,29 +33,25 @@
             @error('description')<div class="invalid-feedback">{{ $message }}</div>@enderror
           </div>
 
-          <!-- Contact : rien n'est demandé si la personne reste anonyme -->
-          @php $anonyme = session()->hasOldInput() ? (bool) old('anonyme') : true; @endphp
+          <!-- Coordonnées facultatives : sans elles, la plainte est enregistrée comme anonyme -->
           <div class="col-12">
             <div class="plainte-anonymat">
-              <div class="form-check form-switch mb-0">
-                <input class="form-check-input" type="checkbox" role="switch" id="anonyme" name="anonyme" value="1" aria-checked="{{ $anonyme ? 'true' : 'false' }}" {{ $anonyme ? 'checked' : '' }}>
-                <label class="form-check-label fw-semibold small" for="anonyme">Je souhaite rester anonyme</label>
-              </div>
-              <p class="aide">Si vous restez anonyme, aucune information ne vous sera demandée.</p>
+              <p class="fw-semibold small mb-0">Vos coordonnées <span class="facultatif fw-normal text-muted">(facultatif)</span></p>
+              <p class="aide">Laissez-les si vous souhaitez être recontacté. Sinon, laissez ces champs vides.</p>
 
-              <div id="blocContact" class="row g-3 mt-1 {{ $anonyme ? 'd-none' : '' }}">
+              <div class="row g-3 mt-1">
                 <div class="col-12">
-                  <label class="form-label" for="nom">Nom complet <span class="facultatif">(facultatif)</span></label>
+                  <label class="form-label" for="nom">Nom complet</label>
                   <input type="text" class="form-control @error('nom') is-invalid @enderror" id="nom" name="nom" value="{{ old('nom') }}" maxlength="150" autocomplete="name">
                   @error('nom')<div class="invalid-feedback">{{ $message }}</div>@enderror
                 </div>
                 <div class="col-md-6">
-                  <label class="form-label" for="telephone">Téléphone <span class="facultatif">(facultatif)</span></label>
+                  <label class="form-label" for="telephone">Téléphone</label>
                   <input type="tel" class="form-control @error('telephone') is-invalid @enderror" id="telephone" name="telephone" value="{{ old('telephone') }}" placeholder="70 00 00 00" maxlength="30" autocomplete="tel">
                   @error('telephone')<div class="invalid-feedback">{{ $message }}</div>@enderror
                 </div>
                 <div class="col-md-6">
-                  <label class="form-label" for="email">E-mail <span class="facultatif">(facultatif)</span></label>
+                  <label class="form-label" for="email">E-mail</label>
                   <input type="email" class="form-control @error('email') is-invalid @enderror" id="email" name="email" value="{{ old('email') }}" placeholder="nom@exemple.com" maxlength="150" autocomplete="email">
                   @error('email')<div class="invalid-feedback">{{ $message }}</div>@enderror
                 </div>
@@ -80,21 +76,3 @@
   </div>
 </section>
 @endsection
-
-@push('scripts')
-<script nonce="{{ $cspNonce }}">
-  (function () {
-    // Anonyme : on masque et on vide toutes les coordonnées
-    const anonyme = document.getElementById('anonyme');
-    const blocContact = document.getElementById('blocContact');
-    anonyme.addEventListener('change', function () {
-      // Interrupteur : son état annoncé suit la case
-      anonyme.setAttribute('aria-checked', anonyme.checked ? 'true' : 'false');
-      blocContact.classList.toggle('d-none', anonyme.checked);
-      if (anonyme.checked) {
-        blocContact.querySelectorAll('input').forEach(function (champ) { champ.value = ''; });
-      }
-    });
-  })();
-</script>
-@endpush

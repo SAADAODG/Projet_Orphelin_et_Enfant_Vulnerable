@@ -67,6 +67,7 @@ class ValidationOev
         'village_id' => 'village / secteur',
         'rib_etablissement' => 'RIB de l’établissement',
         'date_naissance_estimee' => 'date estimée',
+        'age_estime' => 'âge estimatif',
         'lieu_naissance' => 'lieu de naissance',
         'nationalite' => 'nationalité',
         'a_acte_naissance' => 'acte de naissance',
@@ -157,11 +158,31 @@ class ValidationOev
             $validated['niveau_revenu'] = $niveauCalcule;
         }
 
-        return collect($validated)->except(array_keys(Oev::DOCUMENTS))->all();
+        // L'âge estimatif sert seulement à calculer la date de naissance
+        return collect($validated)->except([...array_keys(Oev::DOCUMENTS), 'age_estime'])->all();
     }
 
     private function normaliserSaisie(Request $request): void
     {
+        // Sans acte de naissance, on saisit un âge estimatif : la date retenue est le 1er janvier de l'année
+        // déduite (date marquée « estimée »). Avec un acte, la date saisie est celle de l'acte.
+        if ($request->input('a_acte_naissance') === '0') {
+            $age = $request->input('age_estime');
+            $request->merge([
+                'date_naissance' => is_numeric($age) && (int) $age == $age && $age >= 0
+                    ? now()->subYears((int) $age)->startOfYear()->toDateString()
+                    : null,
+                'date_naissance_estimee' => '1',
+            ]);
+        }
+
+        // Formation professionnelle : non demandée à un enfant scolarisé ou en éducation non formelle, ni à un déscolarisé du préscolaire
+        // (une réponse restée dans le formulaire masqué n'est pas prise en compte)
+        $situation = $request->input('situation_scolaire');
+        if (filled($situation) && $request->filled('formation_professionnelle') && ! Oev::formationProfessionnellePossible($situation, $request->input('niveau_etude'))) {
+            $request->merge(['formation_professionnelle' => '0']);
+        }
+
         // Le numéro est saisi sans indicatif (8 chiffres) ; on retire espaces et +226 éventuels avant validation.
         foreach (['contact_tuteur'] as $champTelephone) {
             if ($request->filled($champTelephone)) {
@@ -217,7 +238,8 @@ class ValidationOev
             'prenom' => ['required', 'string', 'max:150'],
             'sexe' => ['required', Rule::in(array_keys(Oev::SEXES))],
             // Âge de sortie (Paramètres > Âge des OEV) : plus élevé pour un enfant en situation de handicap
-            'date_naissance' => ['required', 'date', 'before_or_equal:today', 'after:' . now()->subYears($c['ageLimite'])->toDateString()],
+            'date_naissance' => ['nullable', 'required_if:a_acte_naissance,1', 'date', 'before_or_equal:today', 'after:' . now()->subYears($c['ageLimite'])->toDateString()],
+            'age_estime' => ['nullable', 'required_if:a_acte_naissance,0', 'integer', 'min:0', 'max:' . ($c['ageLimite'] - 1)],
             'date_naissance_estimee' => ['nullable', 'boolean'],
             'lieu_naissance' => ['nullable', 'string', 'max:150'],
             'nationalite' => ['nullable', 'string', 'max:100'],
@@ -338,7 +360,8 @@ class ValidationOev
             'ecole_precedente_id' => ['nullable', ReglesCoherenceOev::ecoleDeLaCommune($request, $c['ecolePrecedenteDemandee'])],
             'etablissement_precedent' => ['nullable', Rule::requiredIf($c['ecolePrecedenteDemandee'] && $request->input('ecole_precedente_id') === 'autre'), 'string', 'max:255'],
             // La classe de l'année précédente fixe le barème de la moyenne (/10 ou /20)
-            'classe_precedente' => ['nullable', Rule::requiredIf(filled($request->input('moyenne_annuelle'))), Rule::in(array_keys(Oev::toutesLesClasses()))],
+            'classe_precedente' => ['nullable', Rule::requiredIf(filled($request->input('moyenne_annuelle'))), Rule::in(array_keys(Oev::toutesLesClasses())),
+                ReglesCoherenceOev::classePrecedenteDansLeNiveau($request, $c['aEteScolarise'])],
             'moyenne_annuelle' => ['nullable', 'numeric', 'min:0', ReglesCoherenceOev::moyenneDansLeBareme($request)],
             'appreciation' => [...self::choix(Oev::APPRECIATIONS), ReglesCoherenceOev::appreciationCoherente($request, $estScolarise)],
             'performance_scolaire' => ['nullable', $scolariseRequis, Rule::in(array_keys(Oev::PERFORMANCES_SCOLAIRES))],
@@ -477,6 +500,9 @@ class ValidationOev
             'souhait_avenir.not_in' => 'L’enfant a été exclu l’année précédente : il ne peut plus prétendre retourner à l’école. Choisissez une formation professionnelle ou une autre réponse.',
             'date_naissance.before_or_equal' => 'La date de naissance ne peut pas être dans le futur.',
             'date_naissance.after' => $messageAge,
+            'date_naissance.required_if' => 'L’enfant a un acte de naissance : saisissez la date de naissance inscrite sur l’acte.',
+            'age_estime.required_if' => 'L’enfant n’a pas d’acte de naissance : indiquez son âge estimatif.',
+            'age_estime.max' => $messageAge,
             'contact_tuteur.regex' => 'Le numéro de téléphone doit comporter 8 chiffres (ex : 70 12 34 56).',
             'taille_menage.required_with' => 'Indiquez le nombre de personnes du ménage : le revenu est comparé au seuil de pauvreté par personne.',
             'lieu_provenance.required' => 'Précisez le lieu de provenance (ville, pays) s’il n’est pas dans la liste.',

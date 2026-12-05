@@ -16,6 +16,29 @@ trait Scolarite
         return $situationScolaire !== null && $situationScolaire !== 'scolarise' && ! $enFormation;
     }
 
+    /**
+     * La question « formation professionnelle » n'a de sens que pour un enfant qui n'est pas à l'école :
+     * elle n'est pas posée à un enfant scolarisé ou en éducation non formelle, ni à un enfant déscolarisé dès le préscolaire.
+     */
+    public static function formationProfessionnellePossible(?string $situationScolaire, ?string $niveauEtude): bool
+    {
+        return ! in_array($situationScolaire, ['scolarise', 'non_formelle'], true)
+            && ! ($situationScolaire === 'descolarise' && $niveauEtude === 'prescolaire');
+    }
+
+    /**
+     * La classe de l'année précédente ne peut pas appartenir à un cycle supérieur au niveau d'étude
+     * (ex. niveau « primaire » : pas de 6e l'année précédente). Vrai si l'un des deux est inconnu.
+     */
+    public static function classeDansLeNiveau(?string $classe, ?string $niveauEtude): bool
+    {
+        $cycles = array_keys(self::CLASSES);
+        $cycleClasse = array_search(self::niveauDeLaClasse($classe), $cycles, true);
+        $cycleNiveau = array_search($niveauEtude, $cycles, true);
+
+        return $cycleClasse === false || $cycleNiveau === false || $cycleClasse <= $cycleNiveau;
+    }
+
     /** Classes proposées pour un niveau d'étude. */
     public static function classesDuNiveau(?string $niveau): array
     {
