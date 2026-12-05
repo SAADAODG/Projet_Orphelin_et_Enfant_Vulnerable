@@ -265,7 +265,10 @@
                             {{-- Écoles de la commune de l'OEV (chargées à l'ouverture du formulaire), ou « Autre » avec le nom saisi --}}
                             <div class="col-sm-6 col-xl-4" data-champ-ecole @if ($orientation !== SuiviParrainage::ECOLE) hidden @endif>
                               <label class="form-label" for="pe-{{ $ligne->id }}">Établissement l’année prochaine</label>
-                              <input class="form-control form-control-sm mb-1" type="search" placeholder="Rechercher une école…" aria-label="Rechercher une école" data-filtre-ecoles hidden>
+                              <div class="input-group input-group-sm mb-1" data-recherche-liste hidden>
+                                <input class="form-control" type="search" placeholder="Rechercher une école…" aria-label="Rechercher une école" data-filtre-ecoles>
+                                <button class="btn btn-outline-primary" type="button" data-rechercher-liste><i class="bi bi-search" aria-hidden="true"></i> Rechercher</button>
+                              </div>
                               <select class="form-select form-select-sm" id="pe-{{ $ligne->id }}" name="prochaine_ecole_id" data-ecole-suivi data-defaut="{{ $ecole['choix'] }}"
                                       data-url="{{ $oev->commune_id ? route('localites.ecoles-commune', $oev->commune_id) : '' }}"
                                       data-valeur="{{ $valeur('prochaine_ecole_id', $ecole['choix']) }}">
@@ -498,7 +501,7 @@
           choixEcole.appendChild(autre);
           autre.selected = valeur === 'autre';
           var filtre = form.querySelector('[data-filtre-ecoles]');
-          filtre.hidden = ecoles.length < 15;
+          filtre.closest('[data-recherche-liste]').hidden = ecoles.length < 15;
           filtre.oninput = function () {
             var terme = filtre.value.trim().toLowerCase();
             choixEcole.querySelectorAll('optgroup').forEach(function (g) {

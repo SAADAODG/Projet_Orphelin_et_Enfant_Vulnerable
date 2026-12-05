@@ -250,6 +250,63 @@
     form.submit();
   });
 
+  // Recherche dans une longue liste déroulante (écoles, établissements…) : <div data-recherche-liste> contient le champ
+  // de recherche et le bouton [data-rechercher-liste] ; la liste <select> suit ce bloc. Le bouton (ou Entrée) applique la
+  // recherche : un seul résultat est choisi d'office, sinon la liste filtrée s'ouvre.
+  function rechercherDansLaListe(bloc) {
+    var champ = bloc.querySelector('input[type="search"]');
+    var liste = bloc.nextElementSibling;
+    while (liste && liste.tagName !== "SELECT") {
+      liste = liste.nextElementSibling;
+    }
+    if (!champ || !liste) {
+      return;
+    }
+    // Le filtrage lui-même est fait par le script de la page, à l'événement « input »
+    champ.dispatchEvent(new Event("input", { bubbles: true }));
+    // Choix réels seulement : ni le choix vide, ni « Autre », ni les actions (« + Ajouter… », valeur en « __ »)
+    var trouvees = Array.prototype.filter.call(liste.options, function (o) {
+      return o.value !== "" && o.value !== "autre" && o.value.indexOf("__") !== 0 && !o.hidden
+        && !(o.parentElement.tagName === "OPTGROUP" && o.parentElement.hidden);
+    });
+    var terme = champ.value.trim().toLowerCase();
+    var exacte = trouvees.filter(function (o) {
+      return o.text.trim().toLowerCase() === terme;
+    });
+    var choisie = exacte.length === 1 ? exacte[0] : (trouvees.length === 1 ? trouvees[0] : null);
+    if (terme !== "" && choisie) {
+      liste.value = choisie.value;
+      liste.dispatchEvent(new Event("change", { bubbles: true }));
+      liste.focus();
+      return;
+    }
+    liste.focus();
+    try {
+      liste.showPicker();
+    } catch {
+      // Ouverture de la liste non prise en charge par ce navigateur : elle reste simplement sélectionnée
+    }
+  }
+
+  document.addEventListener("click", function (event) {
+    var bouton = event.target.closest?.("[data-rechercher-liste]");
+    if (bouton) {
+      event.preventDefault();
+      rechercherDansLaListe(bouton.closest("[data-recherche-liste]"));
+    }
+  });
+
+  // Entrée dans le champ de recherche : même effet que le bouton, sans envoyer le formulaire (capture : avant les
+  // autres gestionnaires de la page, ex. « Entrée = étape suivante » du formulaire de dossier)
+  document.addEventListener("keydown", function (event) {
+    var bloc = event.key === "Enter" && event.target.closest?.("[data-recherche-liste]");
+    if (bloc && event.target.matches('input[type="search"]')) {
+      event.preventDefault();
+      event.stopPropagation();
+      rechercherDansLaListe(bloc);
+    }
+  }, true);
+
   // Lien « Page précédente » (remplace href="javascript:…", interdit par la CSP)
   document.addEventListener("click", function (event) {
     if (event.target.closest?.("[data-page-precedente]")) {

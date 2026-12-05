@@ -179,7 +179,11 @@
         </div>
         <div class="modal-body">
           <label class="form-label fw-semibold" for="ligne-ecole">Établissement fréquenté</label>
-          <input class="form-control form-control-sm mb-1" type="search" placeholder="Rechercher…" aria-label="Rechercher un établissement" data-filtre hidden>
+          {{-- Recherche dans une longue liste : bouton ou Entrée (voir main.js) --}}
+          <div class="input-group input-group-sm mb-1" data-recherche-liste hidden>
+            <input class="form-control" type="search" placeholder="Rechercher…" aria-label="Rechercher un établissement" data-filtre>
+            <button class="btn btn-outline-primary" type="button" data-rechercher-liste><i class="bi bi-search" aria-hidden="true"></i> Rechercher</button>
+          </div>
           <select class="form-select" id="ligne-ecole" name="ecole_id" data-liste></select>
           <div class="form-text" data-aide></div>
           <details class="mt-3" data-ajout>
@@ -274,7 +278,7 @@
         modale.querySelector('[data-titre]').textContent = (centre ? 'Centre de formation de ' : 'École de ') + bouton.dataset.oev;
         liste.innerHTML = '';
         liste.add(new Option('Chargement…', ''));
-        filtre.hidden = true;
+        filtre.closest('[data-recherche-liste]').hidden = true;
         filtre.value = '';
         if (!bouton.dataset.url) {
           liste.options[0].textContent = 'Commune de l’OEV non renseignée : ajoutez l’établissement';
@@ -287,7 +291,7 @@
             var libelle = et.nom + (et.commune ? ' — ' + et.commune : '') + (et.a_rib ? '' : ' (sans RIB)');
             liste.add(new Option(libelle, et.id));
           });
-          filtre.hidden = etabs.length < 15;
+          filtre.closest('[data-recherche-liste]').hidden = etabs.length < 15;
           aide.textContent = centre ? 'Centres de la commune de l’OEV, puis des autres communes de la province.' : 'Écoles de la commune de l’OEV.';
         });
       });

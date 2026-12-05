@@ -7,7 +7,11 @@
 @php($requis ??= false)
 <div data-bloc-ecole>
   <label class="form-label" for="{{ $nom }}">{{ $label }} @if ($requis)<span class="text-danger">*</span>@endif</label>
-  <input class="form-control form-control-sm mb-1" type="search" placeholder="Rechercher une école dans la liste…" aria-label="Rechercher une école" data-filtre-ecoles hidden>
+  {{-- Recherche dans la liste (affichée quand elle est longue) : bouton ou Entrée, voir main.js --}}
+  <div class="input-group input-group-sm mb-1" data-recherche-liste hidden>
+    <input class="form-control" type="search" placeholder="Rechercher une école dans la liste…" aria-label="Rechercher une école" data-filtre-ecoles>
+    <button class="btn btn-outline-primary" type="button" data-rechercher-liste><i class="bi bi-search" aria-hidden="true"></i> Rechercher</button>
+  </div>
   <select class="form-select @error($nom) is-invalid @enderror" id="{{ $nom }}" name="{{ $nom }}" @if ($requis) required @endif
           data-ecoles data-url="{{ route('localites.ecoles-commune', '__COMMUNE__') }}" data-valeur="{{ $valeur }}" data-vide="{{ $vide }}">
     <option value="">Choisissez d’abord la commune de l’enfant (étape 1)</option>

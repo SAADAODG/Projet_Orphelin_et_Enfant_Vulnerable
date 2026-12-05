@@ -312,7 +312,8 @@
   </div>
 
   <script src="{{ asset('assets/js/bootstrap.bundle.min.js') }}"></script>
-  <script src="{{ asset('assets/js/main.js') }}"></script>
+  {{-- Version = date du fichier : après une mise à jour, le navigateur ne garde pas l'ancien script en cache --}}
+  <script src="{{ asset('assets/js/main.js') }}?v={{ filemtime(public_path('assets/js/main.js')) }}"></script>
   @include('partials.alertes')
   @stack('scripts')
 </body>

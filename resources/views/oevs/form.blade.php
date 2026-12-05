@@ -2360,7 +2360,8 @@
                         champ.appendChild(new Option('+ Ajouter l’école à la liste (avec son RIB)…', etablissements.AJOUTER));
                     }
                     filtre.value = '';
-                    filtre.hidden = ecoles.length < 15;
+                    // Champ de recherche et son bouton (voir main.js) : seulement pour une longue liste
+                    filtre.closest('[data-recherche-liste]').hidden = ecoles.length < 15;
                     aide.textContent = ecoles.length ? ecoles.length +
                         ' école(s) dans la commune. Établissement absent de la liste (lycée, autre commune…) : choisissez « Autre »' +
                         (etablissements.ajoutPermis && champ.id === 'ecole_id' ? ' ou ajoutez-le à la liste.' : '.') :
@@ -2426,12 +2427,6 @@
                         });
                         groupe.hidden = visibles === 0;
                     });
-                });
-                filtre.addEventListener('keydown', function(e) {
-                    if (e.key === 'Enter') {
-                        e.preventDefault();
-                        champ.focus();
-                    }
                 });
             });
 
