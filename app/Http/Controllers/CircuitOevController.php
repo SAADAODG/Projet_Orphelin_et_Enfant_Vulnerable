@@ -38,6 +38,11 @@ class CircuitOevController extends Controller implements HasMiddleware
         if (! $oev->attendDecisionDr()) {
             return back()->withErrors(['circuit' => 'Seul un dossier soumis au DR, ou revenu du central pour complément, peut être validé.']);
         }
+        // Le dossier n'arrive au niveau central que complet (Annexe 2) : sinon, le compléter ou le renvoyer au DP
+        if (! $oev->estComplet()) {
+            return back()->withErrors(['circuit' => 'Le dossier ne peut pas être validé : il manque ' . $this->piecesManquantes($oev)
+                . '. Complétez-le (complément) ou renvoyez-le au DP comme non conforme.']);
+        }
         $apresComplement = $oev->statut_dossier === Oev::ETAT_COMPLEMENT;
 
         $oev->update([
@@ -129,6 +134,10 @@ class CircuitOevController extends Controller implements HasMiddleware
         if ($oev->statut_dossier !== Oev::ETAT_VALIDE) {
             return back()->withErrors(['circuit' => 'Seul un dossier validé par le DR peut être intégré.']);
         }
+        if (! $oev->estComplet()) {
+            return back()->withErrors(['circuit' => 'Le dossier ne peut pas être intégré : il manque ' . $this->piecesManquantes($oev)
+                . '. Demandez un complément au DR.']);
+        }
 
         DB::transaction(fn () => $this->attribuerCode($oev, $request));
 
@@ -148,7 +157,8 @@ class CircuitOevController extends Controller implements HasMiddleware
         $ids = array_values(array_unique(array_map('intval', $donnees['oevs'])));
 
         $integres = DB::transaction(function () use ($ids, $request) {
-            $dossiers = Oev::visiblesPar($request->user())->whereKey($ids)->etat(Oev::ETAT_VALIDE)->orderBy('id')->lockForUpdate()->get();
+            // Dossiers incomplets ignorés : ils doivent repasser par un complément du DR
+            $dossiers = Oev::visiblesPar($request->user())->whereKey($ids)->etat(Oev::ETAT_VALIDE)->dossierComplet()->orderBy('id')->lockForUpdate()->get();
             $dossiers->each(fn (Oev $oev) => $this->attribuerCode($oev, $request));
 
             return $dossiers;
@@ -162,11 +172,11 @@ class CircuitOevController extends Controller implements HasMiddleware
         };
 
         if ($message === null) {
-            return back()->withErrors(['oevs' => 'Aucun dossier intégré : les dossiers cochés ne sont plus en attente d’intégration.']);
+            return back()->withErrors(['oevs' => 'Aucun dossier intégré : les dossiers cochés sont incomplets ou ne sont plus en attente d’intégration.']);
         }
 
         return redirect()->route('oevs.integration')->with('success', $message
-            . ($ignores ? " {$ignores} dossier(s) ignoré(s) : déjà traité(s) ou plus en attente d’intégration." : ''));
+            . ($ignores ? " {$ignores} dossier(s) ignoré(s) : incomplet(s) (complément à demander au DR), déjà traité(s) ou plus en attente d’intégration." : ''));
     }
 
     /** L'enfant devient OEV : code OEV, date et auteur de l'intégration. */

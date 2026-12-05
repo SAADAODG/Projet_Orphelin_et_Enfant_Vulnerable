@@ -87,7 +87,12 @@
                   },
           ],
   ];
+  // Pièces affichées : exigées, puis facultatives (demande manuscrite) ; pièces exigées encore manquantes
+  $piecesAffichees = $oev->piecesAcceptees();
+  $piecesManquantes = mb_strtolower(implode(', ', array_diff_key($piecesRequises, array_flip($oev->piecesFournies()))));
   $iconesPieces = [
+    'demande_manuscrite' => 'bi-envelope-paper',
+    'fiche_frais' => 'bi-cash-coin',
     'acte_naissance' => 'bi-file-earmark-text',
     'certificat_scolarite' => 'bi-journal-bookmark',
     'photo' => 'bi-camera',
@@ -184,7 +189,7 @@
           @if ($oev->estComplet())
             Le dossier est complet. Une fois soumis, il ne pourra plus être modifié sauf s’il est jugé non conforme.
           @else
-            Il manque : {{ mb_strtolower(implode(', ', array_diff_key($piecesRequises, array_flip($oev->piecesFournies())))) }}. Le dossier doit être complet pour être soumis.
+            Il manque : {{ $piecesManquantes }}. Le dossier doit être complet pour être soumis.
           @endif
         </div>
       </div>
@@ -212,6 +217,10 @@
           <div class="fw-bold"><i class="bi bi-patch-check me-1" aria-hidden="true"></i> Vérification de la conformité (DR)</div>
           <div class="small text-muted">Contrôlez les informations et les pièces ci-dessous, puis rendez votre décision.</div>
         @endif
+        {{-- Un dossier incomplet ne peut pas être validé : il n'arrive au niveau central que complet --}}
+        @unless ($oev->estComplet())
+          <div class="small text-danger mt-1"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Dossier incomplet : il manque {{ $piecesManquantes }}. Il ne peut pas être validé.</div>
+        @endunless
       </div>
       <div class="d-flex flex-wrap gap-2">
         @if ($etat === Oev::ETAT_COMPLEMENT)
@@ -219,7 +228,7 @@
         @endif
         <form method="POST" action="{{ route('oevs.conforme', $oev) }}" data-confirm="{{ $etat === Oev::ETAT_COMPLEMENT ? 'Valider ce dossier et le renvoyer au niveau central ?' : 'Déclarer ce dossier conforme et le valider ?' }}">
           @csrf
-          <button class="btn btn-success" type="submit"><i class="bi bi-check2-circle" aria-hidden="true"></i> {{ $etat === Oev::ETAT_COMPLEMENT ? 'Valider et renvoyer au central' : 'Conforme — valider' }}</button>
+          <button class="btn btn-success" type="submit" @disabled(! $oev->estComplet())><i class="bi bi-check2-circle" aria-hidden="true"></i> {{ $etat === Oev::ETAT_COMPLEMENT ? 'Valider et renvoyer au central' : 'Conforme — valider' }}</button>
         </form>
         <button class="btn btn-outline-danger" type="button" data-bs-toggle="collapse" data-bs-target="#formNonConforme" aria-expanded="{{ $errors->has('motif_non_conformite') ? 'true' : 'false' }}" aria-controls="formNonConforme">
           <i class="bi {{ $etat === Oev::ETAT_COMPLEMENT ? 'bi-arrow-return-left' : 'bi-x-circle' }}" aria-hidden="true"></i> {{ $etat === Oev::ETAT_COMPLEMENT ? 'Renvoyer au DP' : 'Non conforme' }}
@@ -237,13 +246,18 @@
   @elseif ($etat === Oev::ETAT_VALIDE && $estCentral)
     <section class="oev-action oev-action--success mt-3">
       <div>
-        <div class="fw-bold"><i class="bi bi-person-check me-1" aria-hidden="true"></i> Dossier validé par le DR : prêt pour l’intégration</div>
-        <div class="small text-muted">En l’intégrant, l’enfant devient OEV et reçoit son code OEV. S’il manque une information ou une pièce, demandez un complément au DR.</div>
+        @if ($oev->estComplet())
+          <div class="fw-bold"><i class="bi bi-person-check me-1" aria-hidden="true"></i> Dossier validé par le DR : prêt pour l’intégration</div>
+          <div class="small text-muted">En l’intégrant, l’enfant devient OEV et reçoit son code OEV. S’il manque une information ou une pièce, demandez un complément au DR.</div>
+        @else
+          <div class="fw-bold text-danger"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i> Dossier validé par le DR, mais incomplet</div>
+          <div class="small">Il manque {{ $piecesManquantes }}. Il ne peut pas être intégré : demandez un complément au DR.</div>
+        @endif
       </div>
       <div class="d-flex flex-wrap gap-2">
         <form method="POST" action="{{ route('oevs.integrer', $oev) }}" data-confirm="Intégrer cet enfant comme OEV ?">
           @csrf
-          <button class="btn btn-success" type="submit"><i class="bi bi-person-check" aria-hidden="true"></i> Intégrer comme OEV</button>
+          <button class="btn btn-success" type="submit" @disabled(! $oev->estComplet())><i class="bi bi-person-check" aria-hidden="true"></i> Intégrer comme OEV</button>
         </form>
         <button class="btn btn-outline-warning" type="button" data-bs-toggle="collapse" data-bs-target="#formComplement" aria-expanded="{{ $errors->has('motif_complement') ? 'true' : 'false' }}" aria-controls="formComplement">
           <i class="bi bi-arrow-repeat" aria-hidden="true"></i> Demander un complément
@@ -602,15 +616,16 @@
         </div>
 
         <div class="oev-docs">
-          @foreach ($piecesRequises as $type => $libelle)
+          @foreach ($piecesAffichees as $type => $libelle)
             @php
               $document = $documents->get($type);
             @endphp
+            @php($facultative = ! isset($piecesRequises[$type]))
             <article class="oev-doc {{ $document ? 'is-fourni' : 'is-manquant' }}">
               <div class="oev-doc-entete">
                 <span class="oev-doc-icone"><i class="bi {{ $iconesPieces[$type] }}" aria-hidden="true"></i></span>
-                <span class="badge rounded-pill text-bg-{{ $document ? 'success' : 'secondary' }}">
-                  <i class="bi {{ $document ? 'bi-check-lg' : 'bi-dash' }}" aria-hidden="true"></i> {{ $document ? 'Fournie' : 'Manquante' }}
+                <span class="badge rounded-pill text-bg-{{ $document ? 'success' : ($facultative ? 'light border text-muted' : 'secondary') }}">
+                  <i class="bi {{ $document ? 'bi-check-lg' : 'bi-dash' }}" aria-hidden="true"></i> {{ $document ? 'Fournie' : ($facultative ? 'Facultative' : 'Manquante') }}
                 </span>
               </div>
               <div class="oev-doc-nom">{{ $libelle }}</div>

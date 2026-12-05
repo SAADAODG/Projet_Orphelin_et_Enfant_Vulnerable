@@ -385,8 +385,8 @@ class OevController extends Controller implements HasMiddleware
 
     private function enregistrerDocuments(Request $request, Oev $oev): void
     {
-        // Seules les pièces demandées pour cet enfant sont enregistrées (ex. pas d'acte s'il n'en a pas)
-        foreach (array_keys($oev->piecesRequises()) as $type) {
+        // Seules les pièces demandées pour cet enfant (et les facultatives) sont enregistrées (ex. pas d'acte s'il n'en a pas)
+        foreach (array_keys($oev->piecesAcceptees()) as $type) {
             if (! $request->hasFile($type)) {
                 continue;
             }

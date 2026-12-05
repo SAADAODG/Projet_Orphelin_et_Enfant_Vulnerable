@@ -133,8 +133,14 @@
             <tr data-href="{{ route('oevs.show', $oev) }}">
               @if ($integrationLot)
                 <td class="text-center">
-                  <input class="form-check-input" type="checkbox" name="oevs[]" value="{{ $oev->id }}" form="formIntegrationLot" data-case-oev
-                         aria-label="Cocher le dossier de {{ $oev->nomComplet() }}">
+                  {{-- Dossier incomplet : il ne peut pas être intégré (complément à demander au DR) --}}
+                  @if ($oev->estComplet())
+                    <input class="form-check-input" type="checkbox" name="oevs[]" value="{{ $oev->id }}" form="formIntegrationLot" data-case-oev
+                           aria-label="Cocher le dossier de {{ $oev->nomComplet() }}">
+                  @else
+                    <input class="form-check-input" type="checkbox" disabled title="Dossier incomplet : demandez un complément au DR"
+                           aria-label="Dossier de {{ $oev->nomComplet() }} incomplet : intégration impossible">
+                  @endif
                 </td>
               @endif
               <td>
@@ -164,6 +170,9 @@
                   @else
                     <small class="d-block text-muted mt-1">{{ count($oev->piecesFournies()) }}/{{ count($oev->piecesRequises()) }} pièce(s)</small>
                   @endif
+                @elseif ($oev->statut_dossier !== Oev::ETAT_REJETE && ! $oev->estComplet())
+                  {{-- Dossier déjà transmis mais incomplet (pièce ajoutée à la liste, ou dossier ancien) --}}
+                  <small class="d-block text-danger fw-semibold mt-1"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Pièces incomplètes ({{ count($oev->piecesFournies()) }}/{{ count($oev->piecesRequises()) }})</small>
                 @endif
               </td>
               <td class="text-end"><span class="oev-ouvrir"><i class="bi bi-chevron-right" aria-hidden="true"></i></span></td>

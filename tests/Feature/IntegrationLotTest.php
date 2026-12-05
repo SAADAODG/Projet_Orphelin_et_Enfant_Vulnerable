@@ -34,14 +34,45 @@ class IntegrationLotTest extends TestCase
     {
         $province = $this->commune->province;
 
-        return Oev::create([
+        $oev = Oev::create([
             'nom' => 'KABORE', 'prenom' => $prenom, 'sexe' => 'F', 'date_naissance' => '2015-03-01',
             'statut' => 'orphelin_pere', 'handicap' => false, 'systeme_educatif' => 'classique',
             'nom_tuteur' => 'TUTEUR', 'prenom_tuteur' => 'Issa', 'contact_tuteur' => '+226 70 00 00 00',
+            'situation_scolaire' => 'scolarise',
             'etablissement_actuel' => 'École A', 'type_etablissement' => 'public', 'classe' => 'CM1', 'frais_scolarite' => 0,
             'region_id' => $province->region_id, 'province_id' => $province->id, 'commune_id' => $this->commune->id,
             'numero_dossier' => Oev::genererNumeroDossier(), 'statut_dossier' => $etat,
         ]);
+        // Dossier complet : chaque pièce exigée est jointe (sinon il ne peut pas être intégré)
+        foreach (array_keys($oev->piecesRequises()) as $type) {
+            $oev->documents()->create(['type' => $type, 'chemin' => "oevs/{$oev->id}/{$type}.pdf", 'nom_original' => "{$type}.pdf"]);
+        }
+
+        return $oev;
+    }
+
+    public function test_un_dossier_incomplet_n_arrive_pas_au_niveau_central_et_n_est_pas_integre(): void
+    {
+        $complet = $this->dossier('Awa');
+        $incomplet = $this->dossier('Bintou');
+        $incomplet->documents()->where('type', 'fiche_frais')->delete();
+        $soumisIncomplet = $this->dossier('Clarisse', Oev::ETAT_SOUMIS);
+        $soumisIncomplet->documents()->where('type', 'certificat_scolarite')->delete();
+
+        // DR : un dossier incomplet ne peut pas être validé
+        $this->actingAs($this->dr)->post(route('oevs.conforme', $soumisIncomplet))
+            ->assertSessionHasErrors(['circuit' => 'Le dossier ne peut pas être validé : il manque certificat de scolarité. Complétez-le (complément) ou renvoyez-le au DP comme non conforme.']);
+        $this->assertSame(Oev::ETAT_SOUMIS, $soumisIncomplet->refresh()->statut_dossier);
+
+        // Central : ni intégration unitaire, ni en lot ; la liste le signale et ne propose pas de case
+        $this->actingAs($this->central)->post(route('oevs.integrer', $incomplet))->assertSessionHasErrors('circuit');
+        $this->get(route('oevs.integration'))->assertOk()->assertSee('Pièces incomplètes')
+            ->assertDontSee('value="' . $incomplet->id . '" form="formIntegrationLot"', false);
+        $this->get(route('oevs.show', $incomplet))->assertOk()->assertSee('Dossier validé par le DR, mais incomplet');
+        $this->post(route('oevs.integrer-lot'), ['oevs' => [$complet->id, $incomplet->id]])
+            ->assertSessionHas('success', fn ($m) => str_contains($m, '1 dossier intégré') && str_contains($m, 'incomplet'));
+        $this->assertTrue($complet->refresh()->estIntegre());
+        $this->assertSame(Oev::ETAT_VALIDE, $incomplet->refresh()->statut_dossier);
     }
 
     public function test_le_central_coche_et_integre_plusieurs_dossiers(): void

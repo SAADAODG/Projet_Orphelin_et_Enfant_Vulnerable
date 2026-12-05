@@ -43,7 +43,8 @@ trait Pieces
     /**
      * Pièces exigées pour cet enfant, d'après ses réponses :
      * pas d'acte de naissance → pas d'acte à charger ; non scolarisé → pas de certificat de scolarité ;
-     * tuteur sans CNIB → pas de CNIB à charger. La photo et le RIB sont toujours demandés.
+     * tuteur sans CNIB → pas de CNIB à charger. La photo et l'enquête sociale sont toujours demandées ; la demande
+     * manuscrite est facultative (voir piecesAcceptees()).
      *
      * @return array<string, string> type => libellé
      */
@@ -63,13 +64,25 @@ trait Pieces
         $faux = fn ($valeur) => $valeur === false || $valeur === 0 || $valeur === '0';
 
         return match ($type) {
+            // Facultative (demande manuscrite) : acceptée, jamais exigée
+            'demande_manuscrite' => false,
             'acte_naissance' => ! $faux($reponses['a_acte_naissance'] ?? null),
-            'certificat_scolarite' => ($reponses['situation_scolaire'] ?? null) === 'scolarise',
+            'certificat_scolarite', 'fiche_frais' => ($reponses['situation_scolaire'] ?? null) === 'scolarise',
             // Bulletin, diplôme ou attestation : quand l'enfant a fréquenté un établissement l'année précédente
             'bulletin' => ($reponses['situation_scolaire'] ?? 'non_scolarise') !== 'non_scolarise' && filled($reponses['etablissement_precedent'] ?? null),
             'cnib_tuteur' => ! $faux($reponses['tuteur_a_cnib'] ?? null),
             default => true,
         };
+    }
+
+    /**
+     * Pièces que le dossier peut recevoir : les pièces exigées, puis les facultatives (demande manuscrite).
+     *
+     * @return array<string, string> type => libellé
+     */
+    public function piecesAcceptees(): array
+    {
+        return $this->piecesRequises() + array_intersect_key(self::DOCUMENTS, array_flip(self::PIECES_FACULTATIVES));
     }
 
     /** Types des pièces exigées déjà fournies. */
@@ -101,6 +114,8 @@ trait Pieces
             ->where(fn ($q) => $q->where('a_acte_naissance', false)->orWhere(fn ($q) => $fournie($q, 'acte_naissance')))
             ->where(fn ($q) => $q->whereNull('situation_scolaire')->orWhere('situation_scolaire', '!=', 'scolarise')
                 ->orWhere(fn ($q) => $fournie($q, 'certificat_scolarite')))
+            ->where(fn ($q) => $q->whereNull('situation_scolaire')->orWhere('situation_scolaire', '!=', 'scolarise')
+                ->orWhere(fn ($q) => $fournie($q, 'fiche_frais')))
             ->where(fn ($q) => $q->whereNull('situation_scolaire')->orWhere('situation_scolaire', 'non_scolarise')
                 ->orWhereNull('etablissement_precedent')->orWhere('etablissement_precedent', '')
                 ->orWhere(fn ($q) => $fournie($q, 'bulletin')))

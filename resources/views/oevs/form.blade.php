@@ -151,6 +151,8 @@
     }
 
     $iconesPieces = [
+        'demande_manuscrite' => 'bi-envelope-paper',
+        'fiche_frais' => 'bi-cash-coin',
         'acte_naissance' => 'bi-file-earmark-text',
         'certificat_scolarite' => 'bi-journal-bookmark',
         'photo' => 'bi-camera',
@@ -162,6 +164,7 @@
     $conditionsPieces = [
         'acte_naissance' => 'a_acte_naissance:1',
         'certificat_scolarite' => 'situation_scolaire:scolarise',
+        'fiche_frais' => 'situation_scolaire:scolarise',
         'bulletin' => 'situation_scolaire!:non_scolarise&&ecole_precedente_id:*',
         'cnib_tuteur' => 'tuteur_a_cnib:1',
     ];
@@ -1564,7 +1567,7 @@
                         <strong>{{ $enMo($maxFichiersKo['acte_naissance']) }} max par fichier</strong> (photo : JPG ou PNG,
                         {{ $enMo($maxFichiersKo['photo']) }} max),
                         <strong>{{ $enMo($maxEnvoiKo) }} au total</strong>. Les pièces peuvent être ajoutées plus tard,
-                        mais le dossier doit être complet pour être soumis au DR.
+                        mais le dossier doit être complet pour être soumis au DR (la demande manuscrite est facultative).
                     </p>
                     <div class="alert alert-danger py-2" data-alerte-taille hidden></div>
                     <div class="row g-3">
@@ -1593,7 +1596,8 @@
                                             aria-hidden="true" data-icone
                                             data-icone-base="{{ $iconesPieces[$type] }}"></i>
                                     @endif
-                                    <span class="oev-piece-nom">{{ $libelle }}</span>
+                                    <span class="oev-piece-nom">{{ $libelle }}@if (in_array($type, Oev::PIECES_FACULTATIVES, true))
+                                            <span class="d-block small fw-normal text-muted">Facultative</span>@endif</span>
                                     <span class="oev-piece-etat"
                                         data-etat>{{ $existant ? 'Déjà fourni : ' . $existant->nom_original . ' (cliquer pour remplacer)' : 'Cliquer pour choisir un fichier' }}</span>
                                     @error($type)
@@ -2089,6 +2093,7 @@
             var courante = 1;
             var atteinte = 1;
             var pieces = @json(Oev::DOCUMENTS);
+            var piecesFacultatives = @json(Oev::PIECES_FACULTATIVES);
             var statuts = @json(Oev::STATUTS);
 
             /* ----- Limites de taille des fichiers (en Ko, fournies par le serveur) ----- */
@@ -2768,12 +2773,16 @@
                     if (!pieceDemandee(type)) {
                         return;
                     }
-                    demandees++;
+                    // Pièce facultative (demande manuscrite) : listée, mais hors du compte des pièces exigées
+                    var facultative = piecesFacultatives.indexOf(type) !== -1;
                     var carte = form.querySelector('[data-piece="' + type + '"]');
                     var fichier = document.getElementById(type).files[0];
                     var nom = fichier ? fichier.name : carte.dataset.existant;
-                    if (nom) {
-                        fournies++;
+                    if (!facultative) {
+                        demandees++;
+                        if (nom) {
+                            fournies++;
+                        }
                     }
                     var li = document.createElement('li');
                     li.className = 'd-flex gap-2 align-items-start py-1';
@@ -2782,7 +2791,7 @@
                         'bi-dash-circle text-secondary');
                     var txt = document.createElement('span');
                     txt.innerHTML = '<strong></strong><br><small class="text-muted"></small>';
-                    txt.querySelector('strong').textContent = pieces[type];
+                    txt.querySelector('strong').textContent = pieces[type] + (facultative ? ' (facultative)' : '');
                     txt.querySelector('small').textContent = nom ? (fichier ? 'Nouveau : ' :
                         'Déjà fourni : ') + nom : 'Non fourni';
                     li.appendChild(ic);

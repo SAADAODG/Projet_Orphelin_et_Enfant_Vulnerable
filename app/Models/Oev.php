@@ -305,15 +305,20 @@ class Oev extends Model
         'particulier' => 'Un particulier',
     ];
 
-    /** Pièces constituant le dossier d'un OEV. */
+    /** Pièces du dossier initial d'un OEV (Annexe 2), dans l'ordre de l'annexe. */
     public const DOCUMENTS = [
-        'acte_naissance' => 'Extrait d’acte de naissance ou jugement supplétif',
+        'demande_manuscrite' => 'Demande manuscrite timbrée du parent ou tuteur au DGFE',
         'certificat_scolarite' => 'Certificat de scolarité',
+        'cnib_tuteur' => 'CNIB du parent / tuteur (copie légalisée)',
+        'acte_naissance' => 'Extrait d’acte de naissance ou jugement supplétif',
         'bulletin' => 'Bulletin de fin d’année, diplôme ou attestation de succès',
-        'photo' => 'Photo de l’enfant',
-        'cnib_tuteur' => 'CNIB du parent / tuteur',
+        'photo' => 'Photo d’identité de l’enfant',
+        'fiche_frais' => 'Fiche des frais de scolarité fournie par l’établissement',
         'enquete_sociale' => 'Rapport d’enquête sociale sur la famille',
     ];
+
+    /** Pièces acceptées mais jamais exigées : elles ne comptent pas pour un dossier complet. */
+    public const PIECES_FACULTATIVES = ['demande_manuscrite'];
 
     protected $table = 'oevs';
 

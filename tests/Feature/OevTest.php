@@ -90,6 +90,7 @@ class OevTest extends TestCase
             'photo' => UploadedFile::fake()->image('photo.jpg'),
             'cnib_tuteur' => UploadedFile::fake()->create('cnib.pdf', 100, 'application/pdf'),
             'bulletin' => UploadedFile::fake()->create('bulletin.pdf', 100, 'application/pdf'),
+            'fiche_frais' => UploadedFile::fake()->create('frais.pdf', 100, 'application/pdf'),
             'enquete_sociale' => UploadedFile::fake()->create('enquete.pdf', 100, 'application/pdf'),
         ];
     }
