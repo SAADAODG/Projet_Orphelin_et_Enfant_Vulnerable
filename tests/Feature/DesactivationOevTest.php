@@ -53,6 +53,8 @@ class DesactivationOevTest extends TestCase
         $this->actingAs($this->dr)->post(route('oevs.desactiver', $this->oev), ['desactivation_motif' => 'deces', 'desactivation_commentaire' => 'Décédé le 02/10/2026'])
             ->assertSessionHasNoErrors();
         $this->assertSame(Oev::DESACTIVATION_DEMANDEE, $this->oev->refresh()->desactivation_etat);
+        // La précision n'accompagne que le motif « Autre »
+        $this->assertNull($this->oev->desactivation_commentaire);
         $this->assertSame($this->dr->id, $this->oev->desactivation_demandee_par);
         // Tant que la demande n'est pas validée, l'OEV reste bénéficiaire
         $this->assertSame(1, Oev::beneficiaires()->count());
@@ -118,8 +120,13 @@ class DesactivationOevTest extends TestCase
 
     public function test_le_motif_autre_exige_une_precision_et_le_dp_ne_demande_plus(): void
     {
+        // Champ de précision masqué tant que « Autre » n'est pas choisi ; aucune pièce jointe demandée
+        $fiche = $this->actingAs($this->dr)->get(route('oevs.show', $this->oev))->assertOk()->assertDontSee('pièce justificative');
+        $this->assertMatchesRegularExpression('/data-precision-desactivation\s+hidden\s*>/', $fiche->getContent());
         $this->actingAs($this->dr)->post(route('oevs.desactiver', $this->oev), ['desactivation_motif' => 'autre'])
             ->assertSessionHasErrors('desactivation_commentaire');
+        // Après l'erreur, « Autre » reste choisi : le champ est réaffiché
+        $this->assertDoesNotMatchRegularExpression('/data-precision-desactivation\s+hidden/', $this->get(route('oevs.show', $this->oev))->getContent());
         // Le DP ne demande plus la désactivation : c'est le DR
         $this->actingAs($this->dp)->get(route('oevs.show', $this->oev))->assertOk()->assertDontSee('Demander la désactivation');
         $this->actingAs($this->dp)->post(route('oevs.desactiver', $this->oev), ['desactivation_motif' => 'deces'])->assertRedirect();

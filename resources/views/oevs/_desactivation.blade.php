@@ -95,13 +95,31 @@
           </select>
           @error('desactivation_motif')<div class="invalid-feedback">{{ $message }}</div>@enderror
         </div>
-        <div class="col-sm-7">
-          <label class="form-label fw-semibold" for="desactivation_commentaire">Précisions <span class="text-muted small">(obligatoires pour « Autre »)</span></label>
-          <textarea class="form-control @error('desactivation_commentaire') is-invalid @enderror" id="desactivation_commentaire" name="desactivation_commentaire" rows="2" maxlength="2000" placeholder="ex : date du décès, pièce justificative reçue…">{{ old('desactivation_commentaire') }}</textarea>
+        {{-- Précision demandée seulement pour le motif « Autre » (aucune pièce jointe) --}}
+        <div class="col-sm-7" data-precision-desactivation @if (old('desactivation_motif') !== 'autre') hidden @endif>
+          <label class="form-label fw-semibold" for="desactivation_commentaire">Précisez le motif <span class="text-danger">*</span></label>
+          <textarea class="form-control @error('desactivation_commentaire') is-invalid @enderror" id="desactivation_commentaire" name="desactivation_commentaire" rows="2" maxlength="2000" @disabled(old('desactivation_motif') !== 'autre') required>{{ old('desactivation_commentaire') }}</textarea>
           @error('desactivation_commentaire')<div class="invalid-feedback">{{ $message }}</div>@enderror
         </div>
       </div>
       <button class="btn btn-danger btn-sm mt-2" type="submit"><i class="bi bi-person-slash" aria-hidden="true"></i> {{ $central ? 'Désactiver' : 'Envoyer la demande' }}</button>
     </div>
   </form>
+  @push('scripts')
+    <script nonce="{{ $cspNonce }}">
+      // Champ « Précisez le motif » : affiché (et envoyé) seulement pour le motif « Autre »
+      (function () {
+        var motif = document.getElementById('desactivation_motif');
+        var bloc = document.querySelector('[data-precision-desactivation]');
+        if (!motif || !bloc) return;
+        var champ = bloc.querySelector('textarea');
+        motif.addEventListener('change', function () {
+          var autre = motif.value === 'autre';
+          bloc.hidden = !autre;
+          champ.disabled = !autre;
+          if (autre) champ.focus();
+        });
+      })();
+    </script>
+  @endpush
 @endif

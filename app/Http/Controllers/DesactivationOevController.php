@@ -80,6 +80,10 @@ class DesactivationOevController extends Controller
             'desactivation_motif.required' => 'Choisissez le motif de la désactivation.',
             'desactivation_commentaire.required' => 'Précisez le motif de la désactivation.',
         ]);
+        // La précision n'accompagne que le motif « Autre »
+        if ($donnees['desactivation_motif'] !== 'autre') {
+            $donnees['desactivation_commentaire'] = null;
+        }
 
         $oev->update($donnees + [
             'desactivation_etat' => $central ? Oev::DESACTIVE : Oev::DESACTIVATION_DEMANDEE,
