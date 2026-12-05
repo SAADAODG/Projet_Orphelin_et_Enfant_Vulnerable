@@ -37,8 +37,8 @@ class SuiviParrainage extends Model
     protected $table = 'suivis_parrainage';
 
     /**
-     * Pièces annuelles d'un parrainé scolaire, jointes au suivi : le certificat de scolarité de l'année prochaine est
-     * obligatoire quand l'OEV continue l'école ; le bulletin et la fiche des frais sont facultatifs.
+     * Pièces annuelles d'un parrainé scolaire, jointes au suivi : le certificat de scolarité de l'année suivie (preuve
+     * que l'enfant l'a fréquentée) est obligatoire, sauf abandon ; le bulletin et la fiche des frais sont facultatifs.
      */
     public const PIECES = [
         'certificat_scolarite' => 'Certificat de scolarité',
@@ -141,10 +141,15 @@ class SuiviParrainage extends Model
         return $this->hasMany(SuiviDocument::class, 'suivi_parrainage_id');
     }
 
-    /** Le certificat de scolarité est exigé : suivi scolaire d'un OEV qui continue l'école. */
+    /** Le certificat de scolarité de l'année suivie est exigé : suivi scolaire, sauf abandon / exclusion. */
     public function certificatExige(): bool
     {
-        return $this->type_appui !== SessionParrainage::TYPE_FORMATION && $this->orientation === self::ECOLE;
+        return self::certificatExigePour((string) $this->type_appui, (string) $this->resultat);
+    }
+
+    public static function certificatExigePour(string $typeAppui, string $resultat): bool
+    {
+        return $typeAppui !== SessionParrainage::TYPE_FORMATION && $resultat !== 'abandon';
     }
 
     public function auteur(): BelongsTo

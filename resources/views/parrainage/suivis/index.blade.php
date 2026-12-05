@@ -166,7 +166,7 @@
                       @unless ($formation)
                         <span class="d-block">
                           <i class="bi bi-paperclip" aria-hidden="true"></i> Pièces : {{ $suivi->documents->count() }}/{{ count(SuiviParrainage::PIECES) }}
-                          @if ($suivi->certificatExige() && ! $suivi->documents->contains('type', SuiviParrainage::PIECE_OBLIGATOIRE))<span class="badge text-bg-danger ms-1">Certificat manquant</span>@endif
+                          @if ($suivi->certificatExige() && ! $suivi->documents->contains('type', SuiviParrainage::PIECE_OBLIGATOIRE))<span class="badge text-bg-danger ms-1">Certificat {{ $suivi->annee }} manquant</span>@endif
                         </span>
                       @endunless
                       <span class="d-block {{ $suivi->a_reconduire ? 'text-success' : 'text-muted' }}">
@@ -344,23 +344,28 @@
                               </div>
                             @endunless
 
-                            {{-- Pièces annuelles : certificat de scolarité obligatoire si l'OEV continue l'école ; bulletin et fiche des frais facultatifs --}}
+                            {{-- Pièces annuelles : certificat de scolarité de l'année suivie obligatoire (sauf abandon) ; bulletin et fiche des frais facultatifs --}}
                             <div class="w-100" aria-hidden="true"></div>
                             @foreach (SuiviParrainage::PIECES as $typePiece => $libellePiece)
                               @php
                                 $piecesJointes = $suivi?->documents->keyBy('type') ?? collect();
                                 $obligatoire = $typePiece === SuiviParrainage::PIECE_OBLIGATOIRE;
                                 $jointe = $piecesJointes->get($typePiece);
-                                // Certificat : avec les champs « continue l'école » (affiché, et exigé s'il n'est pas déjà joint)
-                                $attributsBloc = $obligatoire ? 'data-champ-ecole' . ($orientation !== SuiviParrainage::ECOLE ? ' hidden' : '') : '';
-                                $exige = $obligatoire && ! $jointe;
+                                // Certificat de l'année suivie : exigé s'il n'est pas déjà joint, sauf abandon (voir le script)
+                                $exige = $obligatoire && ! $jointe && $valeur('resultat', $suivi?->resultat) !== 'abandon';
                               @endphp
-                              <div class="col-sm-6 col-xl-4" {!! $attributsBloc !!}>
+                              <div class="col-sm-6 col-xl-4">
                                 <label class="form-label" for="pi-{{ $ligne->id }}-{{ $typePiece }}">
-                                  {{ $libellePiece }}{{ $obligatoire ? ' de l’année prochaine' : '' }}
-                                  <span class="{{ $exige ? 'text-danger' : 'fw-normal' }}">{{ $exige ? '*' : '(facultatif)' }}</span>
+                                  {{ $libellePiece }} {{ $ligne->session->annee }}
+                                  @if ($obligatoire && ! $jointe)
+                                    <span class="text-danger" data-etoile-certificat @if (! $exige) hidden @endif>*</span>
+                                    <span class="fw-normal" data-facultatif-certificat @if ($exige) hidden @endif>(facultatif en cas d’abandon)</span>
+                                  @else
+                                    <span class="fw-normal">(facultatif)</span>
+                                  @endif
                                 </label>
-                                <input class="form-control form-control-sm" id="pi-{{ $ligne->id }}-{{ $typePiece }}" name="piece_{{ $typePiece }}" type="file" accept=".pdf,.jpg,.jpeg,.png" {{ $exige ? 'data-requis' : '' }}>
+                                <input class="form-control form-control-sm" id="pi-{{ $ligne->id }}-{{ $typePiece }}" name="piece_{{ $typePiece }}" type="file" accept=".pdf,.jpg,.jpeg,.png"
+                                       {{ $obligatoire && ! $jointe ? 'data-certificat' : '' }} {{ $exige ? 'required' : '' }}>
                                 @if ($jointe)
                                   <a class="small d-inline-block mt-1" href="{{ route('parrainage.suivis.documents.show', $jointe) }}" target="_blank" rel="noopener"><i class="bi bi-paperclip" aria-hidden="true"></i> Déjà joint : {{ $jointe->nom_original }}</a>
                                 @endif
@@ -488,6 +493,14 @@
         basculer('[data-champ-filiere]', orientation === 'formation');
         basculer('[data-champ-classe]', orientation === 'ecole');
         basculer('[data-champ-poursuit]', resultat === 'poursuit');
+        // Certificat de scolarité de l'année suivie : obligatoire, sauf abandon / exclusion
+        var certificat = form.querySelector('[data-certificat]');
+        if (certificat) {
+          var exige = resultat !== 'abandon';
+          certificat.required = exige;
+          form.querySelector('[data-etoile-certificat]').hidden = !exige;
+          form.querySelector('[data-facultatif-certificat]').hidden = exige;
+        }
         if (champClasse) { champClasse.querySelector('select').required = orientation === 'ecole'; }
 
         // Changement de cycle (CM2 → 6e…) : l'établissement et les frais sont à ressaisir, sauf s'ils ont été modifiés

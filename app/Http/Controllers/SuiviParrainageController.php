@@ -231,10 +231,11 @@ class SuiviParrainageController extends Controller
             'prochaine_duree' => ['nullable', Rule::requiredIf($c['versFormation']), 'integer', 'min:1', 'max:120'],
             'a_reconduire' => ['required', 'boolean'],
             'observation' => ['nullable', 'string', 'max:1000'],
-            // Pièces annuelles (suivi scolaire) : certificat de scolarité obligatoire si l'OEV continue l'école
+            // Pièces annuelles (suivi scolaire) : certificat de scolarité de l'année suivie obligatoire, sauf abandon
             ...collect(SuiviParrainage::PIECES)->mapWithKeys(fn ($libelle, $type) => ["piece_{$type}" => [
                 'nullable',
-                Rule::requiredIf($type === SuiviParrainage::PIECE_OBLIGATOIRE && $c['versEcole'] && ! $c['certificatJoint']),
+                Rule::requiredIf($type === SuiviParrainage::PIECE_OBLIGATOIRE && ! $c['certificatJoint']
+                    && SuiviParrainage::certificatExigePour($ligne->type_appui, (string) $request->input('resultat'))),
                 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120',
             ]])->all(),
         ];
@@ -257,7 +258,7 @@ class SuiviParrainageController extends Controller
             'prochaine_filiere.required' => 'Indiquez la formation professionnelle choisie (ex : Couture).',
             'prochaine_classe.required' => 'La classe actuelle n’est pas connue : indiquez la classe de l’année prochaine.',
             'a_reconduire.required' => 'Indiquez si l’OEV est recommandé pour un nouveau parrainage.',
-            'piece_certificat_scolarite.required' => 'Joignez le certificat de scolarité de l’année prochaine : l’OEV continue l’école.',
+            'piece_certificat_scolarite.required' => 'Joignez le certificat de scolarité de l’année suivie : il prouve que l’enfant l’a fréquentée.',
             'mimes' => 'Les pièces doivent être des fichiers PDF, JPG ou PNG.',
             'max.file' => 'Chaque pièce ne doit pas dépasser 5 Mo.',
         ];

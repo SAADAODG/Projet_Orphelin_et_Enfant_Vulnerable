@@ -342,9 +342,10 @@ Cliquez sur le bouton de la ligne pour ouvrir le formulaire :
    la liste des écoles de la commune de l'OEV ; s'il n'y figure pas, choisissez **Autre
    établissement** et saisissez son nom. Public ou privé est déduit de l'école choisie, qui est
    aussi reportée sur la fiche de l'OEV.
-3. **Pièces de l'année** (suivi scolaire) : le **certificat de scolarité** de l'année prochaine
-   est **obligatoire** quand l'OEV continue l'école ; le **bulletin de fin d'année** et la **fiche
-   des frais de scolarité** sont facultatifs. Ces pièces sont rangées par année : elles
+3. **Pièces de l'année** (suivi scolaire) : le **certificat de scolarité de l'année suivie**, qui
+   prouve que l'enfant l'a fréquentée, est **obligatoire** (facultatif seulement en cas d'abandon
+   ou d'exclusion) ; le **bulletin de fin d'année** et la **fiche des frais de scolarité** sont
+   facultatifs. Ces pièces sont rangées par année : elles
    n'écrasent pas celles du dossier initial et se consultent depuis la fiche de l'OEV. La liste
    indique « Pièces : x/3 » et signale un **certificat manquant**.
 4. **Nouveau parrainage ?** (repère 2) : recommandé ou non, avec une observation si utile.
