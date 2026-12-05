@@ -27,8 +27,9 @@ const { preparerPieces } = require('./fichiers');
   await page.waitForLoadState('networkidle');
 
   // Protocole d'entente (ancien « engagement ») : date de signature, durée, document signé
-  await page.click('[data-bs-target="#formEngagement"]');
-  await page.locator('#formEngagement').waitFor({ state: 'visible' });
+  await page.locator('button[data-bs-target="#modaleProtocole"]').last().click();
+  await page.locator('#modaleProtocole.show #formEngagement').waitFor({ state: 'visible' });
+  await page.waitForTimeout(400);
   await page.fill('#date_engagement', '2026-10-01');
   await page.fill('#duree_mois', '12');
   await page.locator('#convention').setInputFiles(pieces.convention);

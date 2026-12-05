@@ -102,8 +102,10 @@ Menu **Parrains** → onglet **Répertoire des parrains**.
 
 ### Charger le protocole d'entente
 
-Sur la fiche du parrain, chargez son **protocole d'entente** signé (repère 2 : PDF, Word ou image,
-5 Mo au plus ; obligatoire), avec sa **date de signature** (repère 1) et sa **durée**. La fiche
+Sur la fiche du parrain, cliquez sur **Charger un protocole d'entente** (ou sur l'étape « Protocole
+d'entente » de la marche à suivre) : une fenêtre s'ouvre. Chargez-y le **protocole d'entente** signé
+(repère 2 : PDF, Word ou image, 5 Mo au plus ; obligatoire), avec sa **date de signature**
+(repère 1) et sa **durée**. La fiche
 indique l'échéance et si le protocole est en cours ou échu. Les anciens « engagements » sont repris
 comme protocoles ; ceux sans document sont signalés « Document à charger ».
 

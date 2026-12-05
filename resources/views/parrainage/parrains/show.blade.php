@@ -71,7 +71,8 @@
               <span class="small text-muted d-block">{{ $etape['texte'] }}</span>
               @if ($etape['lien'])
                 @if (str_starts_with($etape['lien'][0], '#'))
-                  <a class="small" href="{{ $etape['lien'][0] }}" data-bs-toggle="collapse" role="button" aria-controls="formEngagement">{{ $etape['lien'][1] }}</a>
+                  {{-- Protocole d'entente : ouvre la fenêtre de chargement --}}
+                  <button class="btn btn-link btn-sm p-0 align-baseline" type="button" data-bs-toggle="modal" data-bs-target="#modaleProtocole">{{ $etape['lien'][1] }}</button>
                 @else
                   <a class="small" href="{{ $etape['lien'][0] }}">{{ $etape['lien'][1] }}</a>
                 @endif
@@ -179,12 +180,28 @@
         @endif
 
         @if ($gere)
-          @php($erreurs = $errors->getBag('engagement'))
-          <button class="btn btn-outline-primary btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#formEngagement" aria-expanded="{{ $erreurs->any() ? 'true' : 'false' }}" aria-controls="formEngagement">
+          <button class="btn btn-outline-primary btn-sm" type="button" data-bs-toggle="modal" data-bs-target="#modaleProtocole">
             <i class="bi bi-plus-lg" aria-hidden="true"></i> Charger un protocole d’entente
           </button>
-          <form class="collapse mt-3 {{ $erreurs->any() ? 'show' : '' }}" id="formEngagement" method="POST" action="{{ route('parrainage.parrains.engagements.store', $parrain) }}" enctype="multipart/form-data">
-            @csrf
+        @endif
+      </section>
+    </div>
+
+  </div>
+</div>
+
+@if ($gere)
+  {{-- Chargement d'un protocole d'entente : fenêtre ouverte par le bouton ou par la marche à suivre (rouverte en cas d'erreur) --}}
+  @php($erreurs = $errors->getBag('engagement'))
+  <div class="modal fade" id="modaleProtocole" tabindex="-1" aria-labelledby="modaleProtocoleTitre" aria-hidden="true" @if ($erreurs->any()) data-ouvrir @endif>
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <form class="modal-content" id="formEngagement" method="POST" action="{{ route('parrainage.parrains.engagements.store', $parrain) }}" enctype="multipart/form-data">
+        @csrf
+        <div class="modal-header">
+          <h2 class="modal-title h5" id="modaleProtocoleTitre"><i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i> Protocole d’entente avec {{ $parrain->nom }}</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+        </div>
+        <div class="modal-body">
             <div class="row g-3">
               <div class="col-sm-6 col-lg-3">
                 <label class="form-label" for="date_engagement">Date de signature <span class="text-danger">*</span></label>
@@ -203,12 +220,23 @@
               </div>
             </div>
             <p class="small text-muted mt-2 mb-0">Le nombre d’OEV, la nature d’appui et les critères se choisissent à chaque appui, dans « Liste d’OEV pour ce parrain ».</p>
-            <button class="btn btn-primary btn-sm mt-3" type="submit"><i class="bi bi-check-lg" aria-hidden="true"></i> Enregistrer le protocole</button>
-          </form>
-        @endif
-      </section>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">Annuler</button>
+          <button class="btn btn-primary" type="submit"><i class="bi bi-check-lg" aria-hidden="true"></i> Enregistrer le protocole</button>
+        </div>
+      </form>
     </div>
-
   </div>
-</div>
+@endif
 @endsection
+
+@push('scripts')
+<script nonce="{{ $cspNonce }}">
+  // Fenêtre du protocole rouverte après une erreur de saisie
+  document.addEventListener('DOMContentLoaded', function () {
+    var modale = document.querySelector('#modaleProtocole[data-ouvrir]');
+    if (modale) { bootstrap.Modal.getOrCreateInstance(modale).show(); }
+  });
+</script>
+@endpush
