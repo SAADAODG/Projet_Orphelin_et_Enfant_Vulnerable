@@ -353,7 +353,8 @@ class ValidationOevAvant
             'formation_professionnelle' => ['nullable', 'boolean'],
             'formation_etat' => ['nullable', 'required_if:formation_professionnelle,1', Rule::in(array_keys(Oev::ETATS_FORMATION))],
             'formation_filiere' => ['nullable', 'required_if:formation_professionnelle,1', 'string', 'max:150'],
-            'formation_type_centre' => ['nullable', 'required_if:formation_professionnelle,1', Rule::in(array_keys(Oev::TYPES_ETABLISSEMENT))],
+            // Décembre 2026 : établissement de formation facultatif (comme ValidationOev)
+            'formation_type_centre' => ['nullable', Rule::in(array_keys(Oev::TYPES_ETABLISSEMENT))],
             // Centre du référentiel (son RIB sert au paiement d'un parrainage en formation) ; facultatif
             'centre_formation_id' => ['nullable', 'integer', Rule::exists('ecoles', 'id')->where('nature', Ecole::NATURE_CENTRE)],
             'formation_duree_mois' => ['nullable', 'required_if:formation_professionnelle,1', 'integer', 'min:1', 'max:120'],

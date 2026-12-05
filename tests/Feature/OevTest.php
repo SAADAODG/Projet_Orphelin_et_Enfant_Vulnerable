@@ -802,7 +802,9 @@ class OevTest extends TestCase
     {
         $this->actingAs($this->dp)->post(route('oevs.store'), $this->donneesOev([
             'lieu_de_vie' => 'autre', 'vulnerabilites' => ['autre'], 'tuteur_lien' => 'autre_parent', 'maladie_chronique' => '1', 'formation_professionnelle' => '1',
-        ]))->assertSessionHasErrors(['lieu_de_vie_precision', 'vulnerabilite_precision', 'tuteur_lien_precision', 'maladie_nom', 'formation_etat', 'formation_filiere', 'formation_type_centre', 'formation_duree_mois']);
+        ]))->assertSessionHasErrors(['lieu_de_vie_precision', 'vulnerabilite_precision', 'tuteur_lien_precision', 'maladie_nom', 'formation_etat', 'formation_filiere', 'formation_duree_mois'])
+            // L'établissement de formation (type de centre, centre) n'est pas exigé
+            ->assertSessionDoesntHaveErrors(['formation_type_centre', 'centre_formation_id']);
     }
 
     public function test_questions_de_base_obligatoires(): void

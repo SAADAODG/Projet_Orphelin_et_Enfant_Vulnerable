@@ -300,9 +300,9 @@
                                      value="{{ $valeur('prochaine_filiere', $suivi?->orientation === SuiviParrainage::FORMATION ? $suivi->prochaine_annee : null) }}" placeholder="Ex : Couture, mécanique…">
                             </div>
                             <div class="col-6 col-sm-3 col-xl-2" data-champ-filiere @if ($orientation !== SuiviParrainage::FORMATION) hidden @endif>
-                              <label class="form-label" for="pcc-{{ $ligne->id }}">Centre <span class="text-danger">*</span></label>
-                              <select class="form-select form-select-sm" id="pcc-{{ $ligne->id }}" name="prochain_type_centre" data-requis>
-                                <option value="">Choisir</option>
+                              <label class="form-label" for="pcc-{{ $ligne->id }}">Centre <span class="fw-normal">(facultatif)</span></label>
+                              <select class="form-select form-select-sm" id="pcc-{{ $ligne->id }}" name="prochain_type_centre">
+                                <option value="">—</option>
                                 @foreach (Oev::TYPES_ETABLISSEMENT as $code => $libelle)
                                   <option value="{{ $code }}" @selected($valeur('prochain_type_centre', $versFormation['type_centre'] ?? null) === $code)>{{ $libelle }}</option>
                                 @endforeach

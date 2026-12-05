@@ -183,7 +183,8 @@ class SuiviParrainageController extends Controller
             }],
             'prochain_etablissement' => ['nullable', Rule::requiredIf($c['versEcole'] && $request->input('prochaine_ecole_id') === 'autre'), 'string', 'max:255'],
             'prochain_type_etablissement' => ['nullable', Rule::in(array_keys(Oev::TYPES_ETABLISSEMENT))],
-            'prochain_type_centre' => ['nullable', Rule::requiredIf($c['versFormation']), Rule::in(array_keys(Oev::TYPES_ETABLISSEMENT))],
+            // Centre de formation : facultatif (l'établissement n'est pas exigé pour une formation professionnelle)
+            'prochain_type_centre' => ['nullable', Rule::in(array_keys(Oev::TYPES_ETABLISSEMENT))],
             'prochaine_duree' => ['nullable', Rule::requiredIf($c['versFormation']), 'integer', 'min:1', 'max:120'],
             'a_reconduire' => ['required', 'boolean'],
             'observation' => ['nullable', 'string', 'max:1000'],
@@ -197,7 +198,6 @@ class SuiviParrainageController extends Controller
             'prochains_frais.integer' => 'Les frais doivent être un montant entier en FCFA.',
             'prochains_frais_formation.required' => 'Indiquez les frais de la formation choisie (0 si elle est gratuite).',
             'prochains_frais_formation.integer' => 'Les frais doivent être un montant entier en FCFA.',
-            'prochain_type_centre.required' => 'Indiquez si le centre de formation est public ou privé.',
             'prochain_etablissement.required' => 'Saisissez le nom de l’établissement de l’année prochaine.',
             'prochaine_duree.required' => 'Indiquez la durée de la formation (en mois).',
             'resultat.required' => 'Indiquez le résultat de l’année.',
@@ -249,7 +249,7 @@ class SuiviParrainageController extends Controller
             ],
             $c['versFormation'] => [
                 'frais' => (int) $donnees['prochains_frais_formation'],
-                'type_centre' => $donnees['prochain_type_centre'],
+                'type_centre' => $donnees['prochain_type_centre'] ?? null,
                 'duree_mois' => (int) $donnees['prochaine_duree'],
             ],
             $c['poursuitFormation'] => ['frais' => $frais],

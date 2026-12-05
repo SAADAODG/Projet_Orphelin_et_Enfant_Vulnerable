@@ -1508,10 +1508,9 @@
                                             ])</div>
                                             <div class="col-sm-4">@include('oevs.champs._choix', [
                                                 'nom' => 'formation_type_centre',
-                                                'label' => 'Type de centre',
+                                                'label' => 'Type de centre (facultatif)',
                                                 'options' => Oev::TYPES_ETABLISSEMENT,
                                                 'valeur' => $v('formation_type_centre'),
-                                                'requis' => true,
                                             ])</div>
                                             {{-- Centre du référentiel (Paramètres > Écoles et centres) : son RIB sert au paiement d'un parrainage en formation --}}
                                             <div class="col-sm-8">
