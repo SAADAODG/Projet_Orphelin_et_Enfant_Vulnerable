@@ -35,7 +35,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
     'formation_professionnelle', 'formation_etat', 'formation_filiere', 'formation_type_centre', 'formation_duree_mois', 'formation_duree_recue_mois', 'frais_formation',
     'souhait_avenir', 'souhait_avenir_precision',
     'types_handicap', 'maladie_chronique', 'maladie_nom', 'suivi_clinique',
-    'source_revenu', 'niveau_revenu', 'logement',
+    'source_revenu', 'revenu_menage_annuel', 'taille_menage', 'niveau_revenu', 'logement',
     'date_identification', 'identifie_par', 'niveau_priorite',
     'gestionnaire_nom', 'gestionnaire_fonction', 'gestionnaire_contact',
 ])]
@@ -260,6 +260,27 @@ class Oev extends Model
 
     public const NIVEAUX = ['faible' => 'Faible', 'moyen' => 'Moyen', 'eleve' => 'Élevé'];
 
+    /** Seuil national de pauvreté monétaire : FCFA par personne et par an. */
+    public const SEUIL_PAUVRETE_FCFA = 247_806;
+
+    /**
+     * Niveau du revenu déduit du revenu annuel du ménage et de sa taille : sous le seuil de pauvreté par
+     * personne = faible ; jusqu'à deux fois le seuil = moyen ; au-delà = élevé. Null si une donnée manque.
+     */
+    public static function niveauRevenuSelon(?int $revenuAnnuel, ?int $tailleMenage): ?string
+    {
+        if ($revenuAnnuel === null || ! $tailleMenage) {
+            return null;
+        }
+        $parPersonne = $revenuAnnuel / $tailleMenage;
+
+        return match (true) {
+            $parPersonne < self::SEUIL_PAUVRETE_FCFA => 'faible',
+            $parPersonne <= 2 * self::SEUIL_PAUVRETE_FCFA => 'moyen',
+            default => 'eleve',
+        };
+    }
+
     public const LOGEMENTS = [
         'proprietaire' => 'Propriétaire',
         'location' => 'Maison louée',
@@ -297,6 +318,8 @@ class Oev extends Model
             'handicap' => 'boolean',
             'moyenne_annuelle' => 'decimal:2',
             'frais_scolarite' => 'integer',
+            'revenu_menage_annuel' => 'integer',
+            'taille_menage' => 'integer',
             'deleted_at' => 'datetime',
             'soumis_at' => 'datetime',
             'verifie_at' => 'datetime',

@@ -167,6 +167,36 @@ class OevTest extends TestCase
         $this->assertModelMissing($brouillon);
     }
 
+    // ---------- Revenu du ménage et niveau du revenu ----------
+
+    public function test_le_niveau_du_revenu_est_classe_d_apres_le_seuil_de_pauvrete(): void
+    {
+        // Seuil : 247 806 FCFA par personne et par an ; moyen jusqu'à deux fois le seuil
+        $this->assertSame('faible', Oev::niveauRevenuSelon(247_805, 1));
+        $this->assertSame('moyen', Oev::niveauRevenuSelon(247_806, 1));
+        $this->assertSame('moyen', Oev::niveauRevenuSelon(495_612, 1));
+        $this->assertSame('eleve', Oev::niveauRevenuSelon(495_613, 1));
+        $this->assertSame('faible', Oev::niveauRevenuSelon(1_000_000, 5));
+        $this->assertNull(Oev::niveauRevenuSelon(null, 3));
+        $this->assertNull(Oev::niveauRevenuSelon(500_000, null));
+
+        // Le niveau saisi à la main est ignoré : il est recalculé (600 000 / 2 = 300 000 par personne → moyen)
+        $oev = $this->dossierComplet(['revenu_menage_annuel' => '600000', 'taille_menage' => '2', 'niveau_revenu' => 'eleve']);
+        $this->assertSame(600_000, $oev->revenu_menage_annuel);
+        $this->assertSame(2, $oev->taille_menage);
+        $this->assertSame('moyen', $oev->niveau_revenu);
+        $this->get(route('oevs.show', $oev))->assertSee('300 000 FCFA / pers. / an');
+
+        // Revenu sans taille du ménage : refusé (le seuil est par personne)
+        $this->post(route('oevs.store'), $this->donneesOev(['nom' => 'ZONGO', 'revenu_menage_annuel' => '600000']))
+            ->assertSessionHasErrors('taille_menage');
+
+        // Le formulaire demande le revenu et la taille du ménage, et affiche le seuil
+        $this->get(route('oevs.create'))->assertOk()
+            ->assertSee('name="revenu_menage_annuel"', false)->assertSee('name="taille_menage"', false)
+            ->assertSee('247 806 FCFA</span> par personne et par an', false);
+    }
+
     // ---------- Doublons (homonymes) ----------
 
     public function test_un_dossier_semblable_demande_une_confirmation_motivee(): void

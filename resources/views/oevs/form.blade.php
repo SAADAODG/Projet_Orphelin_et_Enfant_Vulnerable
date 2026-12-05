@@ -101,6 +101,8 @@
             'maladie_nom',
             'suivi_clinique',
             'source_revenu',
+            'revenu_menage_annuel',
+            'taille_menage',
             'niveau_revenu',
             'logement',
             'date_identification',
@@ -1103,12 +1105,42 @@
                                             Oev::SOURCES_REVENU_PARENTS_VIVANTS,
                                             'mere_vivante:non&&pere_vivant:non'),
                                     ])</div>
-                                    <div class="col-12">@include('oevs.champs._choix', [
-                                        'nom' => 'niveau_revenu',
-                                        'label' => 'Niveau du revenu',
-                                        'options' => Oev::NIVEAUX,
-                                        'valeur' => $v('niveau_revenu'),
-                                    ])</div>
+                                    {{-- Revenu estimatif : le niveau du revenu est classé d'office (seuil national de pauvreté par personne) --}}
+                                    <div class="col-sm-7">
+                                        <label class="form-label" for="revenu_menage_annuel">Revenu annuel estimé du ménage</label>
+                                        <div class="input-group">
+                                            <input class="form-control @error('revenu_menage_annuel') is-invalid @enderror"
+                                                id="revenu_menage_annuel" name="revenu_menage_annuel" type="number"
+                                                min="0" step="1" inputmode="numeric" value="{{ $v('revenu_menage_annuel') }}"
+                                                placeholder="ex : 600000">
+                                            <span class="input-group-text">FCFA / an</span>
+                                            <div class="invalid-feedback">
+                                                {{ $errors->first('revenu_menage_annuel') ?: 'Montant invalide.' }}</div>
+                                        </div>
+                                    </div>
+                                    <div class="col-sm-5">
+                                        <label class="form-label" for="taille_menage">Personnes du ménage <span
+                                                class="text-danger" data-si="revenu_menage_annuel:*">*</span></label>
+                                        <input class="form-control @error('taille_menage') is-invalid @enderror"
+                                            id="taille_menage" name="taille_menage" type="number" min="1" max="100"
+                                            step="1" inputmode="numeric" value="{{ $v('taille_menage') }}"
+                                            data-requis-si="revenu_menage_annuel:*">
+                                        <div class="invalid-feedback">
+                                            {{ $errors->first('taille_menage') ?: 'Indiquez le nombre de personnes (au moins 1).' }}
+                                        </div>
+                                    </div>
+                                    <div class="col-12">
+                                        <label class="form-label" for="niveau_revenu_calcule">Niveau du revenu <span
+                                                class="small text-muted fw-normal">(classé automatiquement)</span></label>
+                                        {{-- Non envoyé (désactivé) : le serveur refait le calcul ; repris au récapitulatif --}}
+                                        <input class="form-control" id="niveau_revenu_calcule" name="niveau_revenu_calcule"
+                                            type="text" disabled data-niveau-revenu
+                                            data-ancien="{{ $v('niveau_revenu') ? Oev::NIVEAUX[$v('niveau_revenu')] ?? '' : '' }}">
+                                        <div class="form-text">Seuil national de pauvreté monétaire :
+                                            <span class="text-nowrap">{{ number_format(Oev::SEUIL_PAUVRETE_FCFA, 0, ',', ' ') }} FCFA</span> par personne et par an.
+                                            Faible : sous le seuil ; moyen : jusqu’à
+                                            <span class="text-nowrap">{{ number_format(2 * Oev::SEUIL_PAUVRETE_FCFA, 0, ',', ' ') }} FCFA</span> ; élevé : au-delà.</div>
+                                    </div>
                                     <div class="col-12">@include('oevs.champs._choix', [
                                         'nom' => 'logement',
                                         'label' => 'Logement',
@@ -1776,7 +1808,9 @@
                                     ['Nom de la maladie', 'maladie_nom', null, 'maladie_chronique:1'],
                                     ['Suivi clinique', 'suivi_clinique', null, 'maladie_chronique:1'],
                                     ['Source de revenu', 'source_revenu'],
-                                    ['Niveau de revenu', 'niveau_revenu'],
+                                    ['Revenu annuel du ménage', 'revenu_menage_annuel', 'fcfa'],
+                                    ['Personnes du ménage', 'taille_menage'],
+                                    ['Niveau de revenu', 'niveau_revenu_calcule'],
                                     ['Logement', 'logement'],
                                     ['Date d’identification', 'date_identification', 'date_simple'],
                                     ['Identifié par', 'identifie_par'],
@@ -2341,7 +2375,7 @@
             }
             form.addEventListener('change', majCoherence);
             // Champs dont la saisie modifie d'autres champs (affichage, barème, rappel du tuteur)
-            var champsSuivis = ['etablissement_precedent', 'moyenne_annuelle', 'formation_duree_mois', 'mere_nom',
+            var champsSuivis = ['etablissement_precedent', 'moyenne_annuelle', 'formation_duree_mois', 'revenu_menage_annuel', 'mere_nom',
                 'mere_prenoms', 'pere_nom', 'pere_prenoms'
             ];
             form.addEventListener('input', function(e) {
@@ -2636,6 +2670,31 @@
             }
             champDate.addEventListener('input', majAge);
             champDate.addEventListener('change', majAge);
+
+            /* ----- Niveau du revenu : classé d'après le revenu par personne (même règle que Oev::niveauRevenuSelon) ----- */
+            var seuilPauvrete = {{ Oev::SEUIL_PAUVRETE_FCFA }};
+            var niveauxRevenu = @json(Oev::NIVEAUX);
+            var champRevenu = document.getElementById('revenu_menage_annuel');
+            var champTaille = document.getElementById('taille_menage');
+            var champNiveauRevenu = form.querySelector('[data-niveau-revenu]');
+
+            function majNiveauRevenu() {
+                var revenu = champRevenu.value.trim(),
+                    taille = Number(champTaille.value);
+                if (revenu === '' || !(taille >= 1)) {
+                    // Dossier saisi avant le revenu estimatif : son niveau est conservé tant qu'aucun revenu n'est saisi
+                    champNiveauRevenu.value = revenu === '' && champNiveauRevenu.dataset.ancien ?
+                        champNiveauRevenu.dataset.ancien + ' (saisi auparavant)' :
+                        revenu === '' ? '' : 'Indiquez le nombre de personnes du ménage';
+                    return;
+                }
+                var parPersonne = Math.round(Number(revenu) / taille);
+                var niveau = parPersonne < seuilPauvrete ? 'faible' : parPersonne <= 2 * seuilPauvrete ? 'moyen' : 'eleve';
+                champNiveauRevenu.value = niveauxRevenu[niveau] + ' — ' + parPersonne.toLocaleString('fr-FR') +
+                    ' FCFA / pers. / an' + (niveau === 'faible' ? ' (sous le seuil)' : '');
+            }
+            champRevenu.addEventListener('input', majNiveauRevenu);
+            champTaille.addEventListener('input', majNiveauRevenu);
 
             /* ----- Téléphone : 8 chiffres groupés par deux (l'indicatif +226 est affiché à part) ----- */
             [document.getElementById('contact_tuteur'), document.getElementById('gestionnaire_contact')].forEach(
@@ -3036,6 +3095,7 @@
             majCoherence();
             majStatut();
             majAge();
+            majNiveauRevenu();
             var initiale = Number(form.dataset.etapeInitiale) || 1;
             atteinte = @json($edition || $errors->any()) ? total : initiale;
             afficher(initiale, true);

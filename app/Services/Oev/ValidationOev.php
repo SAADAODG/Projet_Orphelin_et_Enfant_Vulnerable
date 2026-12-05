@@ -108,6 +108,8 @@ class ValidationOev
         'maladie_chronique' => 'maladie chronique',
         'source_revenu' => 'source de revenu',
         'niveau_revenu' => 'niveau de revenu',
+        'revenu_menage_annuel' => 'revenu annuel estimé du ménage',
+        'taille_menage' => 'nombre de personnes du ménage',
         'logement' => 'logement',
         'date_identification' => 'date d’identification',
         'identifie_par' => 'personne ou institution ayant identifié l’enfant',
@@ -151,6 +153,15 @@ class ValidationOev
         );
 
         $validated = MiseEnFormeOev::appliquer($validated, $c['sansActivite']);
+
+        // Niveau du revenu classé d'office d'après le revenu par personne (jamais saisi à la main avec un revenu)
+        $niveauCalcule = Oev::niveauRevenuSelon(
+            isset($validated['revenu_menage_annuel']) ? (int) $validated['revenu_menage_annuel'] : null,
+            isset($validated['taille_menage']) ? (int) $validated['taille_menage'] : null,
+        );
+        if ($niveauCalcule !== null) {
+            $validated['niveau_revenu'] = $niveauCalcule;
+        }
 
         return collect($validated)->except(array_keys(Oev::DOCUMENTS))->all();
     }
@@ -306,6 +317,10 @@ class ValidationOev
         return [
             // Ménage
             'source_revenu' => [...self::choix(Oev::SOURCES_REVENU), ReglesCoherenceOev::sourceRevenuCoherente($c['deuxParentsDecedes'])],
+            // Revenu estimatif du ménage : le niveau du revenu en est déduit (seuil de pauvreté par personne)
+            'revenu_menage_annuel' => ['nullable', 'integer', 'min:0', 'max:1000000000'],
+            'taille_menage' => ['nullable', 'required_with:revenu_menage_annuel', 'integer', 'min:1', 'max:100'],
+            // Ancienne saisie directe (dossiers sans revenu estimatif) ; remplacée par le calcul dès que le revenu est saisi
             'niveau_revenu' => self::choix(Oev::NIVEAUX),
             'logement' => self::choix(Oev::LOGEMENTS),
 
@@ -477,6 +492,7 @@ class ValidationOev
             'date_naissance.after' => $messageAge,
             'contact_tuteur.regex' => 'Le numéro de téléphone doit comporter 8 chiffres (ex : 70 12 34 56).',
             'gestionnaire_contact.regex' => 'Le téléphone du gestionnaire du cas doit comporter 8 chiffres (ex : 70 12 34 56).',
+            'taille_menage.required_with' => 'Indiquez le nombre de personnes du ménage : le revenu est comparé au seuil de pauvreté par personne.',
             'lieu_provenance.required' => 'Précisez le lieu de provenance (ville, pays) s’il n’est pas dans la liste.',
         ];
     }
