@@ -62,7 +62,7 @@ async function etape(nom, fn) {
     await page.goto(BASE + '/admin/parrainage/parrains/1');
     await capturer(page, 'dgfe-36-fiche-parrain-actions', {
       sansDefilement: true,
-      reperes: [{ sel: 'a:has-text("Modifier")', n: 1 }, { sel: 'a:has-text("Ses appuis")', n: 2 }, { sel: 'a[href*="/convention"]', n: 3 }, { sel: 'button[aria-label="Supprimer l’engagement"]', n: 4 }],
+      reperes: [{ sel: 'a:has-text("Modifier")', n: 1 }, { sel: 'a:has-text("Ses appuis")', n: 2 }, { sel: 'a[href*="/convention"]', n: 3 }, { sel: 'button[aria-label="Supprimer le protocole d’entente"]', n: 4 }],
     });
     await page.goto(BASE + '/admin/parrainage/parrains/1/edit');
     await capturer(page, 'dgfe-37-modifier-parrain', { sansDefilement: true, reperes: [{ sel: '#actif', n: 1 }] });

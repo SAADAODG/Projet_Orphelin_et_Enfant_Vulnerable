@@ -170,19 +170,22 @@ PNG, **5 Mo au plus par fichier** ; photo en JPG ou PNG, 2 Mo au plus ; 30 Mo au
 
 ![Étape 5 : pièces](captures/dp-07-etape5-pieces.jpg)
 
-**Seules les pièces qui s'appliquent à l'enfant sont demandées :**
+**Pièces du dossier initial (Annexe 2) : seules celles qui s'appliquent à l'enfant sont demandées.**
 
 | Pièce | Demandée… |
 |---|---|
-| Photo de l'enfant | toujours |
-| Rapport d'enquête sociale sur la famille | toujours |
-| Extrait d'acte de naissance ou jugement supplétif | si l'enfant en possède un |
+| Demande manuscrite timbrée du parent ou tuteur au DGFE | **facultative** |
 | Certificat de scolarité | si l'enfant est scolarisé |
+| CNIB du parent ou tuteur (copie légalisée) | si le tuteur en possède une |
+| Extrait d'acte de naissance ou jugement supplétif | si l'enfant en possède un |
 | Bulletin, diplôme ou attestation de succès | si l'enfant a fréquenté un établissement l'année précédente |
-| CNIB du parent ou tuteur | si le tuteur en possède une |
+| Photo d'identité de l'enfant | toujours |
+| Fiche des frais de scolarité fournie par l'établissement | si l'enfant est scolarisé |
+| Rapport d'enquête sociale sur la famille | toujours |
 
 Vous pouvez enregistrer le dossier sans toutes les pièces et le compléter plus tard ; il devra
-être **complet pour être soumis**.
+être **complet pour être soumis**. Le DR ne peut pas valider un dossier incomplet, et le niveau
+central ne peut pas l'intégrer : un dossier n'arrive au niveau central que complet.
 
 ### Étape 6 – Récapitulatif
 
@@ -281,12 +284,12 @@ demandez sa création à la DGFE.
 
 ![Fiche d'un parrain](captures/dp-20-fiche-parrain.jpg)
 
-2. Ajustez l'**année scolaire**, la **nature d'appui** (repère 1) et la zone. Les natures que le
-   parrain s'est engagé à financer sont signalées « proposée par le parrain ». Les OEV **déjà
-   appuyés pour cette nature cette année** sont exclus. Affinez
-   au besoin (sexe, statut, vulnérabilité, niveau d'étude, handicap, âge) : l'aperçu se met à
-   jour **automatiquement** à chaque filtre. Les enfants sont classés du besoin le plus urgent au
-   moins urgent (score de besoin).
+2. Pour chaque appui, choisissez l'**année scolaire**, la **nature d'appui** (repère 1), la zone
+   et le **nombre d'OEV à appuyer** (vide : tous ceux qui correspondent). Les OEV **déjà appuyés
+   pour cette nature cette année** sont exclus. Affinez au besoin (sexe, statut, vulnérabilité,
+   niveau d'étude, handicap, âge) : l'aperçu se met à jour **automatiquement** à chaque filtre.
+   Les enfants sont classés du besoin le plus urgent au moins urgent (score de besoin) ; avec un
+   nombre d'OEV, seuls les plus urgents sont retenus.
 3. Cochez les **données à extraire**. Par défaut, la liste est anonymisée (initiales, âge,
    profil) ; les données d'identité et du tuteur sont réservées au niveau central.
 4. Cochez **Enregistrer ces N OEV comme appuis** (repère 2) et, si vous le connaissez, le
@@ -339,8 +342,13 @@ Cliquez sur le bouton de la ligne pour ouvrir le formulaire :
    la liste des écoles de la commune de l'OEV ; s'il n'y figure pas, choisissez **Autre
    établissement** et saisissez son nom. Public ou privé est déduit de l'école choisie, qui est
    aussi reportée sur la fiche de l'OEV.
-3. **Nouveau parrainage ?** (repère 2) : recommandé ou non, avec une observation si utile.
-4. **Enregistrer** (repère 3).
+3. **Pièces de l'année** (suivi scolaire) : le **certificat de scolarité** de l'année prochaine
+   est **obligatoire** quand l'OEV continue l'école ; le **bulletin de fin d'année** et la **fiche
+   des frais de scolarité** sont facultatifs. Ces pièces sont rangées par année : elles
+   n'écrasent pas celles du dossier initial et se consultent depuis la fiche de l'OEV. La liste
+   indique « Pièces : x/3 » et signale un **certificat manquant**.
+4. **Nouveau parrainage ?** (repère 2) : recommandé ou non, avec une observation si utile.
+5. **Enregistrer** (repère 3).
 
 ![Formulaire de suivi](captures/dp-25-suivi-formulaire.jpg)
 
@@ -368,7 +376,7 @@ désactiver.
 
 - **Sessions** : consultation des sessions de parrainage et de la sélection des OEV de votre
   province (la sélection est faite par le niveau central).
-- **Parrains** : répertoire des parrains et de leurs engagements (tenu par le niveau central),
+- **Parrains** : répertoire des parrains et de leurs protocoles d'entente (tenu par le niveau central),
   liste d'OEV pour un parrain et appuis enregistrés (voir § 5).
 - **Pilotage** : budget, couverture, profil des OEV appuyés (âge, cycle, vulnérabilités),
   partenaires et résultats scolaires, pour votre province. Le tableau est filtrable par année

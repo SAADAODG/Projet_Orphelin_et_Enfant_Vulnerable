@@ -27,7 +27,7 @@ Le **responsable DGFE** dispose en plus de la consultation des comptes utilisate
 | Fonctionnalité | Menu | Section |
 |---|---|---|
 | Intégrer un ou plusieurs OEV, demander un complément, rejeter | Intégration des OEV | 1 |
-| Créer, modifier, désactiver ou supprimer un parrain ; gérer ses engagements et conventions | Parrains → Répertoire | 2 |
+| Créer, modifier, désactiver ou supprimer un parrain ; charger ses protocoles d'entente | Parrains → Répertoire | 2 |
 | Proposer une liste d'OEV à un parrain et l'enregistrer comme appuis ; consulter et modifier les appuis | Parrains → fiche du parrain, Appuis enregistrés | 2 |
 | Créer, modifier ou supprimer une session ; session de rattrapage | Sessions | 3.1 |
 | Répartir les quotas régionaux | Sessions → Quotas | 3.2 |
@@ -100,21 +100,25 @@ Menu **Parrains** → onglet **Répertoire des parrains**.
 
 ![Nouveau parrain](captures/dgfe-10-nouveau-parrain.jpg)
 
-### Enregistrer un engagement
+### Charger le protocole d'entente
 
-Sur la fiche du parrain, ajoutez ses **engagements** : date, durée, nombre d'OEV prévus, montant,
-**natures d'appui** couvertes (repère 1) et la **convention** signée (repère 2 : PDF, Word ou
-image, 5 Mo au plus).
+Sur la fiche du parrain, chargez son **protocole d'entente** signé (repère 2 : PDF, Word ou image,
+5 Mo au plus ; obligatoire), avec sa **date de signature** (repère 1) et sa **durée**. La fiche
+indique l'échéance et si le protocole est en cours ou échu. Les anciens « engagements » sont repris
+comme protocoles ; ceux sans document sont signalés « Document à charger ».
 
-![Engagement d'un parrain](captures/dgfe-11-engagement.jpg)
+Le nombre d'OEV, la nature d'appui et les critères ne se fixent plus dans le protocole : ils se
+choisissent **à chaque appui**, dans « Liste d'OEV pour ce parrain ».
+
+![Protocole d'entente d'un parrain](captures/dgfe-11-engagement.jpg)
 
 ![Fiche du parrain](captures/dgfe-12-fiche-parrain.jpg)
 
 ### Gérer un parrain
 
-La fiche d'un parrain présente sa **Marche à suivre** (fiche, engagement, liste d'OEV à lui
-proposer ; ce qui est fait est coché, chaque étape a son lien), ses coordonnées, ses appuis par
-année et ses engagements. Le répertoire rappelle aussi ces étapes.
+La fiche d'un parrain présente sa **Marche à suivre** (fiche, protocole d'entente, liste d'OEV à
+lui proposer ; ce qui est fait est coché, chaque étape a son lien), ses coordonnées, ses appuis par
+année et ses protocoles d'entente. Le répertoire rappelle aussi ces étapes.
 
 ![Fiche d'un parrain](captures/dgfe-36-fiche-parrain-actions.jpg)
 
@@ -122,8 +126,8 @@ année et ses engagements. Le répertoire rappelle aussi ces étapes.
 |---|---|
 | 1 | **Modifier** : coordonnées, type, et l'interrupteur **Parrain actif**. |
 | 2 | **Ses appuis** : liste des appuis enregistrés pour ce parrain. |
-| 3 | **Convention** : télécharger la convention jointe à l'engagement. |
-| 4 | **Supprimer l'engagement** (après confirmation). |
+| 3 | **Document** : ouvrir le protocole d'entente signé. |
+| 4 | **Supprimer le protocole** (après confirmation). |
 
 Un parrain qui cesse son soutien se **désactive** (interrupteur « Parrain actif », repère 1
 ci-dessous) : il n'est plus proposé pour de nouveaux appuis, mais son historique est conservé. Le
@@ -136,8 +140,8 @@ créée par erreur).
 
 Les appuis des parrains ne se saisissent plus un par un ni par import Excel : ils s'enregistrent
 avec la **liste d'OEV** remise au parrain. Sur sa fiche, cliquez sur **Liste d'OEV pour ce
-parrain**, choisissez l'année, la nature d'appui et la zone, cochez **Enregistrer ces N OEV comme
-appuis**, puis téléchargez la liste. La marche à suivre détaillée est dans le
+parrain**, choisissez l'année, la nature d'appui, la zone et le **nombre d'OEV** à appuyer (les
+plus urgents), cochez **Enregistrer ces N OEV comme appuis**, puis téléchargez la liste. La marche à suivre détaillée est dans le
 [guide du DP](01-guide-dp.md), § 5 ; le niveau central travaille sur tout le pays.
 
 Contrairement au DP, vous pouvez inclure les **données d'identité** des enfants (code, nom, date de

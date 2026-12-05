@@ -1,4 +1,4 @@
-// Phase 3a (DGFE) : parrain + engagement, session de parrainage + quotas, ouverture de la sélection.
+// Phase 3a (DGFE) : parrain + protocole d’entente, session de parrainage + quotas, ouverture de la sélection.
 const { navigateur, connecter, BASE } = require('./commun');
 const { capturer } = require('./capture');
 const { preparerPieces } = require('./fichiers');
@@ -26,16 +26,13 @@ const { preparerPieces } = require('./fichiers');
   if (!/parrains\/\d+/.test(page.url())) await page.click('a:has-text("Avenir des Enfants")');
   await page.waitForLoadState('networkidle');
 
-  // Engagement
+  // Protocole d'entente (ancien « engagement ») : date de signature, durée, document signé
   await page.click('[data-bs-target="#formEngagement"]');
   await page.locator('#formEngagement').waitFor({ state: 'visible' });
   await page.fill('#date_engagement', '2026-10-01');
   await page.fill('#duree_mois', '12');
-  await page.fill('#nombre_oev_prevu', '20');
-  await page.fill('#montant_prevu', '1500000');
   await page.locator('#convention').setInputFiles(pieces.convention);
-  await page.locator('#formEngagement input[name="natures_appui[]"]').first().check();
-  await capturer(page, 'dgfe-11-engagement', { zone: '#formEngagement', reperes: [{ sel: '#formEngagement input[name="natures_appui[]"]', n: 1 }, { sel: '#convention', n: 2 }] });
+  await capturer(page, 'dgfe-11-engagement', { zone: '#formEngagement', reperes: [{ sel: '#date_engagement', n: 1 }, { sel: '#convention', n: 2 }] });
   await Promise.all([page.waitForNavigation(), page.click('#formEngagement button[type=submit]')]);
   await capturer(page, 'dgfe-12-fiche-parrain', { sansDefilement: true });
 

@@ -125,7 +125,7 @@ apparaît dans le compteur **Complément demandé**. La fiche affiche la demande
 
 ![Paiements de la région](captures/dr-10-paiements-region.jpg)
 
-- **Parrains** : consultation du répertoire des parrains, de leurs engagements et des appuis
+- **Parrains** : consultation du répertoire des parrains, de leurs protocoles d'entente et des appuis
   enregistrés dans votre région ; liste d'OEV pour un parrain depuis sa fiche (voir le
   [guide du DP](01-guide-dp.md), § 5).
 - **Suivi des parrainés** : résultats de fin d'année et recommandations saisis par les DP de votre
