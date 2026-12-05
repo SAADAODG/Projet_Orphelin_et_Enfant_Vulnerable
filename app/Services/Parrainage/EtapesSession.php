@@ -1,0 +1,110 @@
+<?php
+
+namespace App\Services\Parrainage;
+
+use App\Http\Controllers\PaiementSessionController;
+use App\Models\BeneficiaireSession;
+use App\Models\SessionParrainage;
+use App\Models\User;
+use App\Support\Perimetre;
+use App\Support\Permissions;
+
+/**
+ * Marche à suivre d'une session de parrainage, de la création à la clôture : chaque étape est faite, en cours
+ * (la prochaine à réaliser) ou à venir, avec un lien vers l'écran où la réaliser selon le rôle de l'utilisateur.
+ * Les chiffres (établissements, RIB, paiements, suivis) sont ceux de la zone de l'utilisateur.
+ */
+final class EtapesSession
+{
+    public const FAITE = 'faite';
+    public const COURANTE = 'courante';
+    public const A_VENIR = 'a_venir';
+
+    public function __construct(private readonly PaiementsParrainage $paiements)
+    {
+    }
+
+    /**
+     * @return array<int, array{titre: string, texte: string, etat: string, lien: array{0: string, 1: string}|null}>
+     */
+    public function pour(SessionParrainage $session, User $utilisateur): array
+    {
+        $etat = $session->etat;
+        $gere = $utilisateur->can(Permissions::GERER_SESSIONS_PARRAINAGE);
+        $listeArretee = $etat !== SessionParrainage::ETAT_EN_COURS;
+        $enPaiement = in_array($etat, [SessionParrainage::ETAT_PAIEMENT, SessionParrainage::ETAT_CLOTUREE], true);
+        $zone = Perimetre::pour($utilisateur);
+
+        $t = $listeArretee ? $this->paiements->totaux($session, $zone) : null;
+        $aCompleter = $t ? (int) $t->sans_etablissement + (int) $t->rib_manquants : 0;
+        $etablissements = (int) ($t->nombre_etablissements ?? 0);
+        $payes = (int) ($t->etablissements_payes ?? 0);
+
+        $retenus = BeneficiaireSession::retenus()->where('session_parrainage_id', $session->id)->whereHas('oev', fn ($q) => $zone->appliquer($q));
+        $nbRetenus = (clone $retenus)->count();
+        $sansSuivi = $listeArretee ? (clone $retenus)->doesntHave('suivi')->count() : $nbRetenus;
+
+        $voirPaiement = PaiementSessionController::peutConsulter($utilisateur);
+        $completeListes = $utilisateur->canAny([Permissions::VALIDER_DOSSIERS, Permissions::CONSTITUER_DOSSIERS]);
+        $suivre = $utilisateur->can(Permissions::SUIVRE_PARRAINAGES);
+
+        $etapes = [
+            [
+                'titre' => 'Paramétrer la session',
+                'texte' => 'Enveloppe, plafond par bénéficiaire, type d’appui' . ($session->quotas_actifs ? ', quotas par région.' : '.'),
+                'fait' => true,
+                'lien' => $gere && $session->estModifiable() ? [route('parrainage.sessions.edit', $session), 'Modifier les paramètres'] : null,
+            ],
+            [
+                'titre' => 'Sélection des OEV et liste définitive',
+                'texte' => $listeArretee ? "Liste définitive arrêtée : {$nbRetenus} OEV retenus." : "{$nbRetenus} OEV retenus pour l’instant ; le niveau central arrête la liste définitive quand elle est complète.",
+                'fait' => $listeArretee,
+                'lien' => [route('parrainage.sessions.selection', $session), $gere && ! $listeArretee ? 'Sélectionner les OEV' : 'Voir la sélection'],
+            ],
+            [
+                'titre' => 'Compléter établissements et RIB',
+                'texte' => ! $listeArretee ? 'Après la validation de la liste : les DR complètent l’établissement des OEV et le RIB (ou le chèque trésor).'
+                    : ($aCompleter ? "{$aCompleter} point(s) à compléter (OEV sans établissement, établissements sans RIB)." : 'Établissements et RIB renseignés.'),
+                'fait' => $listeArretee && $aCompleter === 0,
+                'lien' => ! $listeArretee ? null : ($completeListes
+                    ? [route('parrainage.listes-validees', ['session' => $session->id]), 'Ouvrir les listes validées']
+                    : ($voirPaiement ? [route('parrainage.sessions.paiements', $session), 'Voir les établissements'] : null)),
+            ],
+            [
+                'titre' => 'Passer en paiement',
+                'texte' => 'Transmettre l’extraction de paiement aux services financiers (fichier Excel de l’onglet Paiement).',
+                'fait' => $enPaiement,
+                'lien' => $listeArretee && $voirPaiement ? [route('parrainage.sessions.paiements', $session), 'Ouvrir le paiement'] : null,
+            ],
+            [
+                'titre' => 'Enregistrer la réception des fonds',
+                'texte' => $etablissements ? "{$payes} / {$etablissements} établissement(s) ont reçu les fonds." : 'Établissement par établissement, ou toute une région.',
+                'fait' => $etablissements > 0 && $payes >= $etablissements,
+                'lien' => $listeArretee && $voirPaiement ? [route('parrainage.sessions.paiements', $session), 'Enregistrer les réceptions'] : null,
+            ],
+            [
+                'titre' => 'Renseigner le suivi de fin d’année',
+                'texte' => $listeArretee ? ($sansSuivi ? "{$sansSuivi} suivi(s) à renseigner (résultat, certificat de scolarité)." : 'Tous les suivis sont renseignés.')
+                    : 'Résultat de l’année et certificat de scolarité de chaque OEV parrainé.',
+                'fait' => $listeArretee && $nbRetenus > 0 && $sansSuivi === 0,
+                'lien' => $listeArretee ? [route('parrainage.suivis.index', ['annee' => $session->annee, 'session' => $session->id]), $suivre ? 'Renseigner les suivis' : 'Voir les suivis'] : null,
+            ],
+            [
+                'titre' => 'Clôturer la session',
+                'texte' => 'La session passe en lecture seule.',
+                'fait' => $etat === SessionParrainage::ETAT_CLOTUREE,
+                'lien' => $gere && $etat === SessionParrainage::ETAT_PAIEMENT ? [route('parrainage.sessions.show', $session), 'Clôturer (fiche de la session)'] : null,
+            ],
+        ];
+
+        // La prochaine étape : la première qui n'est pas faite
+        $courante = collect($etapes)->search(fn ($e) => ! $e['fait']);
+
+        return array_map(fn ($e, $i) => [
+            'titre' => $e['titre'],
+            'texte' => $e['texte'],
+            'etat' => $e['fait'] ? self::FAITE : ($i === $courante ? self::COURANTE : self::A_VENIR),
+            'lien' => $e['lien'],
+        ], $etapes, array_keys($etapes));
+    }
+}

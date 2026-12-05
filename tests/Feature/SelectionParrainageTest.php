@@ -395,6 +395,27 @@ class SelectionParrainageTest extends TestCase
         $this->assertDatabaseHas('beneficiaires_session', ['id' => $ligne->id]);
     }
 
+    public function test_la_marche_a_suivre_indique_la_prochaine_etape_de_la_session(): void
+    {
+        $session = $this->nouvelleSession();
+        $oev = $this->oev('KABORE');
+
+        // Session en cours : sélectionner les OEV, avec le bouton vers la sélection
+        $this->actingAs($this->central)->get(route('parrainage.sessions.show', $session))->assertOk()
+            ->assertSee('Prochaine étape : Sélection des OEV et liste définitive')->assertSee('Sélectionner les OEV')
+            ->assertSee('Étape 2 / 7')
+            ->assertSee('href="' . route('parrainage.sessions.selection', $session) . '"', false);
+
+        // Liste validée avec un OEV sans établissement : compléter établissements et RIB (lien vers les listes validées pour le DP)
+        $this->post(route('parrainage.sessions.selection.ajouter', $session), ['oev_ids' => [$oev->id]]);
+        $session->update(['etat' => SessionParrainage::ETAT_VALIDEE]);
+        $session->beneficiaires()->update(['etablissement_id' => null]);
+        $this->get(route('parrainage.sessions.show', $session))->assertOk()->assertSee('Prochaine étape : Compléter établissements et RIB');
+        $this->actingAs($this->dp)->get(route('parrainage.sessions.selection', $session))->assertOk()
+            ->assertSee('Prochaine étape : Compléter établissements et RIB')
+            ->assertSee('href="' . route('parrainage.listes-validees', ['session' => $session->id]) . '"', false);
+    }
+
     public function test_les_ecrans_s_affichent_et_le_dp_consulte_sans_modifier(): void
     {
         $session = $this->nouvelleSession();

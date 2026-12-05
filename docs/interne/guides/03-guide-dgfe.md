@@ -161,6 +161,12 @@ Une session est le parrainage de l'État pour **une année scolaire et un type d
 **En cours** → **Validée** (liste définitive arrêtée) → **Paiement en cours** → **Clôturée**
 (lecture seule).
 
+En haut de chaque onglet de la session, la **Marche à suivre** indique l'étape où en est la
+session (« Étape N / 7 »), la **prochaine étape** à réaliser et un bouton qui y mène directement.
+Le lien **Toutes les étapes** déplie les sept étapes : paramétrer la session, sélection et liste
+définitive, établissements et RIB, passage en paiement, réception des fonds, suivi de fin d'année,
+clôture. Ce qui est fait est coché.
+
 ### 3.1 Créer une session
 
 Menu **Sessions** → **Nouvelle session** :
