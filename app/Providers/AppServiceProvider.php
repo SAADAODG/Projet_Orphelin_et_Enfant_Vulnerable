@@ -83,8 +83,9 @@ class AppServiceProvider extends ServiceProvider
             $view->with('demandesDesactivation', $utilisateur?->can(Permissions::INTEGRER_OEV)
                 ? Oev::etat(Oev::ETAT_INTEGRE)->where('desactivation_etat', Oev::DESACTIVATION_DEMANDEE)->count()
                 : 0);
-            // Listes validées : OEV sans établissement et établissements sans RIB de la zone du DR, à compléter avant le paiement
-            $view->with('listesACompleter', $utilisateur?->can(Permissions::VALIDER_DOSSIERS) && $utilisateur->can(Permissions::VOIR_PARRAINAGE)
+            // Listes validées : OEV sans établissement et établissements sans RIB de la zone (région du DR, province du DP),
+            // à compléter avant le paiement ; la pastille diminue à mesure qu'ils sont renseignés
+            $view->with('listesACompleter', $utilisateur?->canAny([Permissions::VALIDER_DOSSIERS, Permissions::CONSTITUER_DOSSIERS]) && $utilisateur->can(Permissions::VOIR_PARRAINAGE)
                 ? \App\Http\Controllers\ListeValideeController::aCompleter($utilisateur)
                 : 0);
         });
