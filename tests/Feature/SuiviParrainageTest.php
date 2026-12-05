@@ -16,6 +16,8 @@ use App\Services\Parrainage\SourceSelection;
 use Database\Seeders\LocaliteSeeder;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class SuiviParrainageTest extends TestCase
@@ -37,6 +39,55 @@ class SuiviParrainageTest extends TestCase
         $this->central = User::factory()->create()->assignRole('agent DGFE');
         $this->dp = User::factory()->create(['region_id' => $this->region->id, 'province_id' => $this->region->provinces()->value('id')])->assignRole('DP');
         $this->dr = User::factory()->create(['region_id' => $this->region->id])->assignRole('DR');
+        Storage::fake('local');
+    }
+
+    /**
+     * Enregistrement d'un suivi : un OEV qui continue l'école doit avoir son certificat de scolarité ; il est joint
+     * d'office ici, sauf si le test fournit lui-même la clé « piece_certificat_scolarite » (même vide).
+     */
+    public function put($uri, array $data = [], array $headers = [])
+    {
+        if (str_contains($uri, '/suivis/') && ($data['orientation'] ?? null) === 'ecole' && ! array_key_exists('piece_certificat_scolarite', $data)) {
+            $data['piece_certificat_scolarite'] = UploadedFile::fake()->create('certificat.pdf', 50, 'application/pdf');
+        }
+
+        return parent::put($uri, $data, $headers);
+    }
+
+    public function test_les_pieces_annuelles_sont_jointes_au_suivi(): void
+    {
+        $session = $this->nouvelleSession();
+        $ligne = $this->retenu($session, 'ELEVE');
+        $formation = $this->retenu($session, 'APPRENTI', ['situation_scolaire' => 'non_scolarise', 'classe' => null, 'formation_professionnelle' => true, 'formation_etat' => 'en_cours'], null, SessionParrainage::TYPE_FORMATION);
+        $donnees = ['ligne_id' => $ligne->id, 'resultat' => 'admis', 'orientation' => 'ecole', 'prochains_frais' => '40 000', 'a_reconduire' => '1'];
+
+        // Continue l'école : certificat de scolarité obligatoire ; bulletin et fiche des frais facultatifs
+        $this->actingAs($this->dp)->put(route('parrainage.suivis.enregistrer', $ligne), $donnees + ['piece_certificat_scolarite' => null])
+            ->assertSessionHasErrors('piece_certificat_scolarite');
+        $this->put(route('parrainage.suivis.enregistrer', $ligne), $donnees + [
+            'piece_certificat_scolarite' => UploadedFile::fake()->create('certificat-2027.pdf', 50, 'application/pdf'),
+            'piece_bulletin' => UploadedFile::fake()->create('bulletin.pdf', 50, 'application/pdf'),
+        ])->assertSessionHasNoErrors();
+        $suivi = $ligne->suivi()->sole();
+        $this->assertEqualsCanonicalizing(['certificat_scolarite', 'bulletin'], $suivi->documents()->pluck('type')->all());
+
+        // Modification du suivi : le certificat déjà joint n'est pas redemandé
+        $this->put(route('parrainage.suivis.enregistrer', $ligne), $donnees + ['piece_certificat_scolarite' => null])->assertSessionHasNoErrors();
+        $this->assertSame(2, $suivi->documents()->count());
+
+        // Arrêt de l'école : pas de certificat exigé ; formation : pas de pièce annuelle demandée
+        $autre = $this->retenu($session, 'ARRET');
+        $this->put(route('parrainage.suivis.enregistrer', $autre), ['ligne_id' => $autre->id, 'resultat' => 'abandon', 'orientation' => 'arret', 'a_reconduire' => '0'])->assertSessionHasNoErrors();
+        $this->put(route('parrainage.suivis.enregistrer', $formation), ['ligne_id' => $formation->id, 'resultat' => 'abandon', 'a_reconduire' => '0'])->assertSessionHasNoErrors();
+
+        // Pièces consultables dans la zone (liste des suivis, fiche de l'OEV), pas en dehors
+        $certificat = $suivi->documents()->where('type', 'certificat_scolarite')->sole();
+        $this->get(route('parrainage.suivis.index'))->assertOk()->assertSee('Pièces : 2/3')->assertSee('Déjà joint : certificat-2027.pdf');
+        $this->get(route('oevs.show', $ligne->oev_id))->assertOk()->assertSee('Certificat de scolarité 2026-2027');
+        $this->get(route('parrainage.suivis.documents.show', $certificat))->assertOk();
+        $horsZone = User::factory()->create(['region_id' => $this->autreRegion->id, 'province_id' => $this->autreRegion->provinces()->value('id')])->assignRole('DP');
+        $this->actingAs($horsZone)->get(route('parrainage.suivis.documents.show', $certificat))->assertAccesRefuse();
     }
 
     private function nouvelleSession(array $surcharge = []): SessionParrainage

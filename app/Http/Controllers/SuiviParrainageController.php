@@ -8,6 +8,7 @@ use App\Models\Ecole;
 use App\Models\JournalActivite;
 use App\Models\Oev;
 use App\Models\SessionParrainage;
+use App\Models\SuiviDocument;
 use App\Models\SuiviParrainage;
 use App\Services\Parrainage\FicheApresSuivi;
 use App\Support\Montant;
@@ -15,8 +16,10 @@ use App\Support\Permissions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Suivi des parrainés : chaque OEV retenu sur la liste définitive d'une session reçoit un suivi de fin
@@ -68,7 +71,7 @@ class SuiviParrainageController extends Controller
             ->when($filtres['etat'] === 'a_renseigner', fn ($q) => $q->doesntHave('suivi'))
             ->when($filtres['etat'] === 'renseigne', fn ($q) => $q->has('suivi'))
             ->when($filtres['etat'] === 'reconduire', fn ($q) => $q->whereHas('suivi', fn ($q) => $q->where('a_reconduire', true)))
-            ->with(['oev.province', 'oev.commune', 'session', 'suivi.auteur'])
+            ->with(['oev.province', 'oev.commune', 'session', 'suivi.auteur', 'suivi.documents'])
             // Les suivis à renseigner d'abord
             ->orderByRaw('(select count(*) from suivis_parrainage s where s.beneficiaire_session_id = beneficiaires_session.id)')
             ->orderBy('id')
@@ -127,6 +130,7 @@ class SuiviParrainageController extends Controller
             // La fiche de l'OEV prend la scolarité ou la formation de l'année prochaine
             return [$suivi, $this->fiche->appliquer($suivi->setRelation('oev', $ligne->oev))];
         });
+        $this->enregistrerPieces($request, $suivi, $formation);
 
         JournalActivite::consigner('parrainage.suivi', $ligne->oev, "Suivi {$suivi->annee} de l’OEV {$ligne->oev->reference()} : {$suivi->libelleResultat()}", array_filter([
             'session' => $ligne->session_parrainage_id,
@@ -157,7 +161,46 @@ class SuiviParrainageController extends Controller
             'poursuitFormation' => $formation && $resultat === 'poursuit',
             // Classe de l'an prochain calculée ; saisie seulement si la classe suivie est inconnue
             'classeCalculee' => $formation ? null : SuiviParrainage::classeSuivante($classeSuivie, $resultat),
+            // Certificat de scolarité déjà joint à ce suivi (modification) : pas à renvoyer
+            'certificatJoint' => (bool) $existant?->documents()->where('type', SuiviParrainage::PIECE_OBLIGATOIRE)->exists(),
         ];
+    }
+
+    /** Pièces annuelles (suivi scolaire) : chaque fichier envoyé remplace la pièce du même type de ce suivi. */
+    private function enregistrerPieces(Request $request, SuiviParrainage $suivi, bool $formation): void
+    {
+        if ($formation) {
+            return;
+        }
+        foreach (array_keys(SuiviParrainage::PIECES) as $type) {
+            if (! $request->hasFile("piece_{$type}")) {
+                continue;
+            }
+            $fichier = $request->file("piece_{$type}");
+            $ancien = $suivi->documents()->where('type', $type)->value('chemin');
+            $suivi->documents()->updateOrCreate(['type' => $type], [
+                'chemin' => $fichier->store("suivis/{$suivi->id}", 'local'),
+                'nom_original' => $fichier->getClientOriginalName(),
+                'mime_type' => $fichier->getMimeType(),
+                'taille' => $fichier->getSize(),
+                'uploaded_by' => $request->user()->id,
+            ]);
+            if ($ancien) {
+                Storage::disk('local')->delete($ancien);
+            }
+        }
+    }
+
+    /** Pièce annuelle d'un suivi : consultable par ceux qui voient l'OEV (zone). */
+    public function document(SuiviDocument $document): StreamedResponse
+    {
+        $ligne = $document->suivi->beneficiaire;
+        $this->verifierZone($ligne, 'oev');
+        /** @var \Illuminate\Filesystem\FilesystemAdapter $disque */
+        $disque = Storage::disk('local');
+        abort_unless($disque->exists($document->chemin), 404);
+
+        return $disque->response($document->chemin, $document->nom_original);
     }
 
     private function reglesSuivi(Request $request, BeneficiaireSession $ligne, array $c): array
@@ -188,6 +231,12 @@ class SuiviParrainageController extends Controller
             'prochaine_duree' => ['nullable', Rule::requiredIf($c['versFormation']), 'integer', 'min:1', 'max:120'],
             'a_reconduire' => ['required', 'boolean'],
             'observation' => ['nullable', 'string', 'max:1000'],
+            // Pièces annuelles (suivi scolaire) : certificat de scolarité obligatoire si l'OEV continue l'école
+            ...collect(SuiviParrainage::PIECES)->mapWithKeys(fn ($libelle, $type) => ["piece_{$type}" => [
+                'nullable',
+                Rule::requiredIf($type === SuiviParrainage::PIECE_OBLIGATOIRE && $c['versEcole'] && ! $c['certificatJoint']),
+                'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120',
+            ]])->all(),
         ];
     }
 
@@ -208,6 +257,9 @@ class SuiviParrainageController extends Controller
             'prochaine_filiere.required' => 'Indiquez la formation professionnelle choisie (ex : Couture).',
             'prochaine_classe.required' => 'La classe actuelle n’est pas connue : indiquez la classe de l’année prochaine.',
             'a_reconduire.required' => 'Indiquez si l’OEV est recommandé pour un nouveau parrainage.',
+            'piece_certificat_scolarite.required' => 'Joignez le certificat de scolarité de l’année prochaine : l’OEV continue l’école.',
+            'mimes' => 'Les pièces doivent être des fichiers PDF, JPG ou PNG.',
+            'max.file' => 'Chaque pièce ne doit pas dépasser 5 Mo.',
         ];
     }
 

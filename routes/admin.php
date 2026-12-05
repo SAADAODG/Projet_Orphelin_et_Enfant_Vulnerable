@@ -208,6 +208,8 @@ Route::prefix('parrainage')->name('parrainage.')->group(function () {
         // Anciennes adresses (favoris) : vers la nouvelle page, filtres conservés
         Route::get('/pilotage/extractions', fn (\Illuminate\Http\Request $request) => redirect()->route('parrainage.liste-parrain', $request->query()));
         Route::get('/suivis', [SuiviParrainageController::class, 'index'])->name('suivis.index');
+        // Pièces annuelles jointes aux suivis (certificat de scolarité, bulletin, fiche des frais), dans la zone
+        Route::get('/suivis/documents/{document}', [SuiviParrainageController::class, 'document'])->name('suivis.documents.show');
         // Listes validées (DR, DP) : OEV retenus de la zone ; établissements et RIB à compléter avant le paiement (droits contrôlés dans le contrôleur)
         Route::get('/listes-validees', [ListeValideeController::class, 'index'])->name('listes-validees');
         Route::post('/listes-validees/{ligne}/etablissement', [ListeValideeController::class, 'etablissement'])->name('listes-validees.etablissement');

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Suivi de fin d'année d'un OEV parrainé (retenu sur la liste définitive d'une session) :
@@ -34,6 +35,18 @@ class SuiviParrainage extends Model
     public const COULEURS = ['admis' => 'success', 'poursuit' => 'success', 'achevee' => 'primary', 'redouble' => 'warning', 'abandon' => 'danger'];
 
     protected $table = 'suivis_parrainage';
+
+    /**
+     * Pièces annuelles d'un parrainé scolaire, jointes au suivi : le certificat de scolarité de l'année prochaine est
+     * obligatoire quand l'OEV continue l'école ; le bulletin et la fiche des frais sont facultatifs.
+     */
+    public const PIECES = [
+        'certificat_scolarite' => 'Certificat de scolarité',
+        'bulletin' => 'Bulletin de fin d’année',
+        'fiche_frais' => 'Fiche des frais de scolarité',
+    ];
+
+    public const PIECE_OBLIGATOIRE = 'certificat_scolarite';
 
     /**
      * L'année suivante, indépendamment du résultat : un enfant admis peut quitter l'école pour une formation
@@ -121,6 +134,17 @@ class SuiviParrainage extends Model
     public function oev(): BelongsTo
     {
         return $this->belongsTo(Oev::class);
+    }
+
+    public function documents(): HasMany
+    {
+        return $this->hasMany(SuiviDocument::class, 'suivi_parrainage_id');
+    }
+
+    /** Le certificat de scolarité est exigé : suivi scolaire d'un OEV qui continue l'école. */
+    public function certificatExige(): bool
+    {
+        return $this->type_appui !== SessionParrainage::TYPE_FORMATION && $this->orientation === self::ECOLE;
     }
 
     public function auteur(): BelongsTo

@@ -527,6 +527,10 @@
                       <span class="{{ $suivi->a_reconduire ? 'text-success' : 'text-muted' }}">{{ $suivi->a_reconduire ? 'recommandé pour un nouveau parrainage' : 'non recommandé' }}</span>
                     </span>
                     @if ($suivi->observation)<span class="d-block small text-muted fst-italic">{{ $suivi->observation }}</span>@endif
+                    {{-- Pièces annuelles jointes au suivi (certificat de scolarité, bulletin, fiche des frais) --}}
+                    @foreach ($suivi->documents as $pieceSuivi)
+                      <a class="d-block small" href="{{ route('parrainage.suivis.documents.show', $pieceSuivi) }}" target="_blank" rel="noopener"><i class="bi bi-paperclip" aria-hidden="true"></i> {{ $pieceSuivi->libelle() }} {{ $suivi->annee }}</a>
+                    @endforeach
                   @else
                     <span class="d-block small text-muted">Suivi de fin d’année à renseigner</span>
                   @endif

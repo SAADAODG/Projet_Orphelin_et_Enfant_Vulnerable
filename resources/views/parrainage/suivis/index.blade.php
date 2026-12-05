@@ -163,6 +163,12 @@
                       @if ($suivi->moyenne !== null)<span class="ms-1">{{ str_replace('.', ',', (string) (float) $suivi->moyenne) }}/{{ $bareme }}</span>@endif
                       @if ($suivi->insertion)<span class="ms-1">· {{ SuiviParrainage::INSERTIONS[$suivi->insertion] }}</span>@endif
                       @if ($suivi->libelleProchaineAnnee())<span class="d-block"><i class="bi bi-arrow-right-short" aria-hidden="true"></i>L’an prochain : <strong>{{ $suivi->libelleProchaineAnnee() }}</strong></span>@endif
+                      @unless ($formation)
+                        <span class="d-block">
+                          <i class="bi bi-paperclip" aria-hidden="true"></i> Pièces : {{ $suivi->documents->count() }}/{{ count(SuiviParrainage::PIECES) }}
+                          @if ($suivi->certificatExige() && ! $suivi->documents->contains('type', SuiviParrainage::PIECE_OBLIGATOIRE))<span class="badge text-bg-danger ms-1">Certificat manquant</span>@endif
+                        </span>
+                      @endunless
                       <span class="d-block {{ $suivi->a_reconduire ? 'text-success' : 'text-muted' }}">
                         <i class="bi {{ $suivi->a_reconduire ? 'bi-arrow-repeat' : 'bi-dash-circle' }}" aria-hidden="true"></i>
                         {{ $suivi->a_reconduire ? 'Recommandé pour un nouveau parrainage' : 'Non recommandé' }}
@@ -202,7 +208,7 @@
                         // Passage dans un autre cycle (CM2 → 6e…) : nouvel établissement, nouveaux frais
                         $changeCycle = $classeConnue && Oev::niveauDeLaClasse($classeSuperieure) !== Oev::niveauDeLaClasse($classeSuivie);
                       @endphp
-                      <form class="suivi-form" method="POST" action="{{ route('parrainage.suivis.enregistrer', $ligne) }}" data-suivi
+                      <form class="suivi-form" method="POST" action="{{ route('parrainage.suivis.enregistrer', $ligne) }}" data-suivi enctype="multipart/form-data"
                             data-classe-superieure="{{ $classes[$classeSuperieure] ?? '' }}" data-classe-actuelle="{{ $classes[$classeSuivie] ?? '' }}"
                             data-change-cycle="{{ $changeCycle ? '1' : '0' }}">
                         @csrf
@@ -337,6 +343,29 @@
                                 </select>
                               </div>
                             @endunless
+
+                            {{-- Pièces annuelles : certificat de scolarité obligatoire si l'OEV continue l'école ; bulletin et fiche des frais facultatifs --}}
+                            <div class="w-100" aria-hidden="true"></div>
+                            @foreach (SuiviParrainage::PIECES as $typePiece => $libellePiece)
+                              @php
+                                $piecesJointes = $suivi?->documents->keyBy('type') ?? collect();
+                                $obligatoire = $typePiece === SuiviParrainage::PIECE_OBLIGATOIRE;
+                                $jointe = $piecesJointes->get($typePiece);
+                                // Certificat : avec les champs « continue l'école » (affiché, et exigé s'il n'est pas déjà joint)
+                                $attributsBloc = $obligatoire ? 'data-champ-ecole' . ($orientation !== SuiviParrainage::ECOLE ? ' hidden' : '') : '';
+                                $exige = $obligatoire && ! $jointe;
+                              @endphp
+                              <div class="col-sm-6 col-xl-4" {!! $attributsBloc !!}>
+                                <label class="form-label" for="pi-{{ $ligne->id }}-{{ $typePiece }}">
+                                  {{ $libellePiece }}{{ $obligatoire ? ' de l’année prochaine' : '' }}
+                                  <span class="{{ $exige ? 'text-danger' : 'fw-normal' }}">{{ $exige ? '*' : '(facultatif)' }}</span>
+                                </label>
+                                <input class="form-control form-control-sm" id="pi-{{ $ligne->id }}-{{ $typePiece }}" name="piece_{{ $typePiece }}" type="file" accept=".pdf,.jpg,.jpeg,.png" {{ $exige ? 'data-requis' : '' }}>
+                                @if ($jointe)
+                                  <a class="small d-inline-block mt-1" href="{{ route('parrainage.suivis.documents.show', $jointe) }}" target="_blank" rel="noopener"><i class="bi bi-paperclip" aria-hidden="true"></i> Déjà joint : {{ $jointe->nom_original }}</a>
+                                @endif
+                              </div>
+                            @endforeach
                           @endif
                           <div class="col-12 col-xl-auto">
                             <span class="form-label d-block">Nouveau parrainage ? <span class="text-danger">*</span></span>

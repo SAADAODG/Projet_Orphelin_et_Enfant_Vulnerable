@@ -179,7 +179,7 @@ class OevController extends Controller implements HasMiddleware
             'oev' => $oev,
             'documents' => $oev->documents->keyBy('type'),
             // Parrainages de l'État (listes définitives) et leur suivi de fin d'année
-            'parrainages' => BeneficiaireSession::parraines()->where('oev_id', $oev->id)->with(['session', 'suivi'])->latest('id')->get(),
+            'parrainages' => BeneficiaireSession::parraines()->where('oev_id', $oev->id)->with(['session', 'suivi.documents'])->latest('id')->get(),
             // Parcours scolaire et professionnel année par année (reconstitué à partir des suivis)
             'cursus' => app(ParcoursScolaire::class)->pour($oev),
         ]);
