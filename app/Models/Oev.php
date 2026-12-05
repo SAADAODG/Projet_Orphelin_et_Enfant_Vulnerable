@@ -241,11 +241,17 @@ class Oev extends Model
         'ne_sait_pas' => 'Ne sait pas encore',
     ];
 
+    /** Types de handicap (codes anciens conservés : moteur, visuel, auditif, mental). */
     public const TYPES_HANDICAP = [
-        'auditif' => 'Déficience auditive',
-        'visuel' => 'Déficience visuelle',
-        'moteur' => 'Déficience motrice / mobilité',
-        'mental' => 'Handicap mental',
+        'moteur' => 'Personne handicapée motrice',
+        'visuel' => 'Personne handicapée visuelle',
+        'albinisme' => 'Personne atteinte d’albinisme',
+        'petite_taille' => 'Personne de petite taille',
+        'auditif' => 'Personne handicapée auditive',
+        'mental' => 'Personne handicapée psychosociale / mentale',
+        'intellectuel' => 'Personne handicapée intellectuelle',
+        'polyhandicap' => 'Polyhandicap / handicap multiple',
+        'autre' => 'Autres',
     ];
 
     public const SOURCES_REVENU = [
