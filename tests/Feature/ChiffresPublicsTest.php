@@ -8,6 +8,7 @@ use App\Support\ChiffresPublics;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class ChiffresPublicsTest extends TestCase
@@ -17,6 +18,8 @@ class ChiffresPublicsTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // Le seeder de démonstration écrit des pièces fictives : jamais dans le vrai dossier storage
+        Storage::fake('local');
         Cache::forget(ChiffresPublics::CLE_CACHE);
     }
 
