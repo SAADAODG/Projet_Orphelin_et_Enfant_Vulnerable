@@ -195,8 +195,7 @@ Vérifiez que le **total** ne dépasse pas l'enveloppe (repère 1), ajustez si b
 Onglet **Sélection des OEV** → **Rechercher et ajouter des OEV**. Les OEV sont présentés **du
 besoin le plus urgent au moins urgent**.
 
-1. **Filtrez** : localité (repère 1, régions entières ou certaines provinces), priorité du cas,
-   scolarité, sexe, âge, statut, vulnérabilité, handicap… Les filtres s'appliquent
+1. **Filtrez** : localité (repère 1, régions entières ou certaines provinces), scolarité, sexe, âge, statut, vulnérabilité, handicap… Les filtres s'appliquent
    automatiquement.
 
 ![Filtre par localité](captures/dgfe-16-filtre-localite.jpg)

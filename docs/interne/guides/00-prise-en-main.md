@@ -145,8 +145,7 @@ localité…).
    - **Parents, tuteur et ménage** : parents vivants, qui s'occupe de l'enfant, CNIB du tuteur,
      revenus, logement ;
    - **Scolarité et formation** : situation scolaire, niveau, classe, système éducatif,
-     établissement, appréciation, performances, formation professionnelle ;
-   - **Identification du cas** : qui a identifié l'enfant, niveau de priorité.
+     établissement, appréciation, performances, formation professionnelle.
 3. Cliquez sur **Appliquer les filtres** (repère 2). **Réinitialiser** efface tous les filtres.
 
 ![Critères de filtrage](captures/commun-12-extraction-criteres.jpg)

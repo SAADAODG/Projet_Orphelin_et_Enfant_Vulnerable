@@ -166,9 +166,9 @@ perdu de vue) doit être désactivé. Vous en faites la **demande**, souvent sur
 le niveau central la valide ou la refuse.
 
 1. Ouvrez la fiche de l'OEV (Liste des OEV).
-2. Cliquez sur **Demander la désactivation**, choisissez le **motif** (repère 1) et précisez-le
-   (repère 2 : date du décès, pièce reçue…). Les précisions sont obligatoires pour le motif
-   « Autre ».
+2. Cliquez sur **Demander la désactivation** et choisissez le **motif** (repère 1). Pour le motif
+   **Autre** seulement, un champ **Précisez le motif** s'affiche (repère 2) ; il est alors
+   obligatoire. Aucune pièce jointe n'est demandée.
 3. Cliquez sur **Envoyer la demande** et confirmez.
 
 ![Demande de désactivation](captures/dr-13-demande-desactivation.jpg)

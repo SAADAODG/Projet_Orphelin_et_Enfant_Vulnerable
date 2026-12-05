@@ -108,9 +108,13 @@ est prête à continuer de s'en occuper.
 
 ### Étape 3 – Situation et santé
 
-Conditions de vie, **situations de vulnérabilité**, santé (handicap, maladie chronique), situation
-du ménage, identification du cas (date, qui a identifié l'enfant, niveau de priorité) et
-gestionnaire du cas.
+Conditions de vie, **situations de vulnérabilité**, santé (handicap, maladie chronique) et
+situation du ménage.
+
+Pour un enfant en situation de handicap, cochez le ou les **types de handicap** : personne
+handicapée motrice, visuelle, auditive, psychosociale / mentale ou intellectuelle, personne
+atteinte d'albinisme, personne de petite taille, polyhandicap / handicap multiple, ou autres
+(précisez dans « Détails sur le handicap »).
 
 Les situations marquées d'une baguette ✨ (repère 1) sont **cochées automatiquement** d'après vos
 réponses précédentes : « Orphelin » quand un parent est décédé, « Handicap » quand l'enfant vit
@@ -130,7 +134,8 @@ an**) :
 | plus de 495 612 FCFA | Élevé |
 
 Exemple : 720 000 FCFA pour 5 personnes, soit 144 000 FCFA par personne : niveau **faible**.
-Ce niveau compte dans la priorité de l'enfant lors de la sélection pour un parrainage.
+Ce niveau compte dans le **score de besoin** de l'enfant, qui classe les OEV lors de la sélection
+pour un parrainage et dans les listes remises aux parrains.
 
 ### Étape 4 – Scolarité
 
@@ -154,6 +159,9 @@ recherche apparaît quand la liste est longue.
 
 > Les **frais de scolarité** et l'**établissement** (avec son RIB) sont indispensables au
 > paiement en cas de parrainage : un OEV sans établissement ne peut pas être payé.
+
+Pour une **formation professionnelle**, seuls l'état, la filière et la durée sont obligatoires ;
+le centre de formation (et s'il est public ou privé) est facultatif.
 
 ### Étape 5 – Pièces du dossier
 
@@ -276,8 +284,9 @@ demandez sa création à la DGFE.
 2. Ajustez l'**année scolaire**, la **nature d'appui** (repère 1) et la zone. Les natures que le
    parrain s'est engagé à financer sont signalées « proposée par le parrain ». Les OEV **déjà
    appuyés pour cette nature cette année** sont exclus. Affinez
-   au besoin (sexe, statut, vulnérabilité, priorité, niveau d'étude, handicap, âge), puis
-   **Actualiser l'aperçu** : les enfants sont classés par ordre de priorité.
+   au besoin (sexe, statut, vulnérabilité, niveau d'étude, handicap, âge), puis
+   **Actualiser l'aperçu** : les enfants sont classés du besoin le plus urgent au moins urgent
+   (score de besoin).
 3. Cochez les **données à extraire**. Par défaut, la liste est anonymisée (initiales, âge,
    profil) ; les données d'identité et du tuteur sont réservées au niveau central.
 4. Cochez **Enregistrer ces N OEV comme appuis** (repère 2) et, si vous le connaissez, le
@@ -326,7 +335,7 @@ Cliquez sur le bouton de la ligne pour ouvrir le formulaire :
    (pour un OEV en formation, les choix proposés concernent la formation). La moyenne est
    facultative.
 2. **L'année prochaine** : continue l'école (établissement, frais, classe), part en formation
-   professionnelle (filière, centre, durée, frais) ou arrête. L'**établissement** se choisit dans
+   professionnelle (filière, durée, frais ; le centre est facultatif) ou arrête. L'**établissement** se choisit dans
    la liste des écoles de la commune de l'OEV ; s'il n'y figure pas, choisissez **Autre
    établissement** et saisissez son nom. Public ou privé est déduit de l'école choisie, qui est
    aussi reportée sur la fiche de l'OEV.
@@ -347,7 +356,7 @@ l'établissement de l'année prochaine.
 
 Un OEV qui ne doit plus bénéficier d'aucune aide (décès, majorité, sortie de la vulnérabilité,
 perdu de vue) doit être désactivé. **Ce n'est plus le DP qui en fait la demande** : signalez la
-situation à votre **DR**, avec les justificatifs. Il transmet la demande au niveau central, qui
+situation à votre **DR**. Il transmet la demande au niveau central, qui
 la valide ou la refuse.
 
 L'onglet **OEV sortants** de la *Liste des OEV* vous permet de suivre ces enfants :

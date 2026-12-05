@@ -20,8 +20,9 @@ async function etape(nom, fn) {
     await page.waitForLoadState('networkidle');
     await page.click('[data-bs-target="#formDesactivation"]');
     await page.locator('#formDesactivation').waitFor({ state: 'visible' });
-    await page.selectOption('#desactivation_motif', 'perdu_de_vue');
-    await page.fill('#desactivation_commentaire', 'La famille a quitté la commune en octobre 2026 sans laisser d’adresse.');
+    // Motif « Autre » : seul motif pour lequel le champ de précision s'affiche
+    await page.selectOption('#desactivation_motif', 'autre');
+    await page.fill('#desactivation_commentaire', 'L’enfant a été adopté et a quitté le pays en octobre 2026.');
     await capturer(page, 'dr-13-demande-desactivation', { zone: '#formDesactivation', reperes: [{ sel: '#desactivation_motif', n: 1 }, { sel: '#desactivation_commentaire', n: 2 }] });
     await page.locator('#formDesactivation button[type=submit]').click();
     if (await page.locator('.swal2-confirm').isVisible({ timeout: 1500 }).catch(() => false)) await Promise.all([page.waitForNavigation(), page.click('.swal2-confirm')]);
