@@ -1,6 +1,6 @@
 # Guide du directeur provincial (DP)
 
-Profil : **DP** – direction provinciale. Version 1.1 – 4 décembre 2026
+Profil : **DP** – direction provinciale. Version 1.1 – 5 décembre 2026
 
 > Lisez d'abord la [prise en main](00-prise-en-main.md). Les captures utilisent des données
 > **fictives**.
@@ -33,7 +33,7 @@ Vous ne voyez que les dossiers et les OEV de **votre province**.
 | Fonctionnalité | Menu | Section |
 |---|---|---|
 | Suivre votre activité | Tableau de bord | 1 |
-| Constituer un dossier (6 étapes), joindre les pièces, enregistrer un brouillon | Constituer dossier enfant | 2 |
+| Constituer un dossier (6 étapes, enregistré à chaque étape), joindre les pièces, reprendre un brouillon | Constituer dossier enfant | 2 |
 | Soumettre un dossier au DR, supprimer un dossier en constitution | Constituer dossier enfant | 3 |
 | Corriger un dossier non conforme | Constituer dossier enfant | 4 |
 | Consulter les dossiers intégrés de votre province | Constituer dossier enfant → Dossiers intégrés | 4 bis |
@@ -58,7 +58,7 @@ Menu **Constituer dossier enfant**. L'onglet **Dossiers en cours** liste vos dos
 intégrés ; la barre de recherche (repère 2) retrouve un dossier par numéro, nom, tuteur ou
 localité.
 
-Cliquez sur **Nouveau dossier** (repère 1).
+Cliquez sur le bouton vert **Nouveau dossier** (repère 1).
 
 ![Dossiers en cours](captures/dp-01-dossiers-en-cours.jpg)
 
@@ -67,18 +67,21 @@ obligatoires ; les questions s'adaptent à vos réponses (par exemple, la date d
 demandée que si le parent est décédé). Le bouton **Suivant** vérifie l'étape avant de passer à la
 suivante.
 
-### Enregistrer un brouillon
+### Reprendre une saisie interrompue (brouillon)
 
-Vous n'avez pas toutes les informations sous la main ? Le bouton **Enregistrer le brouillon**, en
-bas de chaque étape, garde la saisie telle quelle, sans la vérifier. Ce n'est pas encore un
-dossier : il n'apparaît ni chez le DR ni dans les compteurs.
+Chaque clic sur **Suivant** enregistre votre saisie en arrière-plan : une notification
+« Étape N enregistrée » s'affiche en haut à droite. En cas de coupure (courant, connexion,
+fermeture du navigateur), vous ne perdez donc que l'étape en cours. Cette saisie est un
+brouillon, pas encore un dossier : elle n'apparaît ni chez le DR ni dans les compteurs.
+
+![Étape enregistrée par « Suivant »](captures/dp-19-etape-enregistree.jpg)
 
 > Les **pièces jointes ne sont pas conservées** dans un brouillon : joignez-les quand vous
 > reprenez la saisie.
 
 Vos brouillons sont listés en haut de *Constituer dossier enfant*, dans le bloc **Brouillons à
-terminer**, avec l'étape atteinte. **Reprendre** (repère 1) rouvre le formulaire à cette étape ;
-la corbeille supprime le brouillon. Quand vous enregistrez enfin le dossier, le brouillon
+terminer**, avec l'étape où reprendre. **Reprendre** (repère 1) rouvre le formulaire à cette
+étape ; la corbeille supprime le brouillon. Quand vous enregistrez enfin le dossier, le brouillon
 disparaît.
 
 ![Brouillons à terminer](captures/dp-18-brouillons.jpg)
@@ -114,6 +117,20 @@ réponses précédentes : « Orphelin » quand un parent est décédé, « Handi
 avec un handicap, « Problème de santé grave » quand il souffre d'une maladie.
 
 ![Étape 3 : situation de vulnérabilité](captures/dp-05-etape3-situation.jpg)
+
+**Revenu du ménage.** Saisissez le **revenu annuel estimé du ménage** (en FCFA) et le **nombre de
+personnes du ménage**. Le **niveau du revenu** est classé automatiquement d'après le revenu par
+personne, comparé au seuil national de pauvreté monétaire (**247 806 FCFA par personne et par
+an**) :
+
+| Revenu par personne et par an | Niveau du revenu |
+|---|---|
+| moins de 247 806 FCFA | Faible |
+| de 247 806 à 495 612 FCFA (deux fois le seuil) | Moyen |
+| plus de 495 612 FCFA | Élevé |
+
+Exemple : 720 000 FCFA pour 5 personnes, soit 144 000 FCFA par personne : niveau **faible**.
+Ce niveau compte dans la priorité de l'enfant lors de la sélection pour un parrainage.
 
 ### Étape 4 – Scolarité
 
@@ -357,6 +374,10 @@ pièces manquantes. Complétez-le d'abord.
 
 **Je dois corriger un dossier déjà soumis.** Ce n'est plus possible de votre côté : demandez au DR
 de le déclarer non conforme, avec le motif de la correction.
+
+**La coupure est arrivée en pleine saisie.** Ouvrez *Constituer dossier enfant* : votre saisie
+est dans **Brouillons à terminer**, jusqu'à la dernière étape validée par **Suivant**. Cliquez sur
+**Reprendre**.
 
 **J'ai perdu les pièces jointes en reprenant un brouillon.** C'est normal : un brouillon ne garde
 que la saisie. Joignez à nouveau les pièces à l'étape 5.

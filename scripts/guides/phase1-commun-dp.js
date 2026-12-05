@@ -4,7 +4,7 @@ const { capturer, confirmer } = require('./capture');
 const { completerEtape, etapeCourante, invalides } = require('./formulaire');
 const { preparerPieces } = require('./fichiers');
 const VALEURS = require('./valeurs-dossier');
-// « Enregistrer le dossier » : ni « Enregistrer et soumettre », ni « Enregistrer le brouillon » (aussi de type submit)
+// « Enregistrer le dossier », pas « Enregistrer et soumettre au DR » (aussi de type submit)
 const ENREGISTRER = '#oevWizard [data-enregistrer] button[type=submit]:not([data-avec-soumission])';
 
 async function etapeSuivante(page, valeurs) {

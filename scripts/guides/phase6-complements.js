@@ -2,6 +2,8 @@
 // fiche parrain, paiements par région, filtres des plaintes, paramètres du site public, référentiels).
 const { navigateur, connecter, BASE } = require('./commun');
 const { capturer } = require('./capture');
+const { completerEtape } = require('./formulaire');
+const VALEURS = require('./valeurs-dossier');
 
 const VP = { viewport: { width: 1280, height: 800 } };
 const echecs = [];
@@ -43,11 +45,12 @@ async function etape(nom, fn) {
     await capturer(page, 'dp-17-dossiers-integres', { sansDefilement: true, reperes: [{ sel: 'a:has-text("Dossiers intégrés")', n: 1 }] });
   });
   await etape('brouillon', async () => {
-    // Saisie partielle enregistrée comme brouillon, puis listée dans « Brouillons à terminer »
+    // « Suivant » enregistre l'étape en arrière-plan (notification), puis la saisie est listée dans « Brouillons à terminer »
     await page.goto(BASE + '/admin/oevs/create');
-    await page.fill('#nom', 'COMPAORE');
-    await page.fill('#prenom', 'Aminata');
-    await Promise.all([page.waitForNavigation(), page.click('[data-brouillon]')]);
+    await completerEtape(page, { ...VALEURS.salimata, nom: 'COMPAORE', prenom: 'Aminata' });
+    await page.click('[data-suivant]');
+    await page.locator('.swal2-toast').waitFor();
+    await capturer(page, 'dp-19-etape-enregistree', { sansDefilement: true, reperes: [{ sel: '.swal2-toast', n: 1 }, { sel: '[data-suivant]', n: 2 }] });
     await page.goto(BASE + '/admin/oevs');
     await capturer(page, 'dp-18-brouillons', { zone: 'section[aria-labelledby="titre-brouillons"]', reperes: [{ sel: 'a:has-text("Reprendre")', n: 1 }] });
   });

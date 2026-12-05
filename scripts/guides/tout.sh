@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
 # Régénère toutes les captures des guides utilisateur (docs/interne/guides/captures).
-# Prérequis : serveur de démonstration sur une base JETABLE (jamais la base réelle), par exemple :
-#   DB_DATABASE=oev_guide php artisan serve --port=8077
-# et « npm install playwright » dans ce dossier. Voir README.md.
+# Prérequis : serveur de démonstration sur une base JETABLE (nom finissant par _perf, jamais la base réelle),
+# lancé avec « php -S » depuis public/ (PAS « php artisan serve », qui relit .env et viserait la base de
+# développement), et « npm install playwright » dans ce dossier. Voir README.md.
 set -e
 ICI="$(cd "$(dirname "$0")" && pwd)"
 RACINE="$(cd "$ICI/../.." && pwd)"
-BASE_GUIDE="${BASE_GUIDE:-oev_guide}"
-if [ "$BASE_GUIDE" = "oev" ]; then echo "Refusé : la base « oev » n'est pas une base jetable." >&2; exit 1; fi
+BASE_GUIDE="${BASE_GUIDE:-oev_guide_perf}"
+case "$BASE_GUIDE" in
+  *_perf|*_perf.sqlite) ;;
+  *) echo "Refusé : « $BASE_GUIDE » n'est pas une base jetable (nom finissant par _perf)." >&2; exit 1 ;;
+esac
 (cd "$RACINE" && DB_DATABASE="$BASE_GUIDE" php artisan migrate:fresh --seed --force >/dev/null && echo "Base $BASE_GUIDE réinitialisée")
 rm -f "$RACINE"/docs/interne/guides/captures/*.jpg
 cd "$ICI"
