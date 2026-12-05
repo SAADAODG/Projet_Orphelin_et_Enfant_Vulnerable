@@ -32,7 +32,7 @@ html[data-theme="dark"] {
 .oev-onglet.is-active { color: #fff; background: var(--admin-primary); box-shadow: 0 6px 14px color-mix(in srgb, var(--admin-primary) 30%, transparent); }
 /* « Nouveau dossier » : action principale, mise en relief (bouton vert plein, séparé des onglets) */
 .oev-onglet--action {
-  color: #fff; background: var(--admin-success); margin-left: .5rem; font-size: .95rem;
+  color: #fff; background: var(--admin-success); font-size: .95rem; padding-block: .7rem;
   box-shadow: 0 6px 14px color-mix(in srgb, var(--admin-success) 35%, transparent);
 }
 .oev-onglet--action i { font-size: 1.1rem; }
