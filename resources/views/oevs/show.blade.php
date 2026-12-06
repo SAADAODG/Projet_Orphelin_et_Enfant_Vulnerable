@@ -358,7 +358,7 @@
               {!! $infoSi('Type de handicap', implode(', ', $oev->libelles('types_handicap', Oev::TYPES_HANDICAP))) !!}
               {!! $infoSi('Précision du handicap', $oev->nature_handicap) !!}
             @endif
-            {!! $infoSi('Maladie', $oev->maladie_chronique === null ? null : ($oev->maladie_chronique ? ($oev->maladie_nom ?: 'Oui') : 'Non')) !!}
+            {!! $infoSi('Maladie', $oev->maladie_chronique === null ? null : ($oev->maladie_chronique ? ($oev->maladieLibelle() ?: 'Oui') : 'Non')) !!}
             @if ($oev->maladie_chronique)
               {!! $infoSi('Suivi clinique', $ouiNon($oev->suivi_clinique)) !!}
             @endif

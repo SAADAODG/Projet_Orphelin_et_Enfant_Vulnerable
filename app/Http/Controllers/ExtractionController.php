@@ -392,7 +392,7 @@ class ExtractionController extends Controller
     /** Nom de la maladie s'il est connu, sinon Oui / Non. */
     private static function maladie(Oev $o): string
     {
-        return $o->maladie_chronique && $o->maladie_nom ? $o->maladie_nom : self::ouiNon($o->maladie_chronique);
+        return $o->maladieLibelle() ?? self::ouiNon($o->maladie_chronique);
     }
 
     /** « 12,5 / 20 » : barème selon la classe de l'année précédente. */

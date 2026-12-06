@@ -41,7 +41,7 @@ class OevDemoSeeder extends Seeder
         'Idrissa', 'Inoussa', 'Arouna', 'Salif', 'Yacouba', 'Ibrahim', 'Rodrigue', 'Wendkouni', 'Christian', 'Franck',
     ];
     private const FILIERES = ['Couture', 'Mécanique auto', 'Menuiserie', 'Coiffure', 'Électricité bâtiment', 'Maçonnerie', 'Soudure', 'Restauration'];
-    private const MALADIES = ['Drépanocytose', 'Asthme', 'VIH', 'Épilepsie', 'Diabète'];
+    private const MALADIES = ['drepanocytose', 'asthme', 'vih', 'epilepsie', 'diabete'];
 
     /** Champs de scolarité et de formation, vides par défaut. */
     private const SCOLARITE_VIDE = [

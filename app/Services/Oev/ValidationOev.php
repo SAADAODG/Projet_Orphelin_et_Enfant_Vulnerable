@@ -81,7 +81,8 @@ class ValidationOev
         'tuteur_pret_continuer' => 'disponibilité du tuteur',
         'tuteur_raison_arret' => 'raison pour laquelle le tuteur ne peut pas continuer',
         'numero_acte_naissance' => 'numéro de l’acte de naissance',
-        'maladie_nom' => 'nom de la maladie',
+        'maladie_nom' => 'maladie',
+        'maladie_precision' => 'précision sur la maladie',
         'suivi_clinique' => 'suivi clinique',
         'classe_precedente' => 'classe de l’année précédente',
         'performance_scolaire' => 'performances scolaires',
@@ -324,7 +325,9 @@ class ValidationOev
             // Précision demandée pour le type « Autres » seulement
             'nature_handicap' => ['nullable', Rule::requiredIf($request->input('handicap') === '1' && in_array('autre', (array) $request->input('types_handicap'), true)), 'string', 'max:255'],
             'maladie_chronique' => ['nullable', 'boolean'],
-            'maladie_nom' => ['nullable', 'required_if:maladie_chronique,1', 'string', 'max:150'],
+            // Maladie choisie dans la liste paramétrable (Paramètres > Maladies) ; « Autre » : maladie à préciser
+            'maladie_nom' => ['nullable', 'required_if:maladie_chronique,1', Rule::in(array_keys(Oev::maladies(true)))],
+            'maladie_precision' => ['nullable', Rule::requiredIf($request->input('maladie_chronique') === '1' && $request->input('maladie_nom') === 'autre'), 'string', 'max:150'],
             'suivi_clinique' => ['nullable', 'required_if:maladie_chronique,1', 'boolean'],
         ];
     }
@@ -490,6 +493,8 @@ class ValidationOev
             'tuteur_pret_continuer.required' => 'Indiquez si le parent ou tuteur est prêt à continuer à s’occuper de l’enfant.',
             'tuteur_raison_arret.required_if' => 'Indiquez pourquoi le parent ou tuteur ne peut pas continuer à s’occuper de l’enfant.',
             'maladie_nom.required_if' => 'Indiquez le nom de la maladie.',
+            'maladie_nom.in' => 'Choisissez une maladie de la liste.',
+            'maladie_precision.required' => 'Précisez la maladie.',
             'suivi_clinique.required_if' => 'Indiquez si l’enfant bénéficie d’un suivi clinique.',
             'classe_precedente.required' => 'Indiquez la classe de l’année précédente (elle détermine si la moyenne est sur 10 ou sur 20).',
             'performance_scolaire.required' => 'Indiquez les performances scolaires de l’enfant.',
