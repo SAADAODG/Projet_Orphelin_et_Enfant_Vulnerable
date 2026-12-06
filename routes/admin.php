@@ -195,6 +195,8 @@ Route::prefix('parrainage')->name('parrainage.')->group(function () {
     // Appuis des parrains : la DGFE seule prépare les listes d'OEV des parrains, enregistre et corrige les appuis
     Route::middleware(['can:' . Permissions::ENREGISTRER_APPUIS, 'can:' . Permissions::GERER_PARRAINS])->group(function () {
         Route::get('/appuis/{appui}/edit', [AppuiPartenaireController::class, 'edit'])->name('appuis.edit');
+        // Appui constaté « Non reçu » : parrain relancé
+        Route::post('/appuis/{appui}/relance', [AppuiPartenaireController::class, 'relance'])->name('appuis.relance');
         Route::put('/appuis/{appui}', [AppuiPartenaireController::class, 'update'])->name('appuis.update');
         // Parrains > « Liste d'OEV pour un parrain » (anciennement dans Pilotage > Extractions)
         Route::get('/parrains-liste-oev', [PilotageParrainageController::class, 'extractions'])->name('liste-parrain');

@@ -30,7 +30,7 @@ class AppuiPartenaireController extends Controller
     use CloisonneParZone;
 
     /** Filtre du suivi : appuis sans constat, ou d'un constat donné. */
-    public const FILTRES_CONSTAT = ['a_verifier' => 'À vérifier'] + AppuiPartenaire::CONSTATS;
+    public const FILTRES_CONSTAT = ['a_verifier' => 'À vérifier'] + AppuiPartenaire::CONSTATS + ['a_relancer' => 'Non reçus à relancer'];
 
     public function __construct(private readonly ParrainageService $parrainage)
     {
@@ -51,13 +51,29 @@ class AppuiPartenaireController extends Controller
             'constat_observation.required_unless' => 'Expliquez ce qui n’a pas été reçu.',
         ]);
 
-        // Sans observation, l'ancienne est effacée (elle décrivait le constat précédent)
-        $appui->update($donnees + ['constat_observation' => null, 'constate_par' => $request->user()->id]);
+        // Sans observation, l'ancienne est effacée (elle décrivait le constat précédent) ; un nouveau constat
+        // « Non reçu » attend une nouvelle relance de la DGFE
+        $appui->update($donnees + ['constat_observation' => null, 'constate_par' => $request->user()->id, 'relance_le' => null, 'relance_par' => null]);
         $this->tracer('appui_partenaire.constat', $appui, 'Constat « ' . AppuiPartenaire::CONSTATS[$donnees['constat']] . ' »', [
             'constat' => $donnees['constat'], 'constate_le' => $donnees['constate_le'],
         ]);
 
         return back()->with('success', "Constat enregistré pour {$appui->oev->nomComplet()} : " . mb_strtolower(AppuiPartenaire::CONSTATS[$donnees['constat']]) . '.');
+    }
+
+    /**
+     * Appui constaté « Non reçu » : la DGFE indique qu'elle a relancé le parrain (l'appui quitte la pastille du menu).
+     * Tracé dans le journal.
+     */
+    public function relance(Request $request, AppuiPartenaire $appui): RedirectResponse
+    {
+        $this->verifierAcces($appui);
+        abort_unless($appui->constat === AppuiPartenaire::NON_RECU, 422, 'Seul un appui constaté « Non reçu » se relance.');
+
+        $appui->update(['relance_le' => now()->toDateString(), 'relance_par' => $request->user()->id]);
+        $this->tracer('appui_partenaire.relance', $appui, 'Parrain relancé après un constat « Non reçu »');
+
+        return back()->with('success', "Relance de {$appui->parrain->nom} enregistrée pour {$appui->oev->nomComplet()}.");
     }
 
     public function index(Request $request): View
@@ -83,9 +99,10 @@ class AppuiPartenaireController extends Controller
         $parConstat = $base()->toBase()->selectRaw('constat, count(*) as total')->groupBy('constat')->pluck('total', 'constat');
 
         $appuis = $base()
-            ->with(['oev.commune', 'parrain', 'nature', 'constatePar'])
+            ->with(['oev.commune', 'parrain', 'nature', 'constatePar', 'relancePar'])
             ->when($filtres['constat'] === 'a_verifier', fn ($q) => $q->whereNull('constat'))
-            ->when($filtres['constat'] && $filtres['constat'] !== 'a_verifier', fn ($q) => $q->where('constat', $filtres['constat']))
+            ->when($filtres['constat'] === 'a_relancer', fn ($q) => $q->aRelancer())
+            ->when($filtres['constat'] && ! in_array($filtres['constat'], ['a_verifier', 'a_relancer'], true), fn ($q) => $q->where('constat', $filtres['constat']))
             // Les appuis à vérifier d'abord
             ->orderByRaw('case when constat is null then 0 else 1 end')
             ->latest()

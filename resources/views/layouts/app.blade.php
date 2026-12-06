@@ -149,13 +149,16 @@
           {{-- DR / DP : les appuis ont leur propre entrée (suivi de la remise aux enfants) --}}
           @php($suitAppuis = auth()->user()->can(App\Support\Permissions::CONSTATER_APPUIS))
           @php($ecranParrains = request()->routeIs('parrainage.parrains.*', 'parrainage.liste-parrain*') || (! $suitAppuis && request()->routeIs('parrainage.appuis.*')))
-          <a class="nav-link {{ $ecranParrains ? 'active' : '' }}" href="{{ route('parrainage.parrains.index') }}" @if ($ecranParrains) aria-current="page" @endif>
-            <span class="nav-icon"><i class="bi bi-people" aria-hidden="true"></i></span>
+          {{-- DGFE : appuis non reçus à relancer (pastille rouge) ; le lien mène à leur liste --}}
+          @php($pastilleRelance = $appuisARelancer ? '<span class="notif-dot" title="Appuis non reçus : parrains à relancer" aria-label="' . $appuisARelancer . ' appui(s) non reçu(s) à relancer">' . ($appuisARelancer > 99 ? '99+' : $appuisARelancer) . '</span>' : '')
+          @php($lienRelance = route('parrainage.appuis.index', ['constat' => 'a_relancer']))
+          <a class="nav-link {{ $ecranParrains ? 'active' : '' }}" href="{{ $appuisARelancer && ! $suitAppuis ? $lienRelance : route('parrainage.parrains.index') }}" @if ($ecranParrains) aria-current="page" @endif>
+            <span class="nav-icon position-relative"><i class="bi bi-people" aria-hidden="true"></i>@unless ($suitAppuis){!! $pastilleRelance !!}@endunless</span>
             <span class="nav-text">Parrains</span>
           </a>
           @if ($suitAppuis)
-          <a class="nav-link {{ request()->routeIs('parrainage.appuis.*') ? 'active' : '' }}" href="{{ route('parrainage.appuis.index') }}" @if (request()->routeIs('parrainage.appuis.*')) aria-current="page" @endif>
-            <span class="nav-icon"><i class="bi bi-clipboard2-check" aria-hidden="true"></i></span>
+          <a class="nav-link {{ request()->routeIs('parrainage.appuis.*') ? 'active' : '' }}" href="{{ $appuisARelancer ? $lienRelance : route('parrainage.appuis.index') }}" @if (request()->routeIs('parrainage.appuis.*')) aria-current="page" @endif>
+            <span class="nav-icon position-relative"><i class="bi bi-clipboard2-check" aria-hidden="true"></i>{!! $pastilleRelance !!}</span>
             <span class="nav-text">Suivi des appuis</span>
           </a>
           @endif

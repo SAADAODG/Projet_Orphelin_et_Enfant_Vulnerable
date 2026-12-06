@@ -92,6 +92,10 @@ class AppServiceProvider extends ServiceProvider
             $view->with('demandesDesactivation', $utilisateur?->can(Permissions::INTEGRER_OEV)
                 ? Oev::etat(Oev::ETAT_INTEGRE)->where('desactivation_etat', Oev::DESACTIVATION_DEMANDEE)->count()
                 : 0);
+            // Appuis constatés « Non reçu » que la DGFE n'a pas encore relancés auprès du parrain (pastille rouge)
+            $view->with('appuisARelancer', $utilisateur?->can(Permissions::ENREGISTRER_APPUIS) && $utilisateur->can(Permissions::GERER_PARRAINS)
+                ? \App\Models\AppuiPartenaire::aRelancer()->count()
+                : 0);
             // Listes validées : OEV sans établissement et établissements sans RIB de la zone (région du DR, province du DP),
             // à compléter avant le paiement ; la pastille diminue à mesure qu'ils sont renseignés
             $view->with('listesACompleter', $utilisateur?->canAny([Permissions::VALIDER_DOSSIERS, Permissions::CONSTITUER_DOSSIERS]) && $utilisateur->can(Permissions::VOIR_PARRAINAGE)

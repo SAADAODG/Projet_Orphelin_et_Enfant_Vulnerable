@@ -389,5 +389,6 @@ est dans **Brouillons à terminer**, jusqu'à la dernière étape validée par *
 que la saisie. Joignez à nouveau les pièces à l'étape 5.
 
 **Un enfant n'a pas reçu l'appui annoncé par un parrain.** Enregistrez le constat **Non reçu**
-avec une observation (ce qui manque, ce que dit la famille ou l'école). La DGFE le voit dans la
-liste des appuis et relance le parrain.
+avec une observation (ce qui manque, ce que dit la famille ou l'école). La DGFE est prévenue (pastille
+rouge sur son menu) et relance le parrain. L'appui ne compte plus : l'enfant peut de nouveau être
+proposé pour cette nature cette année, à un autre parrain ou dans une session de l'État.

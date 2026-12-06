@@ -242,6 +242,42 @@ class ParrainTest extends TestCase
         $this->assertSame(AppuiPartenaire::NON_RECU, $lointain->refresh()->constat);
     }
 
+    public function test_un_appui_non_recu_libere_l_enfant_et_la_dgfe_relance_le_parrain(): void
+    {
+        $service = $this->app->make(ParrainageService::class);
+        $oev = $this->oev($this->ouagadougou);
+        $appui = $this->appui($oev, 'scolaire');
+        $this->assertTrue($service->estDejaAppuye($oev->id, '2026-2027', 'scolaire'));
+
+        // Le DP constate « Non reçu » : l'enfant n'est plus compté comme appuyé (autre parrain, État), pas de doublon
+        $this->actingAs($this->dp)->post(route('parrainage.appuis.constat', $appui), [
+            'constat' => AppuiPartenaire::NON_RECU, 'constate_le' => now()->toDateString(), 'constat_observation' => 'Kit jamais livré',
+        ])->assertSessionHasNoErrors();
+        $this->assertFalse($service->estDejaAppuye($oev->id, '2026-2027', 'scolaire'));
+        $this->assertSame([], $service->getOevAppuyesParPartenaire('2026-2027', 'scolaire'));
+        $this->assertSame([], $service->doublonsAppui($oev->id, '2026-2027', $this->nature('scolaire')));
+
+        // Pastille rouge de la DGFE sur « Parrains », qui mène aux appuis à relancer ; le DP ne relance pas
+        $this->actingAs($this->dp)->post(route('parrainage.appuis.relance', $appui))->assertAccesRefuse();
+        $this->actingAs($this->central)->get(route('dashboard'))->assertOk()
+            ->assertSee('1 appui(s) non reçu(s) à relancer')
+            ->assertSee(route('parrainage.appuis.index', ['constat' => 'a_relancer']), false);
+        $this->get(route('parrainage.appuis.index', ['constat' => 'a_relancer']))->assertOk()
+            ->assertSee('Non reçus à relancer')->assertSee('Parrain à relancer')->assertSee('Parrain relancé');
+
+        $this->post(route('parrainage.appuis.relance', $appui))->assertSessionHasNoErrors();
+        $this->assertSame($this->central->id, $appui->refresh()->relance_par);
+        $this->assertTrue(JournalActivite::de($appui)->where('action', 'appui_partenaire.relance')->exists());
+        $this->get(route('dashboard'))->assertDontSee('non reçu(s) à relancer');
+
+        // Nouveau constat : la relance est remise à zéro ; « Reçu » : l'enfant compte de nouveau comme appuyé
+        $this->actingAs($this->dp)->post(route('parrainage.appuis.constat', $appui), ['constat' => AppuiPartenaire::RECU, 'constate_le' => now()->toDateString()]);
+        $this->assertNull($appui->refresh()->relance_le);
+        $this->assertTrue($service->estDejaAppuye($oev->id, '2026-2027', 'scolaire'));
+        $this->actingAs($this->central)->post(route('parrainage.appuis.relance', $appui))->assertRedirect();
+        $this->assertNull($appui->refresh()->relance_le);
+    }
+
     public function test_rg01_un_deuxieme_appui_de_meme_nature_exige_une_confirmation_avec_motif(): void
     {
         $oev = $this->oev($this->ouagadougou);

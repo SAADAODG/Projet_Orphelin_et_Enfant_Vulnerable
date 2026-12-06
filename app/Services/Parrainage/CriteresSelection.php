@@ -124,7 +124,7 @@ final class CriteresSelection
 
         // RG-07 : OEV déjà appuyés par un partenaire pour la même nature et la même année
         if ($session->exclure_deja_appuyes) {
-            $requete->whereNotIn('oevs.id', AppuiPartenaire::where('annee', $session->annee)
+            $requete->whereNotIn('oevs.id', AppuiPartenaire::effectifs()->where('annee', $session->annee)
                 ->whereIn('nature_appui_id', NatureAppui::whereIn('code', $natures)->select('id'))
                 ->select('oev_id'));
         }

@@ -101,7 +101,7 @@ class SelectionParrainage
             ->get()
             ->keyBy('oev_id');
         $appuyes = $session->exclure_deja_appuyes
-            ? AppuiPartenaire::where('annee', $session->annee)->whereIn('oev_id', $ids)
+            ? AppuiPartenaire::effectifs()->where('annee', $session->annee)->whereIn('oev_id', $ids)
                 ->whereIn('nature_appui_id', NatureAppui::whereIn('code', $natures)->select('id'))->pluck('oev_id')->flip()
             : collect();
         $ages = self::AGE_SCOLAIRE_MIN . ' à ' . self::AGE_SCOLAIRE_MAX . ' ans';

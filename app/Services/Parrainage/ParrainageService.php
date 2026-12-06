@@ -165,7 +165,7 @@ class ParrainageService
     {
         $nature = NatureAppui::trouver($natureAppui);
 
-        return $nature !== null && AppuiPartenaire::where('oev_id', $oevId)
+        return $nature !== null && AppuiPartenaire::effectifs()->where('oev_id', $oevId)
             ->where('annee', $annee)
             ->where('nature_appui_id', $nature->id)
             ->exists();
@@ -186,7 +186,7 @@ class ParrainageService
             return [];
         }
 
-        return AppuiPartenaire::where('annee', $annee)
+        return AppuiPartenaire::effectifs()->where('annee', $annee)
             ->where('nature_appui_id', $nature->id)
             ->distinct()
             ->orderBy('oev_id')
@@ -204,7 +204,7 @@ class ParrainageService
      */
     public function doublonsAppui(int $oevId, string $annee, NatureAppui $nature, ?int $sansAppuiId = null): array
     {
-        $doublons = AppuiPartenaire::with('parrain')
+        $doublons = AppuiPartenaire::with('parrain')->effectifs()
             ->where('oev_id', $oevId)
             ->where('annee', $annee)
             ->where('nature_appui_id', $nature->id)

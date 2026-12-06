@@ -278,7 +278,8 @@ class ExtractionsParrainage
      */
     private function exclureDejaAppuyes(Builder $requete, string $annee, NatureAppui $nature): void
     {
-        $requete->whereNotIn('id', AppuiPartenaire::where('annee', $annee)->where('nature_appui_id', $nature->id)->select('oev_id'));
+        // Un appui constaté « Non reçu » n'exclut plus l'enfant : il peut être proposé à un autre parrain
+        $requete->whereNotIn('id', AppuiPartenaire::effectifs()->where('annee', $annee)->where('nature_appui_id', $nature->id)->select('oev_id'));
         if (! $nature->scolaire || ! $this->source->disponible()) {
             return;
         }

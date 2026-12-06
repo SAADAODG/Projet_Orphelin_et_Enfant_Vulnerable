@@ -164,6 +164,15 @@
                   <span class="badge rounded-pill text-bg-{{ AppuiPartenaire::COULEURS_CONSTAT[$appui->constat] ?? 'secondary' }}">{{ AppuiPartenaire::CONSTATS[$appui->constat] ?? $appui->constat }}</span>
                   <span class="d-block text-muted">Le {{ $appui->constate_le?->format('d/m/Y') }}{{ $appui->constatePar ? ' · ' . $appui->constatePar->name : '' }}</span>
                   @if ($appui->constat_observation)<span class="d-block">{{ $appui->constat_observation }}</span>@endif
+                  {{-- Non reçu : l'enfant redevient proposable pour cette nature ; la DGFE relance le parrain --}}
+                  @if ($appui->constat === AppuiPartenaire::NON_RECU)
+                    @if ($appui->relance_le)
+                      <span class="d-block text-success"><i class="bi bi-telephone-outbound me-1" aria-hidden="true"></i>Parrain relancé le {{ $appui->relance_le->format('d/m/Y') }}{{ $appui->relancePar ? ' · ' . $appui->relancePar->name : '' }}</span>
+                    @else
+                      <span class="d-block text-danger fw-semibold"><i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>Parrain à relancer</span>
+                    @endif
+                    <span class="d-block text-muted fst-italic">L’enfant peut être proposé à un autre parrain.</span>
+                  @endif
                 @else
                   <span class="badge rounded-pill text-bg-light border text-muted"><i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>À vérifier</span>
                 @endif
@@ -177,6 +186,12 @@
                             data-constat="{{ $appui->constat }}" data-date="{{ $appui->constate_le?->toDateString() ?? $aujourdhui }}" data-observation="{{ $appui->constat_observation }}">
                       <i class="bi {{ $appui->constat ? 'bi-pencil' : 'bi-clipboard2-check' }}" aria-hidden="true"></i> {{ $appui->constat ? 'Modifier le constat' : 'Constater' }}
                     </button>
+                  @endif
+                  @if ($corrige && $appui->constat === AppuiPartenaire::NON_RECU && ! $appui->relance_le)
+                    <form class="d-inline" method="POST" action="{{ route('parrainage.appuis.relance', $appui) }}" data-confirm="Confirmer que {{ $appui->parrain->nom }} a été relancé pour {{ $appui->oev->nomComplet() }} ?">
+                      @csrf
+                      <button class="btn btn-danger btn-sm text-nowrap" type="submit"><i class="bi bi-telephone-outbound" aria-hidden="true"></i> Parrain relancé</button>
+                    </form>
                   @endif
                   @if ($corrige)
                     <a class="btn btn-light btn-sm text-nowrap" href="{{ route('parrainage.appuis.edit', $appui) }}" title="Corriger l’appui enregistré (parrain, nature, montant, période) en cas d’erreur de saisie"><i class="bi bi-pencil-square" aria-hidden="true"></i> Corriger l’appui</a>

@@ -177,7 +177,17 @@ corrige le parrain, la nature, le montant, la période ou les observations.
 ont bien reçu l'appui (menu *Suivi des appuis*) : leur constat (**Reçu**, **Reçu en partie**,
 **Non reçu**, avec la date, l'auteur et une observation) s'affiche dans la colonne **Remise à
 l'enfant**. Les cartes du haut comptent les appuis à vérifier, reçus, reçus en partie et non
-reçus ; un clic affiche la liste correspondante. Relancez le parrain pour les appuis **non reçus**.
+reçus ; un clic affiche la liste correspondante.
+
+**Appui non reçu.** Quand un DP ou un DR constate **Non reçu** :
+
+- une **pastille rouge** sur le menu **Parrains** compte les appuis non reçus à relancer ; le lien
+  ouvre directement leur liste (« Non reçus à relancer ») ;
+- relancez le parrain, puis cliquez sur **Parrain relancé** sur la ligne : la date et votre nom
+  s'affichent et l'appui quitte la pastille (tracé dans le journal) ;
+- l'appui ne compte plus : l'enfant redevient **proposable** pour cette nature et cette année, dans
+  la liste d'un autre parrain comme dans une session de l'État. Si un nouveau constat le déclare
+  finalement reçu, il compte de nouveau.
 
 ## 3. Sessions de parrainage
 

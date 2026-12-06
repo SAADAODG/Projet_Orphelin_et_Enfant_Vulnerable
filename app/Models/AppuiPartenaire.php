@@ -34,7 +34,7 @@ class AppuiPartenaire extends Model
     protected $fillable = [
         'oev_id', 'parrain_id', 'liste_parrain_id', 'annee', 'nature_appui_id', 'nature_precision', 'montant', 'date_debut', 'date_fin',
         'observations', 'motif_doublon', 'created_by', 'updated_by',
-        'constat', 'constate_le', 'constate_par', 'constat_observation',
+        'constat', 'constate_le', 'constate_par', 'constat_observation', 'relance_le', 'relance_par',
     ];
 
     protected function casts(): array
@@ -44,6 +44,7 @@ class AppuiPartenaire extends Model
             'date_debut' => 'date',
             'date_fin' => 'date',
             'constate_le' => 'date',
+            'relance_le' => 'date',
         ];
     }
 
@@ -62,6 +63,12 @@ class AppuiPartenaire extends Model
         return $this->belongsTo(NatureAppui::class, 'nature_appui_id');
     }
 
+    /** Agent de la DGFE qui a relancé le parrain après un constat « Non reçu ». */
+    public function relancePar(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'relance_par');
+    }
+
     /** Liste d'OEV remise au parrain qui a enregistré cet appui. */
     public function liste(): BelongsTo
     {
@@ -72,6 +79,21 @@ class AppuiPartenaire extends Model
     public function constatePar(): BelongsTo
     {
         return $this->belongsTo(User::class, 'constate_par');
+    }
+
+    /**
+     * Appuis qui comptent pour l'enfant : tous, sauf ceux constatés « Non reçu ». Un appui non reçu ne l'exclut plus
+     * des listes (autre parrain, session de l'État) ni du contrôle des doublons : l'enfant peut être aidé autrement.
+     */
+    public function scopeEffectifs(Builder $query): Builder
+    {
+        return $query->where(fn ($q) => $q->whereNull('appuis_partenaires.constat')->orWhere('appuis_partenaires.constat', '<>', self::NON_RECU));
+    }
+
+    /** Non reçus dont le parrain n'a pas encore été relancé par la DGFE (pastille du menu). */
+    public function scopeARelancer(Builder $query): Builder
+    {
+        return $query->where('constat', self::NON_RECU)->whereNull('relance_le');
     }
 
     /** Appuis des OEV de la zone de l'utilisateur : sa province (DP), sa région (DR), tout le pays (central). */
