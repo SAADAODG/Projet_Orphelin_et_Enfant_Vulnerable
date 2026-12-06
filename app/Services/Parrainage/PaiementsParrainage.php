@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * Paiement d'une session de parrainage dont la liste est validée : les OEV retenus sont regroupés par
  * établissement payé (école ou centre de formation, avec sa banque et son RIB), puis par région. Le niveau
- * central enregistre qu'un établissement (ou toute une région) a reçu les fonds.
+ * central enregistre qu'un établissement (ou toute une région) a reçu les fonds ; le DP, pour sa province.
  *
  * L'établissement de chaque bénéficiaire suit la fiche de l'OEV tant qu'il n'a pas été payé : un OEV qui
  * change d'école avant le paiement est payé à sa nouvelle école ; après, il reste rattaché à l'école payée.
@@ -161,7 +161,7 @@ class PaiementsParrainage
                 ['etablissements' => $lignes->pluck('etablissement_id')->all(), 'montant' => $total, 'reference' => $reference], $utilisateur);
 
             if ($session->etat === SessionParrainage::ETAT_VALIDEE) {
-                $this->parrainage->changerEtatSession($session->id, SessionParrainage::ETAT_PAIEMENT, $utilisateur);
+                $this->parrainage->changerEtatSession($session->id, SessionParrainage::ETAT_PAIEMENT, $utilisateur, automatique: true);
             }
         });
 

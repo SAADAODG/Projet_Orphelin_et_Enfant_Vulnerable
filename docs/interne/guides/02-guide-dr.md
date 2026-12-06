@@ -113,15 +113,13 @@ apparaît dans le compteur **Complément demandé**. La fiche affiche la demande
 
 ## 5. Parrainage et paiements de votre région
 
-- **Sessions** : consultation des sessions de parrainage et de la sélection des OEV de votre
-  région.
+Les sessions de parrainage (sélection des OEV, budget) sont gérées par le niveau central : vous n'en
+ouvrez pas la fiche. Vous en voyez ce qui concerne votre région dans les **Listes validées** (§ 6).
 
-![Sessions de parrainage](captures/dr-11-sessions.jpg)
-
-- **Paiement** (onglet d'une session validée) : établissements de votre région à payer, avec
-  banque, RIB (ou « Chèque trésor »), nombre d'OEV et montant, et l'état de réception des fonds.
-  Les OEV sans établissement et les établissements sans RIB ne peuvent pas être payés : complétez-les
-  dans les **Listes validées** (§ 6).
+- **Paiement des établissements** (bouton des **Listes validées**) : établissements de votre région
+  à payer, avec banque, RIB (ou « Chèque trésor »), nombre d'OEV et montant, et l'état de réception
+  des fonds, confirmée par les DP. Les OEV sans établissement et les établissements sans RIB ne
+  peuvent pas être payés : complétez-les dans les **Listes validées** (§ 6).
 
 ![Paiements de la région](captures/dr-10-paiements-region.jpg)
 
@@ -130,16 +128,17 @@ apparaît dans le compteur **Complément demandé**. La fiche affiche la demande
   [guide du DP](01-guide-dp.md), § 5).
 - **Suivi des parrainés** : résultats de fin d'année et recommandations saisis par les DP de votre
   région ; utile pour relancer une province en retard (« À renseigner »).
-- **Pilotage** : tableau de bord du parrainage de votre région (budget, couverture, profil des
-  OEV appuyés, résultats).
+- **Pilotage** : tableau de bord du parrainage de votre région (montant engagé, couverture, profil
+  des OEV appuyés, résultats), sans l'enveloppe ni le budget des sessions.
 - **Filtrage et extraction**, **Liste des OEV** et **OEV sortants** : voir la
   [prise en main](00-prise-en-main.md).
 
 ## 6. Compléter les listes validées avant le paiement
 
-Menu **Listes validées**. Dès que le niveau central a validé la liste définitive d'une session,
-vous y retrouvez les OEV retenus de votre région, avec leur établissement et l'état du paiement.
-Choisissez la session en haut de la page. Une pastille sur le menu indique le nombre de points à
+Menu **Listes validées**. Dès que le niveau central a validé la liste définitive d'une session qui
+retient des OEV de votre région, vous les y retrouvez, avec leur établissement et l'état du paiement.
+Choisissez la session en haut de la page : celles où il manque un établissement ou un RIB sont
+proposées en premier (« à compléter »). Une pastille sur le menu indique le nombre de points à
 compléter.
 
 Les cartes du haut (repère 1) filtrent la liste : **OEV retenus**, **OEV sans établissement**,

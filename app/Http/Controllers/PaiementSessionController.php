@@ -23,8 +23,9 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 /**
  * Onglet « Paiement » d'une session dont la liste est validée : établissements à payer (banque, RIB, nombre
  * d'OEV, montant) et récapitulatif par région, consultables sur la plateforme sans extraction. Le niveau
- * central enregistre la réception des fonds par un établissement ou par toute une région ; le DR consulte
- * sa région.
+ * central enregistre la réception des fonds par un établissement ou par toute une région ; le DP confirme
+ * la réception par les établissements de sa province ; le DR consulte sa région. Le DR et le DP ne voient
+ * de la session que leur zone (ni sa description, ni son enveloppe : ils n'ouvrent pas la fiche de session).
  */
 class PaiementSessionController extends Controller
 {
@@ -43,15 +44,19 @@ class PaiementSessionController extends Controller
         $utilisateur = $request->user();
         abort_unless(self::peutConsulter($utilisateur), 403);
         if (! in_array($session->etat, PaiementsParrainage::ETATS_PAIEMENT, true)) {
-            return redirect()->route('parrainage.sessions.show', $session)
+            return ($utilisateur->can(Permissions::CONSULTER_SESSIONS)
+                ? redirect()->route('parrainage.sessions.show', $session)
+                : redirect()->route('parrainage.listes-validees'))
                 ->with('error', 'Le paiement s’ouvre une fois la liste de la session validée.');
         }
 
         $zone = Perimetre::pour($utilisateur, $request);
         $affichage = array_key_exists((string) $request->query('par'), self::AFFICHAGES) ? (string) $request->query('par') : 'etablissement';
+        // Province du DP : déjà appliquée aux OEV (zone) ; pas de filtre sur la province de l'établissement, qui
+        // écarterait les OEV sans établissement et un centre de formation situé dans une autre province
         $filtres = [
             'region_id' => $zone->region?->id,
-            'province_id' => $zone->province?->id,
+            'province_id' => null,
             'q' => trim((string) $request->query('q')) ?: null,
             'paiement' => array_key_exists((string) $request->query('paiement'), self::FILTRES_PAIEMENT) ? (string) $request->query('paiement') : null,
         ];
@@ -102,7 +107,7 @@ class PaiementSessionController extends Controller
         // Le DR reste dans sa région ; le niveau central peut se limiter à une région
         $filtres = [
             'region_id' => $zone->region?->id ?? ($donnees['region_id'] ?? null),
-            'province_id' => $zone->province?->id,
+            'province_id' => null,
             'paiement' => $donnees['paiement'] ?? null,
         ];
         $colonnes = collect($donnees['feuilles'])->unique()
@@ -157,6 +162,8 @@ class PaiementSessionController extends Controller
 
         $zone = Perimetre::pour($request->user());
         $libelle = null;
+        // Toute une région d'un coup : niveau central seulement
+        abort_if(! empty($donnees['region_id']) && $request->user()->niveau() !== User::NIVEAU_CENTRAL, 403);
         if (! empty($donnees['region_id'])) {
             $ids = $this->paiements->parEtablissement($session, $zone, ['region_id' => $donnees['region_id'], 'paiement' => 'a_payer'])
                 ->get()->pluck('etablissement_id')->filter()->all();
@@ -176,23 +183,31 @@ class PaiementSessionController extends Controller
     {
         abort_unless((int) $paiement->session_parrainage_id === (int) $session->id, 404);
         abort_unless($this->peutEnregistrer($request->user(), $session), 403);
+        // DP : seulement un établissement de sa province (accueillant des OEV retenus de sa zone)
+        abort_unless($this->paiements->parEtablissement($session, Perimetre::pour($request->user()))
+            ->where('beneficiaires_session.etablissement_id', $paiement->etablissement_id)->exists(), 403);
 
         $this->paiements->annuler($paiement, $request->user());
 
         return back()->with('success', 'Réception des fonds annulée.');
     }
 
-    /** Niveau central et DR (leur région). */
+    /** Niveau central, DR (sa région) et DP (sa province). */
     public static function peutConsulter(User $utilisateur): bool
     {
-        return in_array($utilisateur->niveau(), [User::NIVEAU_CENTRAL, User::NIVEAU_REGION], true);
+        return in_array($utilisateur->niveau(), [User::NIVEAU_CENTRAL, User::NIVEAU_REGION, User::NIVEAU_PROVINCE], true);
     }
 
-    /** Niveau central gestionnaire des sessions, tant que la session n'est pas clôturée. */
+    /**
+     * Réception des fonds, tant que la session n'est pas clôturée : niveau central gestionnaire des sessions,
+     * ou DP pour les établissements de sa province (c'est lui qui constate la réception).
+     */
     private function peutEnregistrer(User $utilisateur, SessionParrainage $session): bool
     {
-        return $utilisateur->niveau() === User::NIVEAU_CENTRAL
-            && $utilisateur->can(Permissions::GERER_SESSIONS_PARRAINAGE)
-            && in_array($session->etat, [SessionParrainage::ETAT_VALIDEE, SessionParrainage::ETAT_PAIEMENT], true);
+        $niveau = $utilisateur->niveau();
+
+        return in_array($session->etat, [SessionParrainage::ETAT_VALIDEE, SessionParrainage::ETAT_PAIEMENT], true)
+            && (($niveau === User::NIVEAU_CENTRAL && $utilisateur->can(Permissions::GERER_SESSIONS_PARRAINAGE))
+                || ($niveau === User::NIVEAU_PROVINCE && $utilisateur->can(Permissions::CONSTITUER_DOSSIERS)));
     }
 }

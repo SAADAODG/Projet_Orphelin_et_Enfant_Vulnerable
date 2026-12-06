@@ -168,13 +168,17 @@ class SessionParrainageTest extends TestCase
         $this->assertSame(80_000, $session->fresh()->enveloppe);
     }
 
-    public function test_les_dr_et_dp_consultent_sans_pouvoir_creer_ni_modifier(): void
+    public function test_les_dr_et_dp_n_ouvrent_pas_les_sessions(): void
     {
         $session = $this->nouvelleSession();
 
         foreach ([$this->dr, $this->dp] as $lecteur) {
-            $this->actingAs($lecteur)->get(route('parrainage.sessions.index'))->assertOk()->assertSee('Session principale');
-            $this->actingAs($lecteur)->get(route('parrainage.sessions.show', $session))->assertOk()->assertDontSee('valider la liste');
+            // Ni la liste, ni la fiche, ni la sélection, ni l'entrée du menu : ils passent par « Listes validées »
+            $this->actingAs($lecteur)->get(route('parrainage.sessions.index'))->assertAccesRefuse();
+            $this->actingAs($lecteur)->get(route('parrainage.sessions.show', $session))->assertAccesRefuse();
+            $this->actingAs($lecteur)->get(route('parrainage.sessions.selection', $session))->assertAccesRefuse();
+            $this->actingAs($lecteur)->get(route('parrainage.suivis.index'))->assertOk()
+                ->assertDontSee('href="' . route('parrainage.sessions.index') . '"', false);
             // Accès refusé : redirection avec message d'erreur (convention du projet), rien n'est enregistré
             $this->actingAs($lecteur)->get(route('parrainage.sessions.create'))->assertRedirect();
             $this->actingAs($lecteur)->post(route('parrainage.sessions.store'), $this->donnees(['numero' => 5]))->assertRedirect();
@@ -190,9 +194,8 @@ class SessionParrainageTest extends TestCase
         $session = $this->avecUnRetenu($this->nouvelleSession());
 
         $this->actingAs($this->central)->get(route('parrainage.sessions.show', $session))
-            ->assertOk()->assertSee('OEV retenus')->assertSeeText('ENFANT Test 0')->assertSee('Ajouter des OEV');
-        $this->actingAs($this->dp)->get(route('parrainage.sessions.show', $session))
-            ->assertOk()->assertSeeText('ENFANT Test 0')->assertDontSee('Ajouter des OEV');
+            ->assertOk()->assertSee('OEV retenus')->assertSeeText('ENFANT Test 0')->assertSee('Ajouter des OEV')
+            ->assertSee('href="' . route('parrainage.sessions.index') . '"', false);
     }
 
     public function test_une_session_peut_etre_supprimee_avec_sa_selection(): void
@@ -292,8 +295,9 @@ class SessionParrainageTest extends TestCase
     {
         $session = $this->nouvelleSession();
 
+        // Le DR n'a pas accès aux sessions
         $this->actingAs($this->dr)->post(route('parrainage.sessions.etat', $session), ['etat' => SessionParrainage::ETAT_VALIDEE])
-            ->assertSessionHasErrors('etat');
+            ->assertAccesRefuse();
         $this->assertSame(SessionParrainage::ETAT_EN_COURS, $session->refresh()->etat);
     }
 

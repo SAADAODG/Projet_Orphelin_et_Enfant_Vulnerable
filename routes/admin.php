@@ -132,9 +132,10 @@ Route::middleware(['can:' . Permissions::VOIR_RAPPORTS, 'can:' . Permissions::VO
     Route::get('/filtrage-extraction/export', [ExtractionController::class, 'export'])->name('extraction.export');
 });
 
-// --- Parrainage : sessions ouvertes par le niveau central, consultées par les DR et DP ---
+// --- Parrainage : sessions gérées et consultées par le niveau central ; le DR et le DP voient leur zone
+// dans « Listes validées » et le paiement de leurs établissements ---
 Route::prefix('parrainage')->name('parrainage.')->group(function () {
-    Route::get('/sessions', [SessionParrainageController::class, 'index'])->middleware('can:' . Permissions::VOIR_PARRAINAGE)->name('sessions.index');
+    Route::get('/sessions', [SessionParrainageController::class, 'index'])->middleware('can:' . Permissions::CONSULTER_SESSIONS)->name('sessions.index');
     Route::middleware('can:' . Permissions::GERER_SESSIONS_PARRAINAGE)->group(function () {
         Route::get('/sessions/create', [SessionParrainageController::class, 'create'])->name('sessions.create');
         Route::post('/sessions', [SessionParrainageController::class, 'store'])->name('sessions.store');
@@ -153,17 +154,20 @@ Route::prefix('parrainage')->name('parrainage.')->group(function () {
             Route::patch('/selection/{ligne}', [SelectionParrainageController::class, 'modifier'])->name('selection.modifier');
             Route::delete('/selection/{ligne}', [SelectionParrainageController::class, 'retirer'])->name('selection.retirer');
             Route::post('/selection/valider', [SelectionParrainageController::class, 'valider'])->name('selection.valider');
-            Route::post('/paiements', [PaiementSessionController::class, 'store'])->name('paiements.store');
-            Route::delete('/paiements/{paiement}', [PaiementSessionController::class, 'destroy'])->name('paiements.destroy');
         });
-        Route::middleware('can:' . Permissions::VOIR_PARRAINAGE)->group(function () {
+        Route::middleware('can:' . Permissions::CONSULTER_SESSIONS)->group(function () {
             Route::get('/', [SessionParrainageController::class, 'show'])->name('show');
             Route::get('/selection', [SelectionParrainageController::class, 'index'])->name('selection');
-            // Paiement d'une session validée : établissements et régions (niveau central, DR pour leur région)
-            Route::get('/paiements', [PaiementSessionController::class, 'index'])->name('paiements');
-            Route::get('/paiements/export', [PaiementSessionController::class, 'export'])->name('paiements.export');
             // Droits contrôlés par le service : avancer (gestionnaires), revenir en arrière (administrateurs)
             Route::post('/etat', [SessionParrainageController::class, 'changerEtat'])->name('etat');
+        });
+        // Paiement d'une session validée : niveau central (tout le pays), DR (sa région, en consultation),
+        // DP (sa province : il confirme la réception des fonds par ses établissements) ; droits dans le contrôleur
+        Route::middleware('can:' . Permissions::VOIR_PARRAINAGE)->group(function () {
+            Route::get('/paiements', [PaiementSessionController::class, 'index'])->name('paiements');
+            Route::get('/paiements/export', [PaiementSessionController::class, 'export'])->name('paiements.export');
+            Route::post('/paiements', [PaiementSessionController::class, 'store'])->name('paiements.store');
+            Route::delete('/paiements/{paiement}', [PaiementSessionController::class, 'destroy'])->name('paiements.destroy');
         });
     });
     // Suivi de fin d'année des parrainés : le DP pour sa province, le niveau central pour tout le pays

@@ -119,14 +119,16 @@
         </div>
         @endcanany
 
-        {{-- Parrainage : Sessions (avec la Sélection), Parrains, Suivi des parrainés, Pilotage --}}
+        {{-- Parrainage : Sessions (avec la Sélection ; niveau central seulement), Parrains, Listes validées (DR, DP), Suivi des parrainés, Pilotage --}}
         @can('voir parrainage')
         <div class="nav-section">
           <span class="nav-section-label">Parrainage</span>
+          @can(App\Support\Permissions::CONSULTER_SESSIONS)
           <a class="nav-link {{ request()->routeIs('parrainage.sessions.*') ? 'active' : '' }}" href="{{ route('parrainage.sessions.index') }}" @if (request()->routeIs('parrainage.sessions.*')) aria-current="page" @endif>
             <span class="nav-icon"><i class="bi bi-calendar2-range" aria-hidden="true"></i></span>
             <span class="nav-text">Sessions</span>
           </a>
+          @endcan
           @php($ecranParrains = request()->routeIs('parrainage.parrains.*', 'parrainage.appuis.*', 'parrainage.liste-parrain*'))
           <a class="nav-link {{ $ecranParrains ? 'active' : '' }}" href="{{ route('parrainage.parrains.index') }}" @if ($ecranParrains) aria-current="page" @endif>
             <span class="nav-icon"><i class="bi bi-people" aria-hidden="true"></i></span>
@@ -134,7 +136,8 @@
           </a>
           @canany(['valider dossiers', 'constituer dossiers'])
           {{-- DR / DP : OEV retenus des listes validées de leur zone, établissements et RIB à compléter --}}
-          <a class="nav-link {{ request()->routeIs('parrainage.listes-validees*') ? 'active' : '' }}" href="{{ route('parrainage.listes-validees') }}" @if (request()->routeIs('parrainage.listes-validees*')) aria-current="page" @endif>
+          @php($ecranListes = request()->routeIs('parrainage.listes-validees*') || (request()->routeIs('parrainage.sessions.paiements*') && auth()->user()->cannot(App\Support\Permissions::CONSULTER_SESSIONS)))
+          <a class="nav-link {{ $ecranListes ? 'active' : '' }}" href="{{ route('parrainage.listes-validees') }}" @if ($ecranListes) aria-current="page" @endif>
             <span class="nav-icon position-relative">
               <i class="bi bi-list-check" aria-hidden="true"></i>
               @if ($listesACompleter)

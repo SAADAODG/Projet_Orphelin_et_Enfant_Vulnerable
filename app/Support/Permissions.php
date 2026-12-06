@@ -34,6 +34,13 @@ final class Permissions
     public const GERER_PARRAINS = 'gérer parrains';
     public const ENREGISTRER_APPUIS = 'enregistrer appuis';
 
+    /**
+     * Règle d'accès (Gate, définie dans AppServiceProvider), pas une permission enregistrée : sessions de
+     * parrainage (liste, fiche, sélection) réservées au niveau central. Le DR et le DP n'en voient que ce qui
+     * concerne leur zone, dans « Listes validées » et le paiement de leurs établissements.
+     */
+    public const CONSULTER_SESSIONS = 'consulter sessions parrainage';
+
     // Suivi de fin d'année des parrainés : le DP (sa province) et le niveau central
     public const SUIVRE_PARRAINAGES = 'suivre parrainages';
 

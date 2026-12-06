@@ -78,11 +78,13 @@ class ParrainageService
      * @param  string  $nouvelEtat  État visé (clé de SessionParrainage::ETATS)
      * @param  User  $utilisateur  Auteur du changement, tracé dans le journal
      * @param  string|null  $motif  Obligatoire pour un retour arrière, facultatif sinon
+     * @param  bool  $automatique  Avancée déclenchée par l'application (ex. première réception des fonds, confirmée
+     *                             par un DP) : l'étape suivante seulement, sans exiger « gérer sessions parrainage »
      * @return SessionParrainage La session à jour
      *
      * @throws TransitionSessionInvalide si la transition, les droits ou le motif ne conviennent pas
      */
-    public function changerEtatSession(int $sessionId, string $nouvelEtat, User $utilisateur, ?string $motif = null): SessionParrainage
+    public function changerEtatSession(int $sessionId, string $nouvelEtat, User $utilisateur, ?string $motif = null, bool $automatique = false): SessionParrainage
     {
         $session = SessionParrainage::findOrFail($sessionId);
         $ancienEtat = $session->etat;
@@ -96,7 +98,7 @@ class ParrainageService
         if ($positions[$nouvelEtat] < $positions[$ancienEtat]) {
             $this->verifierRetourArriere($utilisateur, $motif);
         } else {
-            $this->verifierAvancee($session, $nouvelEtat, $utilisateur);
+            $this->verifierAvancee($session, $nouvelEtat, $utilisateur, $automatique);
         }
 
         DB::transaction(function () use ($session, $nouvelEtat, $ancienEtat, $utilisateur, $motif) {
@@ -130,9 +132,9 @@ class ParrainageService
     }
 
     /** Passage à l'état suivant (une étape à la fois), par un gestionnaire des sessions. */
-    private function verifierAvancee(SessionParrainage $session, string $nouvelEtat, User $utilisateur): void
+    private function verifierAvancee(SessionParrainage $session, string $nouvelEtat, User $utilisateur, bool $automatique = false): void
     {
-        if (! $utilisateur->can(Permissions::GERER_SESSIONS_PARRAINAGE)) {
+        if (! $automatique && ! $utilisateur->can(Permissions::GERER_SESSIONS_PARRAINAGE)) {
             throw new TransitionSessionInvalide('Vous n’avez pas le droit de changer l’état d’une session.');
         }
         if ($nouvelEtat !== SessionParrainage::etatSuivant($session->etat)) {

@@ -19,6 +19,8 @@ use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
+use App\Models\User;
 use Spatie\Permission\Events\PermissionAttachedEvent;
 use Spatie\Permission\Events\PermissionDetachedEvent;
 use Spatie\Permission\Events\RoleAttachedEvent;
@@ -65,6 +67,10 @@ class AppServiceProvider extends ServiceProvider
         Oev::observe(ScoreBesoinObserver::class);
         // Établissement payé par les sessions de parrainage : suit l'école ou le centre de la fiche tant qu'il n'est pas payé
         Oev::observe(EtablissementOevObserver::class);
+        // Sessions de parrainage : niveau central seulement (voir Permissions::CONSULTER_SESSIONS)
+        Gate::define(Permissions::CONSULTER_SESSIONS, fn (User $utilisateur) => $utilisateur->can(Permissions::VOIR_PARRAINAGE)
+            && $utilisateur->niveau() === User::NIVEAU_CENTRAL);
+
         config(['permission.events_enabled' => true]);
         Event::listen(Login::class, [JournalAudit::class, 'connexion']);
         Event::listen(Logout::class, [JournalAudit::class, 'deconnexion']);

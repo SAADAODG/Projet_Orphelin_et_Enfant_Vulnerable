@@ -88,14 +88,12 @@ const VP = { viewport: { width: 1280, height: 800 } };
   await capturer(page, 'dp-27-pilotage', { sansDefilement: true });
   await context.close();
 
-  // ---------- DR : listes validées, consultation du paiement de sa région ----------
+  // ---------- DR : listes validées, consultation du paiement de sa région (il n'ouvre pas les sessions) ----------
   ({ context, page } = await connecter(browser, 'dr', VP));
   await page.goto(BASE + '/admin/parrainage/listes-validees');
   await capturer(page, 'dr-12-listes-validees', { sansDefilement: true, reperes: [{ sel: 'section[aria-label="À compléter"]', n: 1 }] });
-  await page.goto(BASE + `/admin/parrainage/sessions/${SESSION}/paiements`);
+  await Promise.all([page.waitForNavigation(), page.click('a:has-text("Paiement des établissements")')]);
   await capturer(page, 'dr-10-paiements-region', { sansDefilement: true });
-  await page.goto(BASE + '/admin/parrainage/sessions');
-  await capturer(page, 'dr-11-sessions', { sansDefilement: true });
   await context.close();
   await browser.close();
 })().catch((e) => { console.error(e); process.exit(1); });

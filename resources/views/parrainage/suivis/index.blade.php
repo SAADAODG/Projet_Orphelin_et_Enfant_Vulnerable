@@ -13,6 +13,13 @@
 <style nonce="{{ $cspNonce }}">
   .suivi-filtres { display: flex; flex-wrap: wrap; gap: .5rem; }
   .suivi-filtres .form-select { width: auto; min-width: 9rem; }
+  /* Recherche et filtres sur une même ligne dès que la largeur le permet */
+  @media (min-width: 768px) {
+    #formFiltresSuivi { flex-wrap: nowrap; }
+    #formFiltresSuivi .oev-recherche { flex: 1 1 auto; min-width: 12rem; }
+    #formFiltresSuivi .suivi-filtres { flex: 0 1 auto; flex-wrap: nowrap; }
+    #formFiltresSuivi .suivi-filtres .form-select { flex: 0 1 auto; min-width: 0; }
+  }
   .suivi-form .form-label { font-size: .8rem; font-weight: 600; color: var(--admin-muted); margin-bottom: .3rem; }
   .suivi-form .btn-group .btn { font-size: .8rem; }
   .oev-liste tbody tr[data-suivi-cible] { cursor: pointer; }
@@ -146,7 +153,11 @@
                   <td>@include('parrainage._oev', ['oev' => $oev, 'detail' => '· ' . $oev->age() . ' ans · ' . ($oev->commune?->nom ?? $oev->province?->nom)])</td>
                   <td class="d-none d-lg-table-cell small">
                     {{ $formation ? 'Formation' : 'Scolaire' }}
-                    <a class="d-block text-muted text-decoration-none" href="{{ route('parrainage.sessions.show', $ligne->session) }}">Session n°{{ $ligne->session->numero }}</a>
+                    @can(App\Support\Permissions::CONSULTER_SESSIONS)
+                      <a class="d-block text-muted text-decoration-none" href="{{ route('parrainage.sessions.show', $ligne->session) }}">Session n°{{ $ligne->session->numero }}</a>
+                    @else
+                      <span class="d-block text-muted">Session n°{{ $ligne->session->numero }}</span>
+                    @endcan
                   </td>
                   <td class="d-none d-md-table-cell small">
                     @if ($formation)

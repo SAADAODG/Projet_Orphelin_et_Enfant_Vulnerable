@@ -453,12 +453,13 @@ class SelectionParrainageTest extends TestCase
         $session->update(['etat' => SessionParrainage::ETAT_VALIDEE]);
         $session->beneficiaires()->update(['etablissement_id' => null]);
         $this->get(route('parrainage.sessions.show', $session))->assertOk()->assertSee('Prochaine étape : Compléter établissements et RIB');
-        $this->actingAs($this->dp)->get(route('parrainage.sessions.selection', $session))->assertOk()
-            ->assertSee('Prochaine étape : Compléter établissements et RIB')
-            ->assertSee('href="' . route('parrainage.listes-validees', ['session' => $session->id]) . '"', false);
+        // Le DP n'ouvre pas la session : « Listes validées » lui signale ce qui reste à compléter
+        $this->actingAs($this->dp)->get(route('parrainage.sessions.selection', $session))->assertAccesRefuse();
+        $this->get(route('parrainage.listes-validees'))->assertOk()->assertSee('Établissements ou RIB à compléter')
+            ->assertSee('KABORE')->assertDontSee('Ouvrir la session');
     }
 
-    public function test_les_ecrans_s_affichent_et_le_dp_consulte_sans_modifier(): void
+    public function test_les_ecrans_s_affichent_et_le_dp_n_y_a_pas_acces(): void
     {
         $session = $this->nouvelleSession();
         $oev = $this->oev('KABORE', ['niveau_priorite' => 'eleve']);
@@ -472,8 +473,7 @@ class SelectionParrainageTest extends TestCase
         $this->get(route('parrainage.sessions.selection', ['session' => $session, 'onglet' => 'liste']))
             ->assertOk()->assertSee('KABORE')->assertSee('Valider la liste définitive');
 
-        $this->actingAs($this->dp)->get(route('parrainage.sessions.selection', $session))
-            ->assertOk()->assertSee('KABORE')->assertDontSee('Valider la liste définitive');
+        $this->actingAs($this->dp)->get(route('parrainage.sessions.selection', $session))->assertAccesRefuse();
         $this->actingAs($this->dp)->post(route('parrainage.sessions.selection.ajouter', $session), ['oev_ids' => [$oev->id]])->assertAccesRefuse();
     }
 }

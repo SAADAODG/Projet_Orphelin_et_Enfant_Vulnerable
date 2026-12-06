@@ -82,7 +82,10 @@ class SuiviParrainageController extends Controller
             'lignes' => $lignes,
             'filtres' => $filtres,
             'annees' => $annees,
-            'sessions' => SessionParrainage::where('annee', $filtres['annee'])->where('etat', '!=', SessionParrainage::ETAT_EN_COURS)->orderBy('numero')->get(),
+            // Sessions comptant des parrainés de la zone (DR, DP : celles qui les concernent)
+            'sessions' => SessionParrainage::where('annee', $filtres['annee'])->where('etat', '!=', SessionParrainage::ETAT_EN_COURS)
+                ->whereHas('beneficiaires', fn ($q) => $q->parraines()->tap(fn ($q) => $this->cloisonner($q, 'oev')))
+                ->orderBy('numero')->get(),
             'compteurs' => $compteurs,
             'peutRenseigner' => $request->user()->can(Permissions::SUIVRE_PARRAINAGES),
         ]);

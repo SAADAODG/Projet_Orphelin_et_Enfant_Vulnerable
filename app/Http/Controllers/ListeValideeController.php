@@ -27,6 +27,8 @@ use Illuminate\View\View;
  *    l'ajoute avec son RIB ; la fiche de l'OEV est mise à jour et le paiement suit ;
  *  - établissement sans RIB : le DR renseigne le RIB, ou indique qu'il sera payé par chèque trésor.
  * Un établissement déjà payé pour la session n'est plus modifié. Chaque action est tracée dans le journal.
+ * Seules les sessions comptant des OEV retenus de la zone sont proposées, celles à compléter en premier ;
+ * le DR et le DP n'ouvrent pas la fiche de session : ils passent d'ici au paiement de leurs établissements.
  */
 class ListeValideeController extends Controller
 {
@@ -38,10 +40,15 @@ class ListeValideeController extends Controller
     public function index(Request $request): View
     {
         $zone = $this->zone($request->user());
-        $sessions = SessionParrainage::whereIn('etat', PaiementsParrainage::ETATS_PAIEMENT)->orderByDesc('annee')->orderByDesc('numero')->get();
-        $session = $sessions->firstWhere('id', $request->integer('session'))
-            ?? $sessions->first(fn ($s) => in_array($s->etat, self::ETATS_A_COMPLETER, true))
-            ?? $sessions->first();
+        // Sessions validées comptant des OEV retenus de la zone ; celles où il manque un établissement ou un RIB d'abord
+        $sessions = SessionParrainage::whereIn('etat', PaiementsParrainage::ETATS_PAIEMENT)
+            ->whereHas('beneficiaires', fn ($q) => $q->retenus()->whereHas('oev', fn ($q) => $zone->appliquer($q)))
+            ->orderByDesc('annee')->orderByDesc('numero')->get();
+        $aCompleter = $sessions->filter(fn (SessionParrainage $s) => in_array($s->etat, self::ETATS_A_COMPLETER, true)
+            && (self::filtrer(self::lignes($s, $zone), 'etablissement')->exists() || self::filtrer(self::lignes($s, $zone), 'rib')->exists()))
+            ->pluck('id')->flip();
+        $sessions = $sessions->sortBy(fn (SessionParrainage $s) => $aCompleter->has($s->id) ? 0 : 1)->values();
+        $session = $sessions->firstWhere('id', $request->integer('session')) ?? $sessions->first();
         $probleme = array_key_exists((string) $request->query('probleme'), self::PROBLEMES) ? (string) $request->query('probleme') : null;
         $recherche = trim((string) $request->query('q')) ?: null;
 
@@ -58,6 +65,7 @@ class ListeValideeController extends Controller
 
         return view('parrainage.listes-validees', [
             'sessions' => $sessions,
+            'aCompleter' => $aCompleter,
             'session' => $session,
             'lignes' => $lignes,
             'probleme' => $probleme,

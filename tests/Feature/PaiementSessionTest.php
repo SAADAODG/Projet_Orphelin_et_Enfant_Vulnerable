@@ -19,7 +19,8 @@ use Tests\TestCase;
 
 /**
  * Onglet « Paiement » d'une session validée : établissements (banque, RIB, OEV, montant) et régions,
- * réception des fonds enregistrée par le niveau central, établissement qui suit la fiche jusqu'au paiement.
+ * réception des fonds enregistrée par le niveau central (ou le DP pour sa province), établissement qui suit
+ * la fiche jusqu'au paiement.
  */
 class PaiementSessionTest extends TestCase
 {
@@ -138,17 +139,39 @@ class PaiementSessionTest extends TestCase
         $this->assertSame([$this->centre->id], PaiementEtablissement::pluck('etablissement_id')->all());
     }
 
-    public function test_le_dr_consulte_sa_region_sans_enregistrer_et_le_dp_n_a_pas_acces(): void
+    public function test_le_dr_consulte_sa_region_et_le_dp_confirme_la_reception_dans_sa_province(): void
     {
         $this->jeu();
 
+        // DR : sa région, en consultation, sans les informations ni le budget de la session
         $this->actingAs($this->dr)->get(route('parrainage.sessions.paiements', $this->session))
-            ->assertOk()->assertSee('École Zinda')->assertDontSee('École lointaine')->assertDontSee('Marquer comme reçus');
+            ->assertOk()->assertSee('École Zinda')->assertDontSee('École lointaine')->assertDontSee('Marquer comme reçus')
+            ->assertDontSee('Session principale')->assertDontSee('Marche à suivre')->assertSee('Listes validées');
         $this->post(route('parrainage.sessions.paiements.store', $this->session), ['etablissements' => [$this->ecoleIci->id], 'recu_le' => now()->toDateString()])
             ->assertRedirect();
         $this->assertSame(0, PaiementEtablissement::count());
 
-        $this->actingAs($this->dp)->get(route('parrainage.sessions.paiements', $this->session))->assertRedirect();
+        // DP : sa province ; il confirme la réception par ses établissements (pas ceux d'ailleurs, ni toute une région)
+        $this->actingAs($this->dp)->get(route('parrainage.sessions.paiements', $this->session))
+            ->assertOk()->assertSee('École Zinda')->assertDontSee('École lointaine')->assertSee('Marquer comme reçus')
+            ->assertDontSee('Session principale')->assertDontSee('Toute la région a reçu');
+        $this->post(route('parrainage.sessions.paiements.store', $this->session), ['etablissements' => [$this->ecoleAilleurs->id], 'recu_le' => now()->toDateString()])
+            ->assertSessionHas('error');
+        $this->post(route('parrainage.sessions.paiements.store', $this->session), ['region_id' => $this->ici->province->region_id, 'recu_le' => now()->toDateString()])
+            ->assertAccesRefuse();
+        $this->post(route('parrainage.sessions.paiements.store', $this->session), ['etablissements' => [$this->ecoleIci->id], 'recu_le' => now()->toDateString()])
+            ->assertSessionHas('success');
+        $this->assertSame([$this->ecoleIci->id], PaiementEtablissement::pluck('etablissement_id')->all());
+        // Première réception : la session passe en « Paiement en cours », même confirmée par un DP
+        $this->assertSame(SessionParrainage::ETAT_PAIEMENT, $this->session->refresh()->etat);
+
+        // Annulation : seulement pour un établissement de sa province
+        $ailleurs = PaiementEtablissement::create(['session_parrainage_id' => $this->session->id, 'etablissement_id' => $this->ecoleAilleurs->id,
+            'montant' => 25_000, 'nombre_oev' => 1, 'recu_le' => now()->toDateString(), 'saisi_par' => $this->central->id]);
+        $this->delete(route('parrainage.sessions.paiements.destroy', [$this->session, $ailleurs]))->assertAccesRefuse();
+        $this->delete(route('parrainage.sessions.paiements.destroy', [$this->session, PaiementEtablissement::where('etablissement_id', $this->ecoleIci->id)->sole()]))
+            ->assertSessionHas('success');
+        $this->assertSame([$this->ecoleAilleurs->id], PaiementEtablissement::pluck('etablissement_id')->all());
     }
 
     public function test_l_etablissement_suit_la_fiche_jusqu_au_paiement(): void

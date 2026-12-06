@@ -49,7 +49,14 @@ class PilotageParrainage
         if (! preg_match('/^\d{4}-\d{4}$/', $annee)) {
             $annee = SessionParrainage::orderByDesc('annee')->value('annee') ?? SessionParrainageController::anneeScolaireCourante();
         }
-        $sessions = SessionParrainage::with('quotas')->where('annee', $annee)->orderBy('numero')->get();
+        $perimetre = Perimetre::pour($utilisateur, $request);
+        // DR, DP : seulement les sessions dont la liste définitive est validée et (liste dans la base) retient des OEV de leur zone
+        $local = $utilisateur->niveau() !== User::NIVEAU_CENTRAL;
+        $sessions = SessionParrainage::with('quotas')->where('annee', $annee)
+            ->when($local, fn ($q) => $q->whereIn('etat', PaiementsParrainage::ETATS_PAIEMENT))
+            ->when($local && $this->source instanceof SourceSelectionEnBase, fn ($q) => $q
+                ->whereHas('beneficiaires', fn ($q) => $q->retenus()->whereHas('oev', fn ($q) => $perimetre->appliquer($q))))
+            ->orderBy('numero')->get();
 
         return [
             'annee' => $annee,
@@ -57,7 +64,7 @@ class PilotageParrainage
             'sessions' => $sessions,
             'type_appui' => array_key_exists((string) $request->query('type_appui'), SessionParrainage::TYPES_APPUI) ? (string) $request->query('type_appui') : '',
             'sexe' => array_key_exists((string) $request->query('sexe'), Oev::SEXES) ? (string) $request->query('sexe') : '',
-            'perimetre' => Perimetre::pour($utilisateur, $request),
+            'perimetre' => $perimetre,
         ];
     }
 

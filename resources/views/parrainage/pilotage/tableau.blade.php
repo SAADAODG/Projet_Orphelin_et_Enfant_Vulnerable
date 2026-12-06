@@ -39,12 +39,14 @@
   $p = $indicateurs['profil'];
   $pa = $indicateurs['partenaires'];
   $nd = 'Données non disponibles';
-  $cartes = [
-      ['libelle' => 'Enveloppe', 'valeur' => $b['enveloppe'] === null ? 'Non renseignée' : Montant::fcfa($b['enveloppe']), 'aide' => $b['sessions'] . ' session(s) en ' . $f['annee'], 'icone' => 'bi-wallet2', 'couleur' => 'primary'],
-      ['libelle' => 'Montant engagé', 'valeur' => $b['engage'] === null ? null : Montant::fcfa($b['engage']), 'aide' => $b['taux'] === null ? 'Liste définitive' : "{$b['taux']} % de l’enveloppe", 'icone' => 'bi-cash-stack', 'couleur' => 'warning'],
+  // DR, DP : leur zone seulement (ni l'enveloppe des sessions, ni le budget global)
+  $cartes = array_values(array_filter([
+      $central ? ['libelle' => 'Enveloppe', 'valeur' => $b['enveloppe'] === null ? 'Non renseignée' : Montant::fcfa($b['enveloppe']), 'aide' => $b['sessions'] . ' session(s) en ' . $f['annee'], 'icone' => 'bi-wallet2', 'couleur' => 'primary'] : null,
+      ['libelle' => 'Montant engagé', 'valeur' => $b['engage'] === null ? null : Montant::fcfa($b['engage']), 'aide' => $central && $b['taux'] !== null ? "{$b['taux']} % de l’enveloppe" : ($central ? 'Liste définitive' : 'Liste définitive, dans votre zone'), 'icone' => 'bi-cash-stack', 'couleur' => 'warning'],
       ['libelle' => 'OEV éligibles', 'valeur' => Montant::nombre($c['eligibles']), 'aide' => 'Intégrés et actifs', 'icone' => 'bi-people', 'couleur' => 'success'],
       ['libelle' => 'OEV appuyés', 'valeur' => Montant::nombre($c['appuyes']), 'aide' => $c['taux'] === null ? 'État et partenaires' : "Couverture : {$c['taux']} %", 'icone' => 'bi-heart', 'couleur' => 'danger'],
-  ];
+  ]));
+  $colonneCarte = count($cartes) === 4 ? 'col-xl-3' : 'col-xl-4';
 @endphp
 
 @section('content')
@@ -71,7 +73,7 @@
     <select class="form-select form-select-sm" id="filtre-session" name="session_id" data-auto-submit>
       <option value="">Toutes les sessions de l’année</option>
       @foreach ($f['sessions'] as $session)
-        <option value="{{ $session->id }}" @selected($f['session']?->id === $session->id)>Session n°{{ $session->numero }} — {{ $session->description }}</option>
+        <option value="{{ $session->id }}" @selected($f['session']?->id === $session->id)>Session n°{{ $session->numero }}@if ($central) — {{ $session->description }}@endif</option>
       @endforeach
     </select>
     <label class="visually-hidden" for="filtre-type">Type d’appui</label>
@@ -119,7 +121,7 @@
 
   <section class="row g-3 mt-1" aria-label="Indicateurs clés">
     @foreach ($cartes as $carte)
-      <div class="col-12 col-sm-6 col-xl-3">
+      <div class="col-12 col-sm-6 {{ $colonneCarte }}">
         <article class="metric-card metric-{{ $carte['couleur'] }}">
           <div class="metric-top">
             <span class="metric-label">{{ $carte['libelle'] }}</span>
@@ -133,7 +135,8 @@
   </section>
 
   <div class="row g-3 mt-1">
-    {{-- Budget --}}
+    {{-- Budget : niveau central seulement --}}
+    @if ($central)
     <div class="col-12 col-xl-6">
       <section class="oev-carte h-100">
         <h2 class="oev-carte-titre"><i class="bi bi-wallet2" aria-hidden="true"></i> Budget</h2>
@@ -165,9 +168,10 @@
         @endif
       </section>
     </div>
+    @endif
 
     {{-- Couverture --}}
-    <div class="col-12 col-xl-6">
+    <div class="col-12 {{ $central ? 'col-xl-6' : '' }}">
       <section class="oev-carte h-100">
         <h2 class="oev-carte-titre"><i class="bi bi-bullseye" aria-hidden="true"></i> Couverture</h2>
         @include('parrainage.pilotage._barres', ['couleur' => 'primary', 'lignes' => [

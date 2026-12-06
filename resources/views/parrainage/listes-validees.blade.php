@@ -39,7 +39,7 @@
       <div class="oev-vide">
         <div class="oev-vide-icone"><i class="bi bi-list-check" aria-hidden="true"></i></div>
         <h2 class="h5">Aucune liste validée pour le moment</h2>
-        <p class="text-muted mb-0">La liste d’une session apparaît ici dès que le niveau central l’a validée.</p>
+        <p class="text-muted mb-0">Une session apparaît ici dès que le niveau central a validé sa liste définitive, si elle retient des OEV de votre zone.</p>
       </div>
     </section>
   @else
@@ -47,10 +47,14 @@
       <label class="form-label mb-0 fw-semibold" for="session">Session</label>
       <select class="form-select form-select-sm w-auto" id="session" name="session" data-auto-submit>
         @foreach ($sessions as $s)
-          <option value="{{ $s->id }}" @selected($s->id === $session->id)>{{ $s->reference() }} · {{ $s->libelleTypeAppui() }} · {{ $s->libelleEtat() }}</option>
+          <option value="{{ $s->id }}" @selected($s->id === $session->id)>{{ $s->reference() }} · {{ $s->libelleTypeAppui() }} · {{ $aCompleter->has($s->id) ? 'à compléter' : $s->libelleEtat() }}</option>
         @endforeach
       </select>
-      <a class="btn btn-outline-secondary btn-sm" href="{{ route('parrainage.sessions.show', $session) }}"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Ouvrir la session</a>
+      @if ($aCompleter->has($session->id))
+        <span class="badge rounded-pill text-bg-warning"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Établissements ou RIB à compléter</span>
+      @endif
+      {{-- Paiement des établissements de la zone (le DP y confirme la réception des fonds) --}}
+      <a class="btn btn-outline-primary btn-sm ms-sm-auto" href="{{ route('parrainage.sessions.paiements', $session) }}"><i class="bi bi-bank" aria-hidden="true"></i> Paiement des établissements</a>
     </form>
 
     @unless ($modifiable)

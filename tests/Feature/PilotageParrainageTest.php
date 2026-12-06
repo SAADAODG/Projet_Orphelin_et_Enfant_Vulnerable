@@ -154,10 +154,11 @@ class PilotageParrainageTest extends TestCase
                 && $i['budget']['engage'] === 0
                 && $i['profil']['total'] === 1);
 
-        // Le DP ne compte que sa province
+        // Le DP ne compte que sa province, sans le budget ni les informations des sessions
         $this->actingAs($this->dp)->get(route('parrainage.pilotage.index', ['annee' => '2026-2027']))
             ->assertOk()
-            ->assertViewHas('indicateurs', fn ($i) => $i['couverture']['eligibles'] === 2);
+            ->assertViewHas('indicateurs', fn ($i) => $i['couverture']['eligibles'] === 2)
+            ->assertDontSee('Taux de consommation')->assertDontSee('Enveloppe');
     }
 
     public function test_le_tableau_de_bord_avec_les_donnees_de_l_etat(): void

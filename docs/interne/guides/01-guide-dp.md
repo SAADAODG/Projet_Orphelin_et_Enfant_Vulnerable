@@ -38,10 +38,10 @@ Vous ne voyez que les dossiers et les OEV de **votre province**.
 | Corriger un dossier non conforme | Constituer dossier enfant | 4 |
 | Consulter les dossiers intégrés de votre province | Constituer dossier enfant → Dossiers intégrés | 4 bis |
 | Préparer la liste d'OEV d'un parrain et l'enregistrer comme appuis ; consulter et modifier les appuis | Parrains → fiche du parrain | 5 |
-| Consulter les OEV retenus de votre province dans les listes validées | Listes validées | 6 |
+| Consulter les OEV retenus de votre province dans les listes validées ; confirmer la réception des fonds par vos établissements | Listes validées | 6 |
 | Renseigner le suivi de fin d'année des parrainés | Suivi des parrainés | 7 |
 | Signaler un OEV à désactiver | Liste des OEV → OEV sortants | 8 |
-| Consulter sessions, parrains et pilotage | Sessions, Parrains, Pilotage | 9 |
+| Consulter parrains et pilotage | Parrains, Pilotage | 9 |
 | Filtrer et extraire les dossiers, consulter les OEV sortants | Filtrage et extraction, Liste des OEV | [Prise en main](00-prise-en-main.md) |
 
 ## 1. Votre tableau de bord
@@ -323,13 +323,20 @@ les observations et prévenez le niveau central.
 
 ## 6. Listes validées
 
-Menu **Listes validées** : pour chaque session dont la liste définitive est arrêtée, les OEV de
-votre province retenus par le niveau central, avec leur établissement et l'état du paiement.
+Menu **Listes validées** : pour chaque session dont la liste définitive est arrêtée et qui retient
+des OEV de votre province, ces OEV avec leur établissement et l'état du paiement. Les sessions où il
+manque un établissement ou un RIB sont proposées en premier (« à compléter »). Vous ne voyez pas le
+reste de la session (ni sa fiche, ni son budget) : elle est gérée par le niveau central.
 
 Les cartes du haut comptent les points à régler avant le paiement : **OEV sans établissement**,
 **établissements sans RIB**, établissements payés par **chèque trésor**. C'est le DR qui les
 complète ; vous pouvez l'aider en lui transmettant l'école fréquentée ou le RIB manquant. Voir le
 [guide du DR](02-guide-dr.md), § 6.
+
+**Paiement des établissements** (bouton en haut de la page) : les établissements de votre province
+à payer, avec le montant et le nombre d'OEV. Quand un établissement a reçu les fonds, cochez-le,
+indiquez la date de réception (et la référence du virement si vous l'avez), puis cliquez sur
+**Marquer comme reçus**. En cas d'erreur, **Annuler** sur la ligne efface la réception.
 
 ## 7. Suivi de fin d'année des parrainés
 
@@ -378,15 +385,16 @@ L'onglet **OEV sortants** de la *Liste des OEV* vous permet de suivre ces enfant
 qui ont dépassé l'âge limite : ils sont déjà exclus des aides, automatiquement, mais restent à
 désactiver.
 
-## 9. Pilotage et sessions
+## 9. Pilotage et parrains
 
-- **Sessions** : consultation des sessions de parrainage et de la sélection des OEV de votre
-  province (la sélection est faite par le niveau central).
+Les sessions de parrainage (sélection des OEV, budget) sont gérées par le niveau central : vous en
+voyez ce qui concerne votre province dans les **Listes validées** (§ 6).
+
 - **Parrains** : répertoire des parrains et de leurs protocoles d'entente (tenu par le niveau central),
   liste d'OEV pour un parrain et appuis enregistrés (voir § 5).
-- **Pilotage** : budget, couverture, profil des OEV appuyés (âge, cycle, vulnérabilités),
-  partenaires et résultats scolaires, pour votre province. Le tableau est filtrable par année
-  scolaire (choisie dans une liste), session, type d'appui et sexe.
+- **Pilotage** : montant engagé, couverture, profil des OEV appuyés (âge, cycle, vulnérabilités),
+  partenaires et résultats scolaires, pour votre province seulement (sans l'enveloppe ni le budget
+  des sessions). Le tableau est filtrable par année scolaire, session, type d'appui et sexe.
 
 ![Pilotage du parrainage](captures/dp-27-pilotage.jpg)
 

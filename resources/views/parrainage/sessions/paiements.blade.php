@@ -18,6 +18,8 @@
   $reste = (int) $totaux->montant - (int) $totaux->montant_paye;
   $nomRegion = fn ($id) => $regions[$id] ?? 'Région non renseignée';
   $aujourdhui = now()->toDateString();
+  // « Toute la région a reçu » : niveau central seulement (le DP confirme établissement par établissement)
+  $receptionRegion = $peutEnregistrer && $central;
 @endphp
 
 @section('content')
@@ -26,23 +28,37 @@
     <div class="page-heading-copy">
       <span class="page-icon"><i class="bi bi-bank" aria-hidden="true"></i></span>
       <div>
-        <p class="eyebrow mb-1">Parrainage · Session {{ $session->reference() }}</p>
-        <h1 class="h3 mb-1">{{ $session->description }}</h1>
-        <p class="text-muted mb-0">
-          <span class="badge rounded-pill text-bg-{{ $session->couleurEtat() }}">{{ $session->libelleEtat() }}</span>
-          · {{ $session->libelleTypeAppui() }} · {{ $session->libelleEnveloppe() }}
-          @unless ($central) · {{ $zone->libelle() }} @endunless
-        </p>
+        @if ($central)
+          <p class="eyebrow mb-1">Parrainage · Session {{ $session->reference() }}</p>
+          <h1 class="h3 mb-1">{{ $session->description }}</h1>
+          <p class="text-muted mb-0">
+            <span class="badge rounded-pill text-bg-{{ $session->couleurEtat() }}">{{ $session->libelleEtat() }}</span>
+            · {{ $session->libelleTypeAppui() }} · {{ $session->libelleEnveloppe() }}
+          </p>
+        @else
+          {{-- DR, DP : leur zone seulement, sans les informations ni le budget de la session --}}
+          <p class="eyebrow mb-1">Parrainage · Listes validées</p>
+          <h1 class="h3 mb-1">Paiement des établissements</h1>
+          <p class="text-muted mb-0">Session {{ $session->reference() }} · {{ $zone->libelle() }}</p>
+        @endif
       </div>
     </div>
     <div class="heading-actions">
-      <a class="btn btn-outline-secondary btn-sm" href="{{ route('parrainage.sessions.index') }}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Sessions</a>
+      @if ($central)
+        <a class="btn btn-outline-secondary btn-sm" href="{{ route('parrainage.sessions.index') }}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Sessions</a>
+      @else
+        <a class="btn btn-outline-secondary btn-sm" href="{{ route('parrainage.listes-validees', ['session' => $session->id]) }}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Listes validées</a>
+      @endif
       {{-- Fichier pour les services financiers (facultatif : tout se consulte ici) : feuilles et colonnes au choix --}}
       <button class="btn btn-outline-primary btn-sm" type="button" data-bs-toggle="modal" data-bs-target="#exportPaiementModal"><i class="bi bi-file-earmark-excel" aria-hidden="true"></i> Exporter (Excel)</button>
     </div>
   </div>
 
-  @include('parrainage.sessions._onglets', ['actif' => 'paiements'])
+  @if ($central)
+    @include('parrainage.sessions._onglets', ['actif' => 'paiements'])
+  @elseif ($peutEnregistrer)
+    <p class="small text-muted mt-2 mb-0"><i class="bi bi-info-circle" aria-hidden="true"></i> Cochez les établissements de votre province qui ont reçu les fonds, puis « Marquer comme reçus ».</p>
+  @endif
 
   @if ($errors->any())
     <div class="alert alert-danger mt-3 mb-0" role="alert"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>{{ $errors->first() }}</div>
@@ -258,7 +274,7 @@
                 <th scope="col" class="text-end">À verser</th>
                 <th scope="col" class="text-end">Reçu</th>
                 <th scope="col" class="text-end">Reste</th>
-                @if ($peutEnregistrer)<th scope="col"><span class="visually-hidden">Réception</span></th>@endif
+                @if ($receptionRegion)<th scope="col"><span class="visually-hidden">Réception</span></th>@endif
               </tr>
             </thead>
             <tbody>
@@ -274,7 +290,7 @@
                   <td class="text-end text-nowrap">{{ Montant::fcfa($r->montant) }}</td>
                   <td class="text-end text-nowrap text-success">{{ Montant::fcfa($r->montant_paye) }}</td>
                   <td class="text-end text-nowrap fw-semibold {{ $resteRegion > 0 ? 'text-warning' : '' }}">{{ Montant::fcfa($resteRegion) }}</td>
-                  @if ($peutEnregistrer)
+                  @if ($receptionRegion)
                     <td>
                       @if ($r->etablissements_payes < $r->nombre_etablissements && $r->region_id)
                         <form class="d-flex flex-wrap gap-1 justify-content-end" method="POST" action="{{ route('parrainage.sessions.paiements.store', $session) }}"
@@ -301,7 +317,7 @@
                 <td class="text-end text-nowrap">{{ Montant::fcfa($totaux->montant) }}</td>
                 <td class="text-end text-nowrap text-success">{{ Montant::fcfa($totaux->montant_paye) }}</td>
                 <td class="text-end text-nowrap">{{ Montant::fcfa($reste) }}</td>
-                @if ($peutEnregistrer)<td></td>@endif
+                @if ($receptionRegion)<td></td>@endif
               </tr>
             </tfoot>
           </table>

@@ -54,6 +54,8 @@ class PilotageParrainageController extends Controller
 
         return view('parrainage.pilotage.tableau', [
             'f' => $f,
+            // DR, DP : leur zone seulement, sans le budget ni les informations des sessions
+            'central' => $request->user()->niveau() === User::NIVEAU_CENTRAL,
             'indicateurs' => $this->pilotage->indicateurs($f),
             'disponible' => $this->source->disponible(),
             'regions' => $f['perimetre']->niveau === User::NIVEAU_CENTRAL ? Region::with(['provinces' => fn ($q) => $q->orderBy('nom')])->orderBy('nom')->get() : collect(),
