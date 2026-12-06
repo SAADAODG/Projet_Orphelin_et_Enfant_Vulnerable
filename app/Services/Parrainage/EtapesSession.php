@@ -57,9 +57,25 @@ final class EtapesSession
             ],
             [
                 'titre' => 'Sélection des OEV et liste définitive',
-                'texte' => $listeArretee ? "Liste définitive arrêtée : {$nbRetenus} OEV retenus." : "{$nbRetenus} OEV retenus pour l’instant ; le niveau central arrête la liste définitive quand elle est complète.",
+                'texte' => match (true) {
+                    $listeArretee => "Liste définitive arrêtée : {$nbRetenus} OEV retenus.",
+                    // Quotas par région : la liste se propose automatiquement une fois les quotas enregistrés
+                    $session->quotas_actifs && $nbRetenus === 0 => $session->quotas()->exists()
+                        ? 'Proposez la liste selon les quotas, vérifiez-la, puis validez-la.'
+                        : 'Enregistrez les quotas par région, puis proposez la liste selon les quotas.',
+                    default => "{$nbRetenus} OEV retenus ; validez la liste quand elle est complète.",
+                },
                 'fait' => $listeArretee,
-                'lien' => [route('parrainage.sessions.selection', $session), $gere && ! $listeArretee ? 'Sélectionner les OEV' : 'Voir la sélection'],
+                'lien' => match (true) {
+                    $gere && ! $listeArretee && $session->quotas_actifs && $session->quotas()->doesntExist()
+                        => [route('parrainage.sessions.show', ['session' => $session, 'vue' => 'quotas']), 'Saisir les quotas'],
+                    $gere && ! $listeArretee && $session->quotas_actifs && $nbRetenus === 0
+                        => [route('parrainage.sessions.selection', $session), 'Proposer la liste'],
+                    // Des OEV sont retenus : les vérifier, puis valider la liste
+                    $gere && ! $listeArretee && $nbRetenus > 0
+                        => [route('parrainage.sessions.selection', ['session' => $session, 'onglet' => 'liste']), 'Vérifier et valider la liste'],
+                    default => [route('parrainage.sessions.selection', $session), $gere && ! $listeArretee ? 'Sélectionner les OEV' : 'Voir la sélection'],
+                },
             ],
             [
                 'titre' => 'Compléter établissements et RIB',

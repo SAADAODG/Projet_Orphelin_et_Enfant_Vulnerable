@@ -358,6 +358,45 @@ class SelectionParrainageTest extends TestCase
         $this->assertSame([$ici->id], $session->beneficiaires()->pluck('oev_id')->all());
     }
 
+    public function test_la_liste_se_propose_selon_les_quotas_du_plus_urgent_au_moins_urgent(): void
+    {
+        $session = $this->nouvelleSession(['quotas_actifs' => true]);
+        $sansQuota = Region::has('provinces')->whereNotIn('id', [$this->region->id, $this->autreRegion->id])->firstOrFail();
+
+        // Sans quota enregistré : rien n'est proposé, renvoi vers l'onglet Quotas
+        $this->actingAs($this->central)->post(route('parrainage.sessions.selection.proposer', $session))
+            ->assertRedirect(route('parrainage.sessions.show', ['session' => $session, 'vue' => 'quotas']))->assertSessionHas('error');
+        $this->get(route('parrainage.sessions.show', $session))->assertOk()->assertSee('Saisir les quotas');
+
+        $session->quotas()->create(['region_id' => $this->region->id, 'montant' => 100_000]);
+        $session->quotas()->create(['region_id' => $this->autreRegion->id, 'montant' => 50_000]);
+        $tresUrgent = $this->oev('TRES_URGENT', ['statut' => 'orphelin_double', 'handicap' => true, 'frais_scolarite' => 40_000]);
+        $this->oev('TROP_CHER', ['statut' => 'orphelin_double', 'frais_scolarite' => 70_000]);
+        $moinsUrgent = $this->oev('MOINS_URGENT', ['frais_scolarite' => 30_000]);
+        $this->oev('GRATUIT', ['frais_scolarite' => 0]);
+        $autre = $this->oev('AUTRE_REGION', ['frais_scolarite' => 40_000], $this->autreRegion);
+        $this->oev('REGION_SANS_QUOTA', ['frais_scolarite' => 10_000], $sansQuota);
+
+        // L'onglet Quotas et la sélection proposent l'étape suivante
+        $this->get(route('parrainage.sessions.show', ['session' => $session, 'vue' => 'quotas']))->assertOk()
+            ->assertSee('Étape suivante')->assertSee('Proposer la liste selon les quotas');
+        $this->get(route('parrainage.sessions.selection', $session))->assertOk()->assertSee('Proposer la liste selon les quotas');
+
+        // Région 1 (100 000) : TRES_URGENT (40 000), TROP_CHER passé (70 000 > 60 000 restants), MOINS_URGENT (30 000) ;
+        // région 2 (50 000) : AUTRE_REGION ; ni la région sans quota, ni l'OEV sans montant à payer
+        $this->post(route('parrainage.sessions.selection.proposer', $session))
+            ->assertRedirect(route('parrainage.sessions.selection', ['session' => $session, 'onglet' => 'liste']))
+            ->assertSessionHas('success', fn ($m) => str_starts_with($m, '3 OEV proposé(s) selon les quotas'));
+        $this->assertEqualsCanonicalizing([$tresUrgent->id, $moinsUrgent->id, $autre->id], $session->beneficiaires()->pluck('oev_id')->all());
+
+        // Quotas utilisés : plus rien à proposer
+        $this->post(route('parrainage.sessions.selection.proposer', $session))->assertSessionHas('success', fn ($m) => str_starts_with($m, 'Aucun OEV à proposer'));
+        $this->assertSame(3, $session->beneficiaires()->count());
+
+        // Le DP consulte sans pouvoir proposer
+        $this->actingAs($this->dp)->post(route('parrainage.sessions.selection.proposer', $session))->assertAccesRefuse();
+    }
+
     public function test_tout_ajouter_prend_les_eligibles_filtres(): void
     {
         $session = $this->nouvelleSession();

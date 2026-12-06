@@ -242,17 +242,17 @@
     </div>
   @else
     {{-- Vue « Quotas » : un montant par région ; total ≤ enveloppe --}}
-    @php($editable = $gere && $session->parametresModifiables())
+    @php
+      $editable = $gere && $session->parametresModifiables();
+      $quotasEnregistres = $session->quotas()->exists();
+      $dejaRetenus = $session->beneficiaires()->retenus()->exists();
+    @endphp
     <form class="panel mt-3" method="POST" action="{{ route('parrainage.sessions.quotas', $session) }}" data-quotas data-enveloppe="{{ $session->enveloppe }}">
       @csrf
       @method('PUT')
       <div class="panel-header">
         <div>
-          <h2 class="h5 mb-1 section-title"><i class="bi bi-pie-chart" aria-hidden="true"></i><span>Quotas par région</span></h2>
-          <p class="text-muted mb-0">
-            Le total des quotas ne peut pas dépasser l’enveloppe de {{ Montant::fcfa($session->enveloppe) }}.
-            @unless ($editable) Les quotas sont figés depuis la validation de la session. @endunless
-          </p>
+          <h2 class="h5 mb-0 section-title"><i class="bi bi-pie-chart" aria-hidden="true"></i><span>Quotas par région</span></h2>
         </div>
         @if ($editable)
           <a class="btn btn-outline-secondary btn-sm" href="{{ route('parrainage.sessions.show', ['session' => $session, 'vue' => 'quotas', 'prorata' => 1]) }}">
@@ -280,7 +280,9 @@
           </thead>
           <tbody>
             @foreach ($regions as $region)
-              @php($valeur = old('quotas.' . $region->id, $quotas[$region->id] ?? null))
+              @php
+                $valeur = old('quotas.' . $region->id, $quotas[$region->id] ?? null);
+              @endphp
               <tr>
                 <td class="fw-semibold"><label for="quota-{{ $region->id }}" class="mb-0">{{ $region->nom }}</label></td>
                 <td class="text-end">{{ Montant::nombre($eligibles[$region->id] ?? 0) }}</td>
@@ -312,10 +314,19 @@
       @if ($editable)
         <div class="d-flex justify-content-end gap-2 mt-3">
           <a class="btn btn-outline-secondary" href="{{ route('parrainage.sessions.show', ['session' => $session, 'vue' => 'quotas']) }}">Annuler</a>
-          <button class="btn btn-primary" type="submit"><i class="bi bi-check-lg" aria-hidden="true"></i> Enregistrer les quotas</button>
+          <button class="btn {{ $quotasEnregistres ? 'btn-outline-primary' : 'btn-primary' }}" type="submit"><i class="bi bi-check-lg" aria-hidden="true"></i> Enregistrer les quotas</button>
         </div>
       @endif
     </form>
+
+    {{-- Quotas enregistrés : étape suivante, la liste proposée selon les quotas --}}
+    @if ($editable && $quotasEnregistres && ! $prorata)
+      <div class="panel mt-3 py-3 d-flex flex-wrap align-items-center gap-2">
+        <span class="fw-semibold me-auto"><i class="bi bi-arrow-right-circle me-1" aria-hidden="true"></i>Étape suivante : {{ $dejaRetenus ? 'compléter la liste selon le reste des quotas' : 'proposer la liste des OEV selon les quotas' }}</span>
+        <a class="btn btn-outline-secondary btn-sm" href="{{ route('parrainage.sessions.selection', ['session' => $session, 'onglet' => 'eligibles']) }}"><i class="bi bi-hand-index" aria-hidden="true"></i> Choisir à la main</a>
+        @include('parrainage.selection._proposer', ['session' => $session, 'deja' => $dejaRetenus])
+      </div>
+    @endif
   @endif
 </div>
 @endsection

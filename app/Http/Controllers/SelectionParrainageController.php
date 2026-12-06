@@ -135,6 +135,29 @@ class SelectionParrainageController extends Controller
             : "{$compte['retenus']} OEV retenu(s) sur la liste de la session.");
     }
 
+    /** Proposition automatique : les OEV les plus urgents de chaque région, dans la limite de son quota. */
+    public function proposer(Request $request, SessionParrainage $session): RedirectResponse
+    {
+        if ($refus = $this->refuserSiFigee($session)) {
+            return $refus;
+        }
+        if (! $session->quotas_actifs || $session->quotas()->doesntExist()) {
+            return redirect()->route('parrainage.sessions.show', ['session' => $session, 'vue' => 'quotas'])
+                ->with('error', 'Enregistrez d’abord les quotas par région.');
+        }
+
+        $resultat = $this->selection->proposerSelonQuotas($session, $request->user());
+        if ($resultat['refus']) {
+            return back()->with('error', 'Aucun OEV ajouté : ' . $resultat['refus']);
+        }
+
+        $detail = collect($resultat['regions'])->map(fn ($n, $region) => "{$region} : {$n}")->implode(', ');
+
+        return redirect()->route('parrainage.sessions.selection', ['session' => $session, 'onglet' => 'liste'])->with('success', $resultat['retenus']
+            ? "{$resultat['retenus']} OEV proposé(s) selon les quotas ({$detail}). Vérifiez la liste, puis validez-la."
+            : 'Aucun OEV à proposer : les quotas sont déjà utilisés ou aucun OEV éligible ne tient dans le reste.');
+    }
+
     /**
      * OEV cochés, ou tous les éligibles correspondant aux filtres (« tout ajouter »).
      *

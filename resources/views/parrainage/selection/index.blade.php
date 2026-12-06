@@ -77,10 +77,22 @@
   @include('parrainage.sessions._onglets', ['actif' => 'selection'])
 
   @unless ($session->parametresModifiables())
-    <div class="alert alert-info small mt-3 mb-0"><i class="bi bi-lock me-1" aria-hidden="true"></i>La session est « {{ $session->libelleEtat() }} » : la liste ci-dessous est la liste définitive, elle ne peut plus être modifiée.</div>
+    <div class="alert alert-info small mt-3 mb-0"><i class="bi bi-lock me-1" aria-hidden="true"></i>Liste définitive : elle ne peut plus être modifiée.</div>
   @endunless
 
-  {{-- Budget --}}
+  {{-- Quotas enregistrés : la liste se propose automatiquement (les plus urgents de chaque région, dans la limite de son quota) --}}
+  @if ($modifiable && $session->quotas_actifs)
+    <div class="panel mt-3 py-3 d-flex flex-wrap align-items-center gap-2">
+      @if ($session->quotas->isEmpty())
+        <span class="fw-semibold me-auto"><i class="bi bi-pie-chart me-1" aria-hidden="true"></i>Enregistrez d’abord les quotas par région.</span>
+        <a class="btn btn-primary btn-sm" href="{{ route('parrainage.sessions.show', ['session' => $session, 'vue' => 'quotas']) }}"><i class="bi bi-pie-chart" aria-hidden="true"></i> Quotas</a>
+      @else
+        <span class="fw-semibold me-auto"><i class="bi bi-magic me-1" aria-hidden="true"></i>{{ $nbRetenus ? 'Compléter la liste selon le reste des quotas' : 'Proposer la liste selon les quotas' }}</span>
+        @include('parrainage.selection._proposer', ['session' => $session, 'deja' => $nbRetenus > 0])
+      @endif
+    </div>
+  @endif
+
   {{-- Budget ; la carte « retenus » ouvre la liste de la session --}}
   <section class="row g-3 mt-1 oev-stats--compact" aria-label="Budget de la session">
     @foreach ([

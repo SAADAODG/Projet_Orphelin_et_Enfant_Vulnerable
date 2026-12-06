@@ -147,6 +147,8 @@ Route::prefix('parrainage')->name('parrainage.')->group(function () {
             Route::delete('/', [SessionParrainageController::class, 'destroy'])->name('destroy');
             // Sélection des OEV de la session : ajout, frais, validation de la liste définitive ; réception des fonds
             Route::post('/selection', [SelectionParrainageController::class, 'ajouter'])->name('selection.ajouter');
+            // Proposition automatique : les plus urgents de chaque région, dans la limite de son quota
+            Route::post('/selection/proposer', [SelectionParrainageController::class, 'proposer'])->name('selection.proposer');
             Route::put('/selection/estimations', [SelectionParrainageController::class, 'estimations'])->name('selection.estimations');
             Route::patch('/selection/{ligne}', [SelectionParrainageController::class, 'modifier'])->name('selection.modifier');
             Route::delete('/selection/{ligne}', [SelectionParrainageController::class, 'retirer'])->name('selection.retirer');

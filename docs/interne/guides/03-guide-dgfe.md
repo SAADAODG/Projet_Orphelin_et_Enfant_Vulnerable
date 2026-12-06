@@ -202,10 +202,23 @@ Vérifiez que le **total** ne dépasse pas l'enveloppe (repère 1), ajustez si b
 
 ![Quotas au prorata](captures/dgfe-15-quotas-prorata.jpg)
 
+**Étape suivante : proposer la liste.** Une fois les quotas enregistrés, cliquez sur **Proposer la
+liste selon les quotas** (sous le tableau des quotas, ou en haut de l'onglet *Sélection des OEV*).
+Pour chaque région, la plateforme retient les OEV éligibles **du plus urgent au moins urgent**,
+tant que le reste de son quota le permet ; un OEV trop coûteux pour ce reste est passé au profit
+des suivants. Les OEV sans montant à payer (frais nuls) ne sont pas proposés. Le message indique le
+nombre d'OEV retenus par région.
+
+Vérifiez ensuite la *Liste de la session* : retirez un OEV ou corrigez ses frais au besoin, puis
+**Valider la liste définitive**. **Compléter selon les quotas** ajoute les OEV suivants dans la
+limite de ce qui reste de chaque quota. **Choisir à la main** ouvre la recherche (§ 3.3).
+
 ### 3.3 Sélectionner les OEV
 
-Onglet **Sélection des OEV** → **Rechercher et ajouter des OEV**. Les OEV sont présentés **du
-besoin le plus urgent au moins urgent**.
+Onglet **Sélection des OEV** → **Rechercher et ajouter des OEV**. Seuls les OEV **éligibles** sont
+présentés, **du besoin le plus urgent au moins urgent** ; le filtre *Éligibilité* affiche aussi les
+non éligibles, avec le motif. Avec des quotas par région, la proposition automatique (§ 3.2) évite
+le plus souvent cette recherche.
 
 1. **Filtrez** : localité (repère 1, régions entières ou certaines provinces), scolarité, sexe, âge, statut, vulnérabilité, handicap… Les filtres s'appliquent
    automatiquement. Le bloc des filtres se **plie et se déplie** en cliquant sur son titre ; il

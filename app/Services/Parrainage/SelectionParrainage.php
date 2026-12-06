@@ -352,6 +352,48 @@ class SelectionParrainage
     }
 
     /**
+     * Proposition automatique selon les quotas : pour chaque région dotée d'un quota, les OEV éligibles sont
+     * retenus du besoin le plus urgent au moins urgent tant que le reste du quota (et de l'enveloppe) le permet ;
+     * un OEV trop coûteux pour le reste est passé au profit des suivants. Les OEV sans montant à payer (frais
+     * nuls ou inconnus sans plafond) ne sont pas proposés. L'ajout repasse par ajouter() (contrôle du budget).
+     *
+     * @return array{retenus: int, refus: string|null, regions: array<string, int>} regions : nom => OEV retenus
+     */
+    public function proposerSelonQuotas(SessionParrainage $session, User $utilisateur): array
+    {
+        $session->loadMissing('quotas.region');
+        $budget = $this->budget($session);
+        $resteEnveloppe = $session->aUneEnveloppe() ? $session->enveloppe - $budget['engage'] : PHP_INT_MAX;
+        $ids = [];
+        $parRegion = [];
+
+        foreach ($session->quotas->sortBy(fn ($q) => $q->region?->nom) as $quota) {
+            $reste = (int) $quota->montant - ($budget['regions'][$quota->region_id] ?? 0);
+            if ($reste <= 0) {
+                continue;
+            }
+            // Éligibles de la région, triés par score décroissant
+            $oevs = $this->eligibles($session)->where('oevs.region_id', $quota->region_id)->get();
+            $dejaFinance = $this->dejaFinance($session, $oevs->pluck('id')->all());
+            foreach ($oevs as $oev) {
+                $type = self::typePour($oev, $session);
+                $frais = self::fraisRestants(self::fraisPour($oev, $session, $type)['frais'], $dejaFinance[$oev->id] ?? 0);
+                $montant = BeneficiaireSession::montantPour($frais, $session->plafond_beneficiaire);
+                if ($montant <= 0 || $montant > $reste || $montant > $resteEnveloppe) {
+                    continue;
+                }
+                $ids[] = $oev->id;
+                $reste -= $montant;
+                $resteEnveloppe -= $montant;
+                $nom = $quota->region?->nom ?? 'Sans région';
+                $parRegion[$nom] = ($parRegion[$nom] ?? 0) + 1;
+            }
+        }
+
+        return $this->ajouter($session, $ids, $utilisateur) + ['regions' => $parRegion];
+    }
+
+    /**
      * Raison pour laquelle l'ajout $ajout (montant total et par région) dépasserait l'enveloppe ou un quota ;
      * null s'il tient dans le budget.
      *
