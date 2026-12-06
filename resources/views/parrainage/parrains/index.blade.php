@@ -26,26 +26,14 @@
 
   <div class="mt-3">@include('parrainage.parrains._onglets')</div>
 
-  {{-- Rappel de la marche à suivre, pour les agents qui découvrent le module --}}
-  <div class="alert alert-light border mt-3 mb-0 small d-flex flex-wrap gap-3 align-items-center">
-    <strong><i class="bi bi-signpost-split me-1" aria-hidden="true"></i> Avec un parrain :</strong>
-    <span><span class="badge rounded-pill text-bg-primary">1</span> Enregistrer le parrain</span>
-    <span><span class="badge rounded-pill text-bg-primary">2</span> Charger son protocole d’entente</span>
-    <span><span class="badge rounded-pill text-bg-primary">3</span> À chaque appui, lui remettre une liste d’OEV : nature, nombre d’OEV, critères (enregistrée comme appuis)</span>
-    <span class="text-muted">La fiche de chaque parrain guide ces étapes.</span>
-  </div>
-
+  {{-- La marche à suivre avec un parrain (fiche, protocole, liste d'OEV) est sur la fiche de chaque parrain --}}
   <section class="panel mt-3">
     <div class="panel-header">
       <div>
         <h2 class="h5 mb-1">Répertoire des parrains <span class="badge rounded-pill text-bg-light border ms-1">{{ $parrains->total() }}</span></h2>
-        <p class="text-muted mb-0">
-          @if (array_filter($filtres, fn ($v) => $v !== null && $v !== ''))
-            Résultats filtrés — <a href="{{ route('parrainage.parrains.index') }}" class="text-decoration-none">retirer les filtres</a>
-          @else
-            Cliquez sur un parrain pour ouvrir sa fiche (protocoles d’entente, appuis).
-          @endif
-        </p>
+        @if (array_filter($filtres, fn ($v) => $v !== null && $v !== ''))
+          <p class="text-muted mb-0">Résultats filtrés — <a href="{{ route('parrainage.parrains.index') }}" class="text-decoration-none">retirer les filtres</a></p>
+        @endif
       </div>
     </div>
       <form class="oev-toolbar" method="GET" action="{{ route('parrainage.parrains.index') }}" role="search">
@@ -73,43 +61,38 @@
         <thead>
           <tr>
             <th scope="col">Parrain</th>
-            <th scope="col">Type</th>
             <th scope="col">Contact</th>
             <th scope="col" class="text-end">OEV appuyés</th>
             <th scope="col">Statut</th>
-            <th scope="col" class="text-end">Action</th>
+            <th scope="col"><span class="visually-hidden">Ouvrir</span></th>
           </tr>
         </thead>
         <tbody>
+          {{-- Toute la ligne ouvre la fiche du parrain (modification depuis la fiche) --}}
           @forelse ($parrains as $parrain)
             <tr @class(['text-muted' => ! $parrain->actif]) data-href="{{ route('parrainage.parrains.show', $parrain) }}">
               <td>
                 <div class="d-flex align-items-center gap-3">
                   <span class="oev-avatar" aria-hidden="true">{{ mb_strtoupper(collect(preg_split('/\s+/u', trim($parrain->nom)))->take(2)->map(fn ($m) => mb_substr($m, 0, 1))->implode('')) }}</span>
-                  <span class="oev-nom">{{ $parrain->nom }}</span>
+                  <span>
+                    <span class="oev-nom d-block">{{ $parrain->nom }}</span>
+                    <span class="small text-muted">{{ $parrain->libelleType() }}</span>
+                  </span>
                 </div>
               </td>
-              <td>{{ $parrain->libelleType() }}</td>
               <td>
                 {{ $parrain->contact_nom ?? '—' }}
                 @if ($parrain->telephone)<span class="d-block small text-muted">{{ $parrain->telephone }}</span>@endif
               </td>
-              <td class="text-end">{{ $parrain->oev_appuyes_count }}</td>
+              <td class="text-end fw-semibold">{{ $parrain->oev_appuyes_count }}</td>
               <td>
                 <span class="badge rounded-pill text-bg-{{ $parrain->actif ? 'success' : 'secondary' }}">{{ $parrain->actif ? 'Actif' : 'Inactif' }}</span>
               </td>
-              <td class="text-end">
-                <div class="d-inline-flex gap-2">
-                  <a class="btn btn-light btn-sm" href="{{ route('parrainage.parrains.show', $parrain) }}" aria-label="Fiche de {{ $parrain->nom }}"><i class="bi bi-eye" aria-hidden="true"></i></a>
-                  @can('gérer parrains')
-                    <a class="btn btn-light btn-sm" href="{{ route('parrainage.parrains.edit', $parrain) }}" aria-label="Modifier {{ $parrain->nom }}"><i class="bi bi-pencil" aria-hidden="true"></i></a>
-                  @endcan
-                </div>
-              </td>
+              <td class="text-end"><a class="oev-ouvrir" href="{{ route('parrainage.parrains.show', $parrain) }}" aria-label="Fiche de {{ $parrain->nom }}"><i class="bi bi-chevron-right" aria-hidden="true"></i></a></td>
             </tr>
           @empty
             <tr>
-              <td colspan="6" class="text-center text-muted py-4">Aucun parrain trouvé.</td>
+              <td colspan="5" class="text-center text-muted py-4">Aucun parrain trouvé.</td>
             </tr>
           @endforelse
         </tbody>

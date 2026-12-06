@@ -225,7 +225,8 @@
           </div>
         </div>
         <div class="table-responsive">
-          <table class="table table-sm align-middle mb-0">
+          {{-- Texte réduit : toutes les colonnes de l'aperçu tiennent dans la largeur, sans défilement horizontal --}}
+          <table class="table table-sm align-middle mb-0 small">
             <thead><tr>@foreach (array_keys($colonnesApercu) as $titre)<th scope="col">{{ $titre }}</th>@endforeach</tr></thead>
             <tbody>
               @forelse ($apercu as $oev)
