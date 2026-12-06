@@ -336,7 +336,7 @@ des parrainés** : les suivis **à renseigner** apparaissent en premier.
 
 ![Suivi des parrainés](captures/dp-24-suivis.jpg)
 
-Cliquez sur le bouton de la ligne (**Renseigner** ou **Modifier**) : le formulaire s'ouvre dans une
+Cliquez sur la ligne (ou sur son bouton **Renseigner** ou **Modifier**) : le formulaire s'ouvre dans une
 fenêtre, avec le nom, le code et la session de l'OEV en titre. **Annuler** la ferme sans rien
 enregistrer ; en cas d'oubli ou d'erreur, la fenêtre se rouvre avec le message.
 

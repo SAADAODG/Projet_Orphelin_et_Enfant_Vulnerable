@@ -15,6 +15,9 @@
   .suivi-filtres .form-select { width: auto; min-width: 9rem; }
   .suivi-form .form-label { font-size: .8rem; font-weight: 600; color: var(--admin-muted); margin-bottom: .3rem; }
   .suivi-form .btn-group .btn { font-size: .8rem; }
+  .oev-liste tbody tr[data-suivi-cible] { cursor: pointer; }
+  .oev-liste tbody tr[data-suivi-cible]:hover td { background: var(--oev-soft); }
+  .oev-liste tbody tr[data-suivi-cible]:hover td:first-child { box-shadow: inset 3px 0 0 var(--admin-primary); }
 </style>
 @endpush
 
@@ -81,7 +84,7 @@
             @if ($filtreActif)
               Résultats filtrés — <a href="{{ route('parrainage.suivis.index', array_filter(['annee' => $f['annee'], 'etat' => $f['etat']])) }}" class="text-decoration-none">retirer les filtres</a>
             @else
-              Les suivis à renseigner apparaissent en premier.{{ $peutRenseigner ? ' Le bouton de chaque ligne ouvre son formulaire.' : '' }}
+              Les suivis à renseigner apparaissent en premier.{{ $peutRenseigner ? ' Cliquez sur une ligne pour ouvrir son formulaire.' : '' }}
             @endif
           </p>
         </div>
@@ -123,7 +126,7 @@
           <table class="table align-middle mb-0 oev-liste">
             <thead>
               <tr>
-                <th>OEV</th><th>Statut</th><th class="d-none d-lg-table-cell">Appui</th><th class="d-none d-md-table-cell">Scolarité / formation</th>
+                <th>OEV</th><th class="d-none d-lg-table-cell">Appui</th><th class="d-none d-md-table-cell">Scolarité / formation</th>
                 <th>Suivi {{ $f['annee'] }}</th><th class="text-end"><span class="visually-hidden">Action</span></th>
               </tr>
             </thead>
@@ -138,9 +141,9 @@
                   $classeSuivie = $avant['classe'];
                   $bareme = Oev::baremeMoyenne($classeSuivie);
                 @endphp
-                <tr>
+                {{-- Toute la ligne ouvre le formulaire de suivi (ou la fiche de l'OEV en simple consultation) --}}
+                <tr @if ($peutRenseigner) data-suivi-cible="#suivi-{{ $ligne->id }}" @else data-href="{{ route('oevs.show', $oev) }}" @endif>
                   <td>@include('parrainage._oev', ['oev' => $oev, 'detail' => '· ' . $oev->age() . ' ans · ' . ($oev->commune?->nom ?? $oev->province?->nom)])</td>
-                  <td><span class="oev-statut oev-statut--{{ $oev->statut }}">{{ $oev->libelle('statut', Oev::STATUTS) }}</span></td>
                   <td class="d-none d-lg-table-cell small">
                     {{ $formation ? 'Formation' : 'Scolaire' }}
                     <a class="d-block text-muted text-decoration-none" href="{{ route('parrainage.sessions.show', $ligne->session) }}">Session n°{{ $ligne->session->numero }}</a>
@@ -613,6 +616,19 @@
         });
       });
       majAnneeProchaine(true);
+    });
+
+    // Lignes cliquables : formulaire de suivi, ou fiche de l'OEV (les liens et boutons gardent leur action)
+    document.querySelectorAll('.oev-liste tbody tr').forEach(function (ligne) {
+      if (!ligne.dataset.href && !ligne.dataset.suiviCible) { return; }
+      ligne.addEventListener('click', function (e) {
+        if (e.target.closest('a, button, form, input')) { return; }
+        if (ligne.dataset.suiviCible && window.bootstrap) {
+          bootstrap.Modal.getOrCreateInstance(document.querySelector(ligne.dataset.suiviCible)).show();
+        } else if (ligne.dataset.href) {
+          if (e.ctrlKey || e.metaKey) { window.open(ligne.dataset.href, '_blank'); } else { window.location = ligne.dataset.href; }
+        }
+      });
     });
 
     // Erreur de saisie : la fenêtre du suivi concerné se rouvre avec le message
