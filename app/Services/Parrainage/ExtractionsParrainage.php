@@ -225,7 +225,8 @@ class ExtractionsParrainage
         $liste = fn (string $cle) => array_values(array_filter((array) ($f[$cle] ?? []), fn ($v) => $v !== null && $v !== ''));
         $handicap = $liste('handicap');
 
-        $requete = Oev::beneficiaires()
+        // Copie d'une liste déjà remise : ses OEV, même s'ils ne sont plus bénéficiaires depuis (désactivés, âge atteint)
+        $requete = (isset($f['copie']) ? Oev::query() : Oev::beneficiaires())
             ->dansLePerimetreDe($utilisateur)
             ->tap(fn ($q) => $this->dansLesLocalites($q, $liste('regions'), $liste('provinces')))
             ->when($liste('sexe'), fn ($q, $v) => $q->whereIn('sexe', $v))

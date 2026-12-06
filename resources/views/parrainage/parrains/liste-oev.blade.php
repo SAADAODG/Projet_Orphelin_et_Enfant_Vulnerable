@@ -55,8 +55,8 @@
         <div>
           <h2 class="h5 mb-1 section-title"><i class="bi bi-person-heart" aria-hidden="true"></i><span>OEV à proposer à {{ $parrain->nom }}</span></h2>
           <p class="text-muted mb-0">
-            <strong>1.</strong> Ajustez si besoin l’année, la nature d’appui et la zone (les OEV déjà appuyés pour cette nature sont exclus).
-            <strong>2.</strong> Téléchargez la liste en Excel ou en PDF{{ $peutEnregistrerAppuis ? ', en l’enregistrant comme appuis du parrain' : '' }}.
+            <strong>1.</strong> Ajustez si besoin l’année, la nature d’appui, la zone et le nombre d’OEV, puis cliquez sur « Appliquer les filtres » (les OEV déjà appuyés pour cette nature sont exclus).
+            <strong>2.</strong> Téléchargez la liste en Excel ou en PDF : ses OEV sont enregistrés comme appuis du parrain.
           </p>
         </div>
       </div>
@@ -82,7 +82,7 @@
               'options' => $natures->sortBy(fn ($n) => in_array($n->id, $f['natures_parrain'], true) ? 0 : 1)
                   ->mapWithKeys(fn ($n) => [$n->id => $n->libelle . (in_array($n->id, $f['natures_parrain'], true) ? ' (proposée par le parrain)' : '')])->all(),
               'valeurs' => $f['natures']->pluck('id')->all(),
-              'tous' => 'Toutes (aucun OEV exclu)',
+              'tous' => 'À choisir (obligatoire)',
             ])
           </div>
 
@@ -133,7 +133,7 @@
           </div>
 
           {{-- Données à extraire : bloc pliable (plié par défaut, les données anonymisées étant cochées d'office) --}}
-          <div class="col-12">
+          <div class="col-12" data-hors-filtres>
             <div class="bloc-repliable" data-repliable="parrain-donnees" data-replie>
               <button class="bloc-repliable-titre" type="button" data-repliable-bouton aria-expanded="true">
                 <i class="bi bi-chevron-down" aria-hidden="true"></i> Données à extraire
@@ -162,7 +162,7 @@
           </div>
 
           @if ($central)
-            <div class="col-12" data-confirmation-identite hidden>
+            <div class="col-12" data-confirmation-identite data-hors-filtres hidden>
               <div class="alert alert-warning small mb-0">
                 <div class="form-check">
                   <input class="form-check-input" type="checkbox" id="confirmation_identite" name="confirmation_identite" value="1">
@@ -174,33 +174,30 @@
             </div>
           @endif
 
-          {{-- La liste remise au parrain vaut appui : les OEV ne sont plus proposés pour cette nature cette année (ni par l'État) --}}
-          @if ($peutEnregistrerAppuis)
-            <div class="col-12">
-              <div class="border rounded-3 p-3">
-                <div class="form-check">
-                  <input class="form-check-input" type="checkbox" id="enregistrer_appuis" name="enregistrer_appuis" value="1" @checked(old('enregistrer_appuis')) @disabled($f['natures']->isEmpty())>
-                  <label class="form-check-label fw-semibold" for="enregistrer_appuis">
-                    Enregistrer ces {{ Montant::nombre($nombreListe) }} OEV comme appuis de {{ $parrain->nom }} au téléchargement
-                  </label>
-                </div>
-                <p class="small text-muted mb-2 ms-4">
-                  {{-- Plusieurs natures : un appui par OEV et par nature --}}
-                  @if ($f['natures']->count() > 1)
-                    Un appui par OEV pour chacune des natures « {{ $f['natures']->pluck('libelle')->implode(' », « ') }} » {{ $f['annee'] }} : ces OEV ne seront plus proposés pour ces natures cette année, ni par un autre parrain, ni par l’État.
-                  @elseif ($f['natures']->isNotEmpty())
-                    Appui « {{ $f['natures']->first()->libelle }} » {{ $f['annee'] }} : ces OEV ne seront plus proposés pour cette nature cette année, ni par un autre parrain, ni par l’État.
-                  @else
-                    Choisissez d’abord la nature d’appui.
-                  @endif
-                </p>
-                <div class="ms-4 col-sm-6 col-lg-3">
-                  <label class="form-label small" for="montant_appui">Montant par OEV{{ $f['natures']->count() > 1 ? ' et par nature' : '' }} (FCFA, facultatif)</label>
-                  <input class="form-control form-control-sm" id="montant_appui" name="montant_appui" type="text" inputmode="numeric" value="{{ old('montant_appui') }}" placeholder="Vide : appui en nature">
-                </div>
+          {{-- La liste remise au parrain vaut toujours appui : les OEV ne sont plus proposés pour cette nature cette année
+               (ni par l'État). Liste perdue : la retélécharger depuis « Listes remises » de la fiche du parrain. --}}
+          <div class="col-12" data-hors-filtres>
+            <div class="border rounded-3 p-3 {{ $f['natures']->isEmpty() ? 'border-warning' : 'border-primary-subtle' }}">
+              <p class="fw-semibold mb-1">
+                <i class="bi bi-gift me-1" aria-hidden="true"></i>
+                Au téléchargement, ces {{ Montant::nombre($nombreListe) }} OEV sont enregistrés comme appuis de {{ $parrain->nom }}.
+              </p>
+              <p class="small text-muted mb-2">
+                {{-- Plusieurs natures : un appui par OEV et par nature --}}
+                @if ($f['natures']->count() > 1)
+                  Un appui par OEV pour chacune des natures « {{ $f['natures']->pluck('libelle')->implode(' », « ') }} » {{ $f['annee'] }} : ces OEV ne seront plus proposés pour ces natures cette année, ni par un autre parrain, ni par l’État.
+                @elseif ($f['natures']->isNotEmpty())
+                  Appui « {{ $f['natures']->first()->libelle }} » {{ $f['annee'] }} : ces OEV ne seront plus proposés pour cette nature cette année, ni par un autre parrain, ni par l’État.
+                @else
+                  <span class="text-warning-emphasis fw-semibold">Choisissez la nature d’appui, puis appliquez les filtres : elle est obligatoire pour télécharger la liste.</span>
+                @endif
+              </p>
+              <div class="col-sm-6 col-lg-3">
+                <label class="form-label small" for="montant_appui">Montant par OEV{{ $f['natures']->count() > 1 ? ' et par nature' : '' }} (FCFA, facultatif)</label>
+                <input class="form-control form-control-sm" id="montant_appui" name="montant_appui" type="text" inputmode="numeric" value="{{ old('montant_appui') }}" placeholder="Vide : appui en nature">
               </div>
             </div>
-          @endif
+          </div>
         @endif
       </div>
 
@@ -208,15 +205,14 @@
         {{-- Exports limités (mémoire du serveur) : le bouton est désactivé, avec l'explication, au-delà --}}
         @php($pdfTropGrand = $nombreListe > FichiersExtraction::PDF_LIGNES_MAX)
         <div class="d-flex flex-wrap justify-content-end align-items-center gap-2 mt-4"
-             data-limite-export data-lignes="{{ $nombreListe }}" data-cellules-max="{{ FichiersExtraction::CELLULES_MAX }}" data-lignes-max="{{ FichiersExtraction::LIGNES_MAX }}">
+             data-limite-export @if ($f['natures']->isEmpty()) data-sans-nature @endif data-lignes="{{ $nombreListe }}" data-cellules-max="{{ FichiersExtraction::CELLULES_MAX }}" data-lignes-max="{{ FichiersExtraction::LIGNES_MAX }}">
           <p class="small text-muted mb-0 me-auto" data-limite-message @unless ($pdfTropGrand) hidden @endunless>
             @if ($pdfTropGrand) PDF limité à {{ Montant::nombre(FichiersExtraction::PDF_LIGNES_MAX) }} lignes : exportez en Excel ou affinez les filtres. @endif
           </p>
-          {{-- Les filtres s'appliquent automatiquement (bouton gardé sans JavaScript) --}}
-          <span class="small text-muted"><i class="bi bi-lightning-charge me-1" aria-hidden="true"></i>Les filtres s’appliquent automatiquement.</span>
-          <noscript><button class="btn btn-outline-secondary" type="submit"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Actualiser l’aperçu</button></noscript>
-          <button class="btn btn-outline-primary" type="submit" formaction="{{ route('parrainage.liste-parrain.export') }}" name="format" value="pdf" @disabled($pdfTropGrand)><i class="bi bi-filetype-pdf" aria-hidden="true"></i> PDF</button>
-          <button class="btn btn-primary" type="submit" formaction="{{ route('parrainage.liste-parrain.export') }}" name="format" value="xlsx" data-export-excel><i class="bi bi-file-earmark-excel" aria-hidden="true"></i> Excel</button>
+          {{-- Filtres appliqués au clic ; le téléchargement attend qu'ils le soient (le fichier = l'aperçu) --}}
+          <button class="btn btn-outline-primary btn-appliquer" type="submit" data-appliquer><i class="bi bi-funnel" aria-hidden="true"></i> Appliquer les filtres</button>
+          <button class="btn btn-outline-primary" type="submit" formaction="{{ route('parrainage.liste-parrain.export') }}" name="format" value="pdf" data-apres-filtres @disabled($pdfTropGrand || $f['natures']->isEmpty())><i class="bi bi-filetype-pdf" aria-hidden="true"></i> PDF</button>
+          <button class="btn btn-primary" type="submit" formaction="{{ route('parrainage.liste-parrain.export') }}" name="format" value="xlsx" data-export-excel data-apres-filtres @disabled($f['natures']->isEmpty())><i class="bi bi-file-earmark-excel" aria-hidden="true"></i> Excel</button>
         </div>
       @endif
     </form>
@@ -287,43 +283,25 @@
     var formulaire = document.getElementById('formParrain');
     if (!formulaire) return;
 
-    // Filtres appliqués automatiquement : listes aussitôt, listes à cocher à leur fermeture, âges après une pause
-    // de frappe. Les données à extraire, l'enregistrement des appuis et le montant ne relancent pas la recherche.
-    var CLE = 'liste-parrain-retour';
-    try {
-      var retour = JSON.parse(sessionStorage.getItem(CLE) || 'null');
-      sessionStorage.removeItem(CLE);
-      if (retour) { window.scrollTo(0, retour.y || 0); }
-    } catch (e) {}
-    var appliquer = function () {
-      try { sessionStorage.setItem(CLE, JSON.stringify({ y: window.scrollY })); } catch (e) {}
-      formulaire.requestSubmit ? formulaire.requestSubmit() : formulaire.submit();
-    };
-    var minuterie;
-    formulaire.addEventListener('change', function (e) {
-      var multi = e.target.closest('[data-multi]');
-      if (multi) { multi.dataset.modifie = '1'; return; }
-      if (e.target.name === 'annee') { clearTimeout(minuterie); appliquer(); }
-    });
-    // Nombre d'OEV : choix rapides (10, 25, 50, 100, Tous) appliqués aussitôt
-    formulaire.querySelectorAll('[data-nombre-oev]').forEach(function (bouton) {
-      bouton.addEventListener('click', function () {
-        formulaire.querySelector('#nombre_oev').value = bouton.dataset.nombreOev;
-        clearTimeout(minuterie);
-        appliquer();
+    // Filtres appliqués au clic sur « Appliquer les filtres » (voir main.js). Nombre d'OEV : les choix rapides
+    // remplissent le champ (le bouton s'allume). Entrée dans un champ applique les filtres (sans quoi le premier
+    // bouton, « PDF », lancerait le téléchargement).
+    var bouton = formulaire.querySelector('[data-appliquer]');
+    formulaire.querySelectorAll('[data-nombre-oev]').forEach(function (choix) {
+      choix.addEventListener('click', function () {
+        var champ = formulaire.querySelector('#nombre_oev');
+        champ.value = choix.dataset.nombreOev;
+        champ.dispatchEvent(new Event('input', { bubbles: true }));
+        formulaire.querySelectorAll('[data-nombre-oev]').forEach(function (b) {
+          var actif = b === choix;
+          b.classList.toggle('btn-primary', actif);
+          b.classList.toggle('btn-outline-secondary', !actif);
+          b.setAttribute('aria-pressed', actif ? 'true' : 'false');
+        });
       });
     });
-    formulaire.addEventListener('input', function (e) {
-      if (['age_min', 'age_max', 'nombre_oev'].indexOf(e.target.name) === -1) { return; }
-      clearTimeout(minuterie);
-      minuterie = setTimeout(appliquer, 700);
-    });
-    formulaire.querySelectorAll('[data-multi]').forEach(function (liste) {
-      liste.addEventListener('hidden.bs.dropdown', function () { if (liste.dataset.modifie) { appliquer(); } });
-    });
-    // Entrée dans un champ : actualise l'aperçu (sans quoi le premier bouton, « PDF », lancerait l'export)
     formulaire.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); clearTimeout(minuterie); appliquer(); }
+      if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); bouton.click(); }
     });
 
     // Localité : les provinces d'une région ne se choisissent qu'une fois la région cochée
@@ -358,8 +336,10 @@
       var verifier = function () {
         var colonnes = Math.max(1, formulaire.querySelectorAll('input[name="donnees[]"]:checked').length);
         var max = Math.min(+limite.dataset.lignesMax, Math.floor(+limite.dataset.cellulesMax / colonnes));
-        excel.disabled = lignes > max;
-        var texte = excel.disabled
+        var tropGrand = lignes > max;
+        // Sans nature d'appui, ou filtres modifiés mais pas encore appliqués : téléchargement en attente
+        excel.disabled = tropGrand || limite.hasAttribute('data-sans-nature') || formulaire.classList.contains('filtres-modifies');
+        var texte = tropGrand
           ? 'Excel limité à ' + nombre(max) + ' lignes avec ' + colonnes + ' donnée(s) cochée(s) (' + nombre(lignes) + ' OEV) : affinez les filtres ou cochez moins de données.'
           : '';
         message.textContent = [messagePdf, texte].filter(Boolean).join(' ');

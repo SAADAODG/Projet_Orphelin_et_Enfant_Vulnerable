@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Commune;
 use App\Models\JournalActivite;
+use App\Models\ListeParrain;
 use App\Models\NatureAppui;
 use App\Models\Oev;
 use App\Models\Parrain;
@@ -80,7 +81,6 @@ class PilotageParrainageController extends Controller
             'disponible' => $this->source->disponible(),
             'localites' => Perimetre::pour($utilisateur)->filtrerArborescence(Region::arborescence()),
             'parrain' => $parrain,
-            'peutEnregistrerAppuis' => $utilisateur->can(Permissions::ENREGISTRER_APPUIS),
             'f' => $filtresParrain,
             'natures' => NatureAppui::actives()->get(),
             'nombreListe' => $liste['nombre'],
@@ -154,8 +154,9 @@ class PilotageParrainageController extends Controller
 
     /**
      * Liste d'OEV à proposer à un parrain (Excel ou PDF), avec les données cochées ; anonymisée par défaut.
-     * Données d'identité (nom, code, date de naissance, tuteur…) : niveau central seulement, après
-     * confirmation explicite, tracée dans le journal.
+     * La liste remise vaut toujours appui : chaque téléchargement enregistre un appui par OEV et par nature (nature
+     * obligatoire) et garde la liste, retéléchargeable à l'identique (retelechargerListe). Données d'identité (nom, code,
+     * date de naissance, tuteur…) : niveau central seulement, après confirmation explicite, tracée dans le journal.
      */
     public function listeParrain(Request $request): Response|RedirectResponse
     {
@@ -171,27 +172,27 @@ class PilotageParrainageController extends Controller
         if ($erreur = $this->erreurDonneesParrain($request, $donnees)) {
             return back()->withInput()->withErrors($erreur);
         }
-        $identiteComplete = ExtractionsParrainage::comporteIdentite($donnees);
 
         $parrain = Parrain::with('engagements')->findOrFail($request->integer('parrain_id'));
         $f = $this->filtresListeParrain($request, $parrain);
+        if ($f['natures']->isEmpty()) {
+            return back()->withInput()->withErrors(['nature_id' => 'Choisissez au moins une nature d’appui : la liste remise au parrain est enregistrée comme appuis.']);
+        }
+        $montant = Montant::normaliserSaisie($request->input('montant_appui'));
+        if ($montant !== null && (! is_numeric($montant) || (int) $montant < 0)) {
+            return back()->withInput()->withErrors(['montant_appui' => 'Le montant par OEV doit être un nombre entier en FCFA.']);
+        }
         $liste = $this->extractions->listeParrain($utilisateur, $f);
         $format = $request->input('format');
-        $colonnes = ExtractionsParrainage::colonnesListeParrain($donnees);
-        if ($refus = $this->refuserSiTropGrand($liste['nombre'], count($colonnes), $format)) {
+        if ($refus = $this->refuserSiTropGrand($liste['nombre'], count(ExtractionsParrainage::colonnesListeParrain($donnees)), $format)) {
             return $refus;
         }
-        // La liste remise au parrain vaut appui : les OEV ne sont plus proposés pour cette nature cette année
-        $appuis = null;
-        if ($request->boolean('enregistrer_appuis')) {
-            $ids = ($liste['ids'])();
-            $appuis = $this->enregistrerAppuis($request, $parrain, $f, $ids);
-            if ($appuis instanceof RedirectResponse) {
-                return $appuis;
-            }
-            // Le fichier reprend exactement ces OEV (désormais appuyés, ils seraient sinon exclus de la liste)
-            $liste = $this->extractions->listeParrain($utilisateur, ['ids' => $ids->all()] + $f);
-        }
+
+        // La liste remise au parrain vaut appui : les OEV ne sont plus proposés pour ces natures cette année
+        $ids = ($liste['ids'])();
+        $remise = $this->enregistrerListe($request, $parrain, $f, $ids, $montant === null ? null : (int) $montant, $donnees);
+        $nombreAppuis = $ids->count() * $f['natures']->count();
+        session()->flash('success', "{$nombreAppuis} appui(s) de {$parrain->nom} enregistré(s) pour les OEV de la liste.");
 
         $resume = collect([
             'annee' => $f['annee'],
@@ -199,26 +200,66 @@ class PilotageParrainageController extends Controller
         ] + collect($f)->only(self::FILTRES_MULTIPLES)->all() + collect($f)->only(['age_min', 'age_max', 'limite'])->all())
             ->filter(fn ($v) => $v !== null && $v !== '' && $v !== [])->all();
 
+        // Le fichier reprend exactement ces OEV (désormais appuyés, ils seraient sinon exclus de la liste)
+        return $this->fichierListeParrain($utilisateur, $parrain, ['ids' => $ids->all()] + $f, $donnees, $format, $remise, [
+            "{$nombreAppuis} appui(s) « " . $f['natures']->pluck('libelle')->implode(' », « ') . " » {$f['annee']} enregistré(s) pour ces OEV.",
+        ], ['filtres' => $resume, 'liste_parrain_id' => $remise->id]);
+    }
+
+    /**
+     * Copie d'une liste déjà remise à un parrain (perdue, à renvoyer) : mêmes OEV, mêmes données, sans nouvel appui.
+     * Tracée dans le journal comme une extraction.
+     */
+    public function retelechargerListe(Request $request, Parrain $parrain, ListeParrain $liste, string $format): Response|RedirectResponse
+    {
+        abort_unless($liste->parrain_id === $parrain->id && in_array($format, ['xlsx', 'pdf'], true), 404);
+        FichiersExtraction::prevoirGrosFichier();
+        $donnees = $liste->donnees ?: ExtractionsParrainage::DONNEES_PARRAIN_PAR_DEFAUT;
+        if (ExtractionsParrainage::comporteIdentite($donnees) && $request->user()->niveau() !== User::NIVEAU_CENTRAL) {
+            abort(403);
+        }
+        $natures = $liste->naturesAppui();
+        $f = [
+            'annee' => $liste->annee, 'natures' => $natures, 'copie' => true,
+            'ids' => $liste->appuis()->distinct()->pluck('oev_id')->all(),
+        ];
+        $nombre = count($f['ids']);
+        if ($refus = $this->refuserSiTropGrand($nombre, count(ExtractionsParrainage::colonnesListeParrain($donnees)), $format)) {
+            return $refus;
+        }
+
+        return $this->fichierListeParrain($request->user(), $parrain, $f, $donnees, $format, $liste, [
+            'Copie de la liste remise le ' . $liste->created_at->format('d/m/Y à H:i') . ' (aucun nouvel appui enregistré).',
+        ], ['copie_de' => $liste->id]);
+    }
+
+    /**
+     * Fichier de la liste d'un parrain (Excel ou PDF), tracé dans le journal.
+     *
+     * @param  list<string>  $mentions  lignes ajoutées à l'en-tête du fichier
+     */
+    private function fichierListeParrain(User $utilisateur, Parrain $parrain, array $f, array $donnees, string $format, ListeParrain $remise, array $mentions, array $details): Response
+    {
+        $identiteComplete = ExtractionsParrainage::comporteIdentite($donnees);
+        $liste = $this->extractions->listeParrain($utilisateur, $f);
+        $colonnes = ExtractionsParrainage::colonnesListeParrain($donnees);
+
         JournalActivite::consigner(
             $identiteComplete ? 'extraction.liste_parrain_identite' : 'extraction.liste_parrain',
             $parrain,
-            "Liste d’OEV pour {$parrain->nom} (" . ($identiteComplete ? 'identité complète' : 'anonymisée') . ", {$format})",
-            ['filtres' => $resume, 'donnees' => $donnees, 'lignes' => $liste['nombre'], 'identite_complete' => $identiteComplete, 'format' => $format],
+            "Liste d’OEV pour {$parrain->nom} (" . ($identiteComplete ? 'identité complète' : 'anonymisée') . ", {$format})" . (isset($details['copie_de']) ? ' — copie d’une liste remise' : ''),
+            $details + ['donnees' => $donnees, 'lignes' => $liste['nombre'], 'identite_complete' => $identiteComplete, 'format' => $format],
         );
 
         $entete = [
             'titre' => "OEV proposés à {$parrain->nom}",
-            'lignes' => array_filter([
-                "OEV sans appui « " . ($f['natures']->isNotEmpty() ? $f['natures']->pluck('libelle')->implode(' », « ') : 'toutes natures') . " » pour {$f['annee']}",
+            'lignes' => array_merge(array_filter([
+                "Appui « " . $f['natures']->pluck('libelle')->implode(' », « ') . " » pour {$f['annee']}",
                 'Extraite le ' . now()->format('d/m/Y à H:i') . " par {$utilisateur->name}",
                 $identiteComplete ? 'Document confidentiel : identité complète des enfants.' : 'Liste anonymisée.',
-            ]),
+            ]), $mentions),
         ];
-        $nom = 'oev-' . Str::slug($parrain->nom) . '-' . now()->format('Ymd-His') . '.' . $format;
-        if ($appuis !== null) {
-            $entete['lignes'][] = "{$appuis} appui(s) « " . $f['natures']->pluck('libelle')->implode(' », « ') . " » {$f['annee']} enregistré(s) pour ces OEV.";
-            session()->flash('success', "{$appuis} appui(s) de {$parrain->nom} enregistré(s) pour les OEV de la liste.");
-        }
+        $nom = 'oev-' . Str::slug($parrain->nom) . '-' . $remise->created_at->format('Ymd-His') . '.' . $format;
 
         return $format === 'pdf'
             ? $this->fichiers->listePdf($liste['oevs']->collect(), $colonnes, $entete, $nom)
@@ -226,42 +267,36 @@ class PilotageParrainageController extends Controller
     }
 
     /**
-     * Appuis du parrain pour les OEV de la liste téléchargée (DP pour sa province, niveau central) : au moins une
-     * nature choisie, un appui par OEV et par nature ; montant par OEV facultatif. La liste exclut déjà les OEV appuyés
-     * pour l'une de ces natures cette année : pas de double appui. Tracé dans le journal.
-     * Renvoie le nombre d'appuis enregistrés.
+     * Liste remise et ses appuis : un appui par OEV et par nature, montant par OEV facultatif. La liste exclut déjà les
+     * OEV appuyés pour l'une de ces natures cette année : pas de double appui. Tracé dans le journal.
      *
      * @param  \Illuminate\Support\Collection<int, int>  $ids
      */
-    private function enregistrerAppuis(Request $request, Parrain $parrain, array $f, $ids): int|RedirectResponse
+    private function enregistrerListe(Request $request, Parrain $parrain, array $f, $ids, ?int $montant, array $donnees): ListeParrain
     {
-        if (! $request->user()->can(Permissions::ENREGISTRER_APPUIS)) {
-            return back()->withInput()->withErrors(['enregistrer_appuis' => 'Vous ne pouvez pas enregistrer d’appuis.']);
-        }
-        if ($f['natures']->isEmpty()) {
-            return back()->withInput()->withErrors(['nature_id' => 'Choisissez au moins une nature d’appui pour enregistrer les appuis.']);
-        }
-        $montant = Montant::normaliserSaisie($request->input('montant_appui'));
-        if ($montant !== null && (! is_numeric($montant) || (int) $montant < 0)) {
-            return back()->withInput()->withErrors(['montant_appui' => 'Le montant par OEV doit être un nombre entier en FCFA.']);
-        }
-
         $observation = 'Liste d’OEV remise au parrain le ' . now()->format('d/m/Y');
-        DB::transaction(function () use ($ids, $parrain, $f, $montant, $observation, $request) {
+
+        $liste = DB::transaction(function () use ($ids, $parrain, $f, $montant, $observation, $request, $donnees) {
+            $liste = ListeParrain::create([
+                'parrain_id' => $parrain->id, 'annee' => $f['annee'], 'natures' => $f['natures']->pluck('id')->all(),
+                'montant' => $montant, 'donnees' => $donnees, 'nombre_oev' => $ids->count(), 'created_by' => $request->user()->id,
+            ]);
             foreach ($ids as $oevId) {
                 foreach ($f['natures'] as $nature) {
                     AppuiPartenaire::create([
-                        'oev_id' => $oevId, 'parrain_id' => $parrain->id, 'annee' => $f['annee'], 'nature_appui_id' => $nature->id,
-                        'montant' => $montant === null ? null : (int) $montant, 'observations' => $observation, 'created_by' => $request->user()->id,
+                        'oev_id' => $oevId, 'parrain_id' => $parrain->id, 'liste_parrain_id' => $liste->id, 'annee' => $f['annee'],
+                        'nature_appui_id' => $nature->id, 'montant' => $montant, 'observations' => $observation, 'created_by' => $request->user()->id,
                     ]);
                 }
             }
-        });
-        $nombre = $ids->count() * $f['natures']->count();
-        JournalActivite::consigner('appui_partenaire.liste', $parrain, "Appuis de {$parrain->nom} enregistrés pour la liste d’OEV téléchargée",
-            ['nombre' => $nombre, 'oev' => $ids->count(), 'natures' => $f['natures']->pluck('code')->all(), 'annee' => $f['annee'], 'montant' => $montant]);
 
-        return $nombre;
+            return $liste;
+        });
+        JournalActivite::consigner('appui_partenaire.liste', $parrain, "Appuis de {$parrain->nom} enregistrés pour la liste d’OEV téléchargée",
+            ['nombre' => $ids->count() * $f['natures']->count(), 'oev' => $ids->count(), 'natures' => $f['natures']->pluck('code')->all(),
+                'annee' => $f['annee'], 'montant' => $montant, 'liste_parrain_id' => $liste->id]);
+
+        return $liste;
     }
 
     /**

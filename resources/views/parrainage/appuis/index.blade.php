@@ -59,6 +59,35 @@
     @endforeach
   </section>
 
+  {{-- Listes déjà remises à ce parrain (« Ses appuis ») : retéléchargeables à l'identique, sans nouvel appui --}}
+  @if ($listesRemises->isNotEmpty())
+    <section class="panel mt-3" aria-labelledby="titre-listes-remises">
+      <h2 class="h5 mb-1" id="titre-listes-remises"><i class="bi bi-file-earmark-arrow-down me-1" aria-hidden="true"></i> Listes remises à {{ $parrains[$filtres['parrain']] ?? 'ce parrain' }}</h2>
+      <p class="text-muted small mb-2">Une liste perdue se retélécharge ici, avec les mêmes OEV et les mêmes données : aucun nouvel appui n’est enregistré.</p>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead>
+            <tr><th scope="col">Remise le</th><th scope="col">Appui</th><th scope="col" class="text-end">OEV</th><th scope="col">Par</th><th scope="col" class="text-end"><span class="visually-hidden">Télécharger</span></th></tr>
+          </thead>
+          <tbody>
+            @foreach ($listesRemises as $remise)
+              <tr>
+                <td class="text-nowrap">{{ $remise->created_at->format('d/m/Y H:i') }}</td>
+                <td>{{ $remise->naturesAppui()->pluck('libelle')->implode(', ') }} · {{ $remise->annee }}@if ($remise->montant !== null) <span class="text-muted">· {{ Montant::fcfa($remise->montant) }} par OEV</span>@endif</td>
+                <td class="text-end">{{ $remise->nombre_oev }}</td>
+                <td class="small text-muted">{{ $remise->auteur?->name ?? '—' }}</td>
+                <td class="text-end text-nowrap">
+                  <a class="btn btn-outline-success btn-sm" href="{{ route('parrainage.liste-parrain.copie', [$filtres['parrain'], $remise, 'xlsx']) }}"><i class="bi bi-file-earmark-excel" aria-hidden="true"></i> Excel</a>
+                  <a class="btn btn-outline-primary btn-sm" href="{{ route('parrainage.liste-parrain.copie', [$filtres['parrain'], $remise, 'pdf']) }}"><i class="bi bi-filetype-pdf" aria-hidden="true"></i> PDF</a>
+                </td>
+              </tr>
+            @endforeach
+          </tbody>
+        </table>
+      </div>
+    </section>
+  @endif
+
   <section class="panel mt-3">
     <div class="panel-header">
       <div>
@@ -81,27 +110,27 @@
           <input class="form-control" type="search" name="q" value="{{ $filtres['q'] }}" placeholder="Code, nom ou prénom de l’OEV" aria-label="Rechercher un OEV">
         </div>
         <label class="visually-hidden" for="filtre-annee">Filtrer par année</label>
-        <select id="filtre-annee" class="form-select" name="annee" data-auto-submit>
+        <select id="filtre-annee" class="form-select" name="annee">
           <option value="">Toutes les années</option>
           @foreach ($annees as $annee)
             <option value="{{ $annee }}" @selected($filtres['annee'] === $annee)>{{ $annee }}</option>
           @endforeach
         </select>
         <label class="visually-hidden" for="filtre-nature">Filtrer par nature</label>
-        <select id="filtre-nature" class="form-select" name="nature" data-auto-submit>
+        <select id="filtre-nature" class="form-select" name="nature">
           <option value="">Toutes les natures</option>
           @foreach ($natures as $nature)
             <option value="{{ $nature->id }}" @selected($filtres['nature'] === $nature->id)>{{ $nature->libelle }}</option>
           @endforeach
         </select>
         <label class="visually-hidden" for="filtre-parrain">Filtrer par parrain</label>
-        <select id="filtre-parrain" class="form-select" name="parrain" data-auto-submit>
+        <select id="filtre-parrain" class="form-select" name="parrain">
           <option value="">Tous les parrains</option>
           @foreach ($parrains as $id => $nom)
             <option value="{{ $id }}" @selected($filtres['parrain'] === $id)>{{ $nom }}</option>
           @endforeach
         </select>
-        <button class="btn btn-primary" type="submit"><i class="bi bi-search" aria-hidden="true"></i> Rechercher</button>
+        <button class="btn btn-outline-primary btn-appliquer" type="submit" data-appliquer><i class="bi bi-search" aria-hidden="true"></i> Rechercher</button>
       </form>
     <div class="table-responsive">
       <table class="table align-middle mb-0 oev-liste">

@@ -32,7 +32,7 @@ class AppuiPartenaire extends Model
     ];
 
     protected $fillable = [
-        'oev_id', 'parrain_id', 'annee', 'nature_appui_id', 'nature_precision', 'montant', 'date_debut', 'date_fin',
+        'oev_id', 'parrain_id', 'liste_parrain_id', 'annee', 'nature_appui_id', 'nature_precision', 'montant', 'date_debut', 'date_fin',
         'observations', 'motif_doublon', 'created_by', 'updated_by',
         'constat', 'constate_le', 'constate_par', 'constat_observation',
     ];
@@ -60,6 +60,12 @@ class AppuiPartenaire extends Model
     public function nature(): BelongsTo
     {
         return $this->belongsTo(NatureAppui::class, 'nature_appui_id');
+    }
+
+    /** Liste d'OEV remise au parrain qui a enregistré cet appui. */
+    public function liste(): BelongsTo
+    {
+        return $this->belongsTo(ListeParrain::class, 'liste_parrain_id');
     }
 
     /** Auteur du constat de remise (DP ou DR). */

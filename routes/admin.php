@@ -199,6 +199,9 @@ Route::prefix('parrainage')->name('parrainage.')->group(function () {
         // Parrains > « Liste d'OEV pour un parrain » (anciennement dans Pilotage > Extractions)
         Route::get('/parrains-liste-oev', [PilotageParrainageController::class, 'extractions'])->name('liste-parrain');
         Route::get('/parrains-liste-oev/export', [PilotageParrainageController::class, 'listeParrain'])->name('liste-parrain.export');
+        // Liste déjà remise (perdue) : retéléchargée à l'identique, sans nouvel appui
+        Route::get('/parrains/{parrain}/listes/{liste}/{format}', [PilotageParrainageController::class, 'retelechargerListe'])
+            ->whereIn('format', ['xlsx', 'pdf'])->name('liste-parrain.copie');
     });
     // Suivi des appuis : le DP et le DR constatent, dans leur zone, que l'enfant a bien reçu l'appui du parrain
     Route::post('/appuis/{appui}/constat', [AppuiPartenaireController::class, 'constat'])

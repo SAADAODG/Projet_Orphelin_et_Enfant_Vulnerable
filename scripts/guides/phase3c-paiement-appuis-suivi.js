@@ -33,20 +33,20 @@ const VP = { viewport: { width: 1280, height: 800 } };
   // (la saisie unitaire et l'import Excel d'appuis ont été retirés : la liste remise au parrain vaut appui)
   await page.goto(BASE + '/admin/parrainage/parrains/1');
   await Promise.all([page.waitForNavigation(), page.click('a:has-text("Liste d’OEV pour ce parrain")')]);
-  // Natures proposées par le parrain (cochées d'office) ; la case d'enregistrement n'est active qu'avec une nature
-  if (await page.locator('#enregistrer_appuis').isDisabled()) {
-    // Liste à cocher : la première nature, appliquée à la fermeture de la liste (recharge l'aperçu)
+  // Natures proposées par le parrain (cochées d'office) ; sans nature, le téléchargement est bloqué
+  if (await page.locator('button[data-export-excel]').isDisabled()) {
+    // Liste à cocher : la première nature, puis « Appliquer les filtres » (recharge l'aperçu)
     await page.locator('#m-natures').click();
     await page.locator('input[name="natures[]"]').first().check();
-    await Promise.all([page.waitForNavigation(), page.locator('#m-natures').click()]);
+    await page.locator('#m-natures').click();
+    await Promise.all([page.waitForNavigation(), page.click('button[data-appliquer]')]);
   }
-  await page.locator('#enregistrer_appuis').check();
   await page.fill('#montant_appui', '85000');
   // Formulaire entier (de la nature d'appui aux boutons de téléchargement) : plus haut que la fenêtre
   await capturer(page, 'dgfe-40-liste-oev-parrain', {
     zone: '#formParrain',
     marge: 8,
-    reperes: [{ sel: '#m-natures', n: 1 },{ sel: 'label[for="enregistrer_appuis"]', n: 2 }, { sel: 'button[data-export-excel]', n: 3 }],
+    reperes: [{ sel: '#m-natures', n: 1 }, { sel: 'button[data-appliquer]', n: 2 }, { sel: 'button[data-export-excel]', n: 3 }],
   });
   await Promise.all([page.waitForEvent('download'), page.click('button[data-export-excel]')]);
   await context.close();

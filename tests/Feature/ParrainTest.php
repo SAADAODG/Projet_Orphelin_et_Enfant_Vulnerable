@@ -232,6 +232,14 @@ class ParrainTest extends TestCase
         $this->assertNull($lointain->refresh()->constat);
         $this->assertSame(AppuiPartenaire::RECU, $appui->refresh()->constat);
         $this->actingAs($this->central)->get(route('parrainage.appuis.index'))->assertOk()->assertDontSee('modaleConstat');
+
+        // L'administrateur peut tout faire : menu « Suivi des appuis » et constat partout
+        $admin = User::factory()->create()->assignRole('administrateur');
+        $this->actingAs($admin)->get(route('parrainage.appuis.index'))->assertOk()
+            ->assertSee('Suivi des appuis des parrains')->assertSee('modaleConstat')->assertSee(route('parrainage.appuis.edit', $lointain), false);
+        $this->post(route('parrainage.appuis.constat', $lointain), ['constat' => AppuiPartenaire::NON_RECU, 'constate_le' => now()->toDateString(), 'constat_observation' => 'Rien reçu'])
+            ->assertSessionHasNoErrors();
+        $this->assertSame(AppuiPartenaire::NON_RECU, $lointain->refresh()->constat);
     }
 
     public function test_rg01_un_deuxieme_appui_de_meme_nature_exige_une_confirmation_avec_motif(): void

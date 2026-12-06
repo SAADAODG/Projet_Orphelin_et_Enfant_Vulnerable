@@ -271,7 +271,7 @@ class PilotageParrainageTest extends TestCase
 
         // Option proposée à la DGFE ; la nature d'appui est obligatoire
         $this->actingAs($this->central)->get(route('parrainage.liste-parrain', ['parrain_id' => $this->parrain->id, 'filtre' => 1, 'annee' => '2026-2027', 'nature_id' => $scolaire->id]))
-            ->assertOk()->assertSee('name="enregistrer_appuis"', false);
+            ->assertOk()->assertSee('Au téléchargement, ces', false)->assertDontSee('name="enregistrer_appuis"', false);
         $this->get(route('parrainage.liste-parrain.export', $parametres))->assertSessionHasErrors('nature_id');
         $this->assertSame(0, AppuiPartenaire::count());
 
@@ -289,6 +289,19 @@ class PilotageParrainageTest extends TestCase
         // Désormais appuyés pour cette nature et cette année : plus proposés
         $this->get(route('parrainage.liste-parrain', ['parrain_id' => $this->parrain->id, 'filtre' => 1, 'annee' => '2026-2027', 'nature_id' => $scolaire->id]))
             ->assertOk()->assertViewHas('nombreListe', 0);
+
+        // La liste remise est gardée : retéléchargée depuis « Ses appuis », à l'identique, sans nouvel appui
+        $remise = \App\Models\ListeParrain::sole();
+        $this->assertSame([2, [$scolaire->id], 15_000], [$remise->nombre_oev, $remise->natures, $remise->montant]);
+        $this->assertSame(2, $remise->appuis()->count());
+        $this->get(route('parrainage.appuis.index', ['parrain' => $this->parrain->id]))->assertOk()
+            ->assertSee('Listes remises à ONG Espoir', false)->assertSee(route('parrainage.liste-parrain.copie', [$this->parrain, $remise, 'xlsx']), false);
+        $copie = $this->contenu($this->feuilles($this->get(route('parrainage.liste-parrain.copie', [$this->parrain, $remise, 'xlsx']))->assertOk()), 'OEV proposés');
+        $this->assertSame(2, substr_count($copie, 'Ouagadougou'));
+        $this->assertStringContainsString('Copie de la liste remise le', $copie);
+        $this->assertSame(2, AppuiPartenaire::count());
+        $this->assertSame($remise->id, JournalActivite::where('action', 'extraction.liste_parrain')->latest('id')->first()->details['copie_de']);
+        $this->actingAs($this->dp)->get(route('parrainage.liste-parrain.copie', [$this->parrain, $remise, 'pdf']))->assertAccesRefuse();
 
         // Le DR et le DP ne préparent pas de liste pour un parrain (la DGFE seule) : ils constatent la remise des appuis
         foreach ([$this->dr, $this->dp] as $local) {
@@ -348,7 +361,8 @@ class PilotageParrainageTest extends TestCase
     {
         $this->oev($this->ouagadougou, ['nom' => 'KABORE', 'prenom' => 'Alice']);
         // Données cochées comportant l'identité de l'enfant (nom, prénom)
-        $parametres = ['parrain_id' => $this->parrain->id, 'format' => 'xlsx', 'filtre' => 1, 'source' => 'eligibles', 'annee' => '2026-2027', 'donnees' => ['nom', 'prenom', 'age']];
+        $parametres = ['parrain_id' => $this->parrain->id, 'format' => 'xlsx', 'filtre' => 1, 'source' => 'eligibles', 'annee' => '2026-2027', 'donnees' => ['nom', 'prenom', 'age'],
+            'nature_id' => NatureAppui::where('code', 'scolaire')->value('id')];
 
         $this->actingAs($this->dp)->get(route('parrainage.liste-parrain.export', $parametres + ['confirmation_identite' => 1]))
             ->assertAccesRefuse();
@@ -409,7 +423,7 @@ class PilotageParrainageTest extends TestCase
         // Aperçu à l'écran : l'enfant est nommé ; le fichier anonymisé ne contient que les données cochées
         $this->get(route('parrainage.liste-parrain', $filtres))->assertOk()->assertSee('DANS_LA_ZONE')->assertSee('Initiales');
         $contenu = $this->contenu($this->feuilles($this->get(route('parrainage.liste-parrain.export',
-            $filtres + ['format' => 'xlsx', 'source' => 'eligibles', 'donnees' => ['initiales', 'sexe', 'region']]))), 'OEV proposés');
+            $filtres + ['format' => 'xlsx', 'source' => 'eligibles', 'donnees' => ['initiales', 'sexe', 'region'], 'nature_id' => NatureAppui::where('code', 'scolaire')->value('id')]))), 'OEV proposés');
         $this->assertStringContainsString('Initiales | Sexe | Région', $contenu);
         $this->assertStringNotContainsString('DANS_LA_ZONE', $contenu);
     }
@@ -423,8 +437,12 @@ class PilotageParrainageTest extends TestCase
             ->assertSee('OEV à proposer à ' . $this->parrain->nom, false)->assertDontSee('Choisir une session validée')
             ->assertDontSee('Choisir un parrain')
             // Marche à suivre : texte rendu, sans directive Blade affichée telle quelle
-            ->assertSee('en l’enregistrant comme appuis du parrain', false)->assertDontSee('@if', false)->assertDontSee('@endif', false);
+            ->assertSee('sont enregistrés comme appuis du parrain', false)->assertSee('Appliquer les filtres')
+            ->assertDontSee('@if', false)->assertDontSee('@endif', false);
+        // Sans nature d'appui : pas de téléchargement (la liste vaut toujours appui)
         $this->actingAs($this->central)->get(route('parrainage.liste-parrain.export', ['parrain_id' => $this->parrain->id, 'format' => 'pdf', 'filtre' => 1]))
+            ->assertSessionHasErrors('nature_id');
+        $this->actingAs($this->central)->get(route('parrainage.liste-parrain.export', ['parrain_id' => $this->parrain->id, 'format' => 'pdf', 'filtre' => 1, 'nature_id' => NatureAppui::where('code', 'scolaire')->value('id')]))
             ->assertOk()->assertHeader('content-type', 'application/pdf');
     }
 

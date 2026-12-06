@@ -152,19 +152,23 @@ alimente le pilotage. Les appuis ne se saisissent pas un par un ni par import Ex
    **nombre d'OEV** : 10 au départ, à changer d'un clic (10, 25, 50, 100, **Tous**) ou par
    saisie. Les OEV **déjà appuyés pour l'une de ces natures cette année** sont exclus. Affinez au
    besoin avec les **Autres critères** (sexe, statut, vulnérabilité, niveau d'étude, handicap,
-   âge). L'aperçu se met à jour automatiquement ; les enfants sont classés du besoin le plus
-   urgent au moins urgent (score de besoin).
+   âge), puis cliquez sur **Appliquer les filtres** : l'aperçu se met à jour. Les enfants sont
+   classés du besoin le plus urgent au moins urgent (score de besoin). La **nature d'appui est
+   obligatoire** pour télécharger.
 3. Au besoin, dépliez **Données à extraire**. Par défaut, la liste est anonymisée (initiales,
    âge, profil). Vous pouvez inclure les **données d'identité** des enfants (code, nom, date de
    naissance) et du **tuteur** seulement si une convention avec le parrain le prévoit : une
    confirmation est demandée et l'extraction est tracée dans le journal comme « identité
    complète ».
-4. Cochez **Enregistrer ces N OEV comme appuis** et, si vous le connaissez, le **montant par
-   OEV** (vide : appui en nature). Avec plusieurs natures, chaque OEV reçoit un appui par nature.
-5. Téléchargez la liste en **Excel** ou en **PDF**.
+4. Indiquez, si vous le connaissez, le **montant par OEV** (vide : appui en nature).
+5. Téléchargez la liste en **Excel** ou en **PDF** : ses OEV sont **toujours enregistrés comme
+   appuis** du parrain (un appui par OEV et par nature). Les boutons de téléchargement attendent
+   que les filtres modifiés soient appliqués : le fichier correspond toujours à l'aperçu.
 
-> Sans la case cochée, la liste est une simple proposition : rien n'est enregistré et les mêmes
-> enfants pourront être proposés à un autre parrain.
+**Liste perdue.** Sur la fiche du parrain, cliquez sur **Ses appuis** : le bloc **Listes remises à
+…** reprend chaque liste téléchargée (date, nature, année, nombre d'OEV, auteur). **Excel** ou
+**PDF** la retélécharge à l'identique (mêmes OEV, mêmes données), **sans enregistrer de nouvel
+appui** ; la copie est tracée dans le journal.
 
 L'onglet **Appuis enregistrés** liste les appuis de tout le pays ; le crayon d'une ligne en
 corrige le parrain, la nature, le montant, la période ou les observations.
@@ -244,7 +248,7 @@ non éligibles, avec le motif. Avec des quotas par région, la proposition autom
 le plus souvent cette recherche.
 
 1. **Filtrez** : localité (repère 1, régions entières ou certaines provinces), scolarité, sexe, âge, statut, vulnérabilité, handicap… Les filtres s'appliquent
-   automatiquement. Le bloc des filtres se **plie et se déplie** en cliquant sur son titre ; il
+   au clic sur **Appliquer les filtres**. Le bloc des filtres se **plie et se déplie** en cliquant sur son titre ; il
    est plié tant qu'aucun filtre n'est choisi, et le nombre de filtres actifs s'affiche à côté.
 
 ![Filtre par localité](captures/dgfe-16-filtre-localite.jpg)
