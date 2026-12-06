@@ -68,23 +68,26 @@
     @if ($niveau === User::NIVEAU_CENTRAL)
       <form class="db-filtre" method="GET" action="{{ route('dashboard') }}" aria-label="Filtrer le tableau de bord par localité">
         <label class="visually-hidden" for="filtre-region">Région</label>
-        <select class="form-select form-select-sm" id="filtre-region" name="region_id" data-auto-submit data-vider="province_id">
+        <select class="form-select form-select-sm" id="filtre-region" name="region_id">
           <option value="">Toutes les régions</option>
           @foreach ($regions as $region)
             <option value="{{ $region->id }}" @selected($perimetre->region?->id === $region->id)>{{ $region->nom }}</option>
           @endforeach
         </select>
-        @if ($perimetre->region)
-          <label class="visually-hidden" for="filtre-province">Province</label>
-          <select class="form-select form-select-sm" id="filtre-province" name="province_id" data-auto-submit>
-            <option value="">Toutes les provinces</option>
-            @foreach ($regions->firstWhere('id', $perimetre->region->id)->provinces as $province)
-              <option value="{{ $province->id }}" @selected($perimetre->province?->id === $province->id)>{{ $province->nom }}</option>
+        {{-- Provinces de la région choisie (liste liée, sans rechargement) --}}
+        <label class="visually-hidden" for="filtre-province">Province</label>
+        <select class="form-select form-select-sm" id="filtre-province" name="province_id" data-depend-de="region_id">
+          <option value="">Toutes les provinces</option>
+          @foreach ($regions as $region)
+            @foreach ($region->provinces as $province)
+              <option value="{{ $province->id }}" data-parent="{{ $region->id }}" @selected($perimetre->province?->id === $province->id)>{{ $province->nom }}</option>
             @endforeach
-          </select>
+          @endforeach
+        </select>
+        <button class="btn btn-outline-primary btn-sm btn-appliquer" type="submit" data-appliquer><i class="bi bi-funnel" aria-hidden="true"></i> Appliquer</button>
+        @if ($perimetre->region)
           <a class="btn btn-outline-secondary btn-sm" href="{{ route('dashboard') }}">Tout le pays</a>
         @endif
-        <noscript><button class="btn btn-primary btn-sm" type="submit">Filtrer</button></noscript>
       </form>
     @endif
   </div>

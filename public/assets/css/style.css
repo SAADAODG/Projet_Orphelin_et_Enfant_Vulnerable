@@ -2194,3 +2194,45 @@ html:not([data-theme="dark"]) {
     padding-left: 0;
   }
 }
+
+/* Filtres appliqués au clic : le bouton « Appliquer les filtres » s'allume dès qu'un filtre change (voir main.js) */
+.btn-appliquer {
+  white-space: nowrap;
+}
+
+.btn-appliquer.is-attente {
+  background: var(--admin-primary);
+  border-color: var(--admin-primary);
+  color: #fff;
+  animation: appliquer-pulse 1.6s ease-in-out infinite;
+}
+
+.btn-appliquer.is-attente:hover,
+.btn-appliquer.is-attente:focus-visible {
+  background: var(--admin-primary-dark);
+  color: #fff;
+}
+
+.filtres-note {
+  align-self: center;
+  flex: 0 1 auto;
+  min-width: 0;
+  color: var(--admin-primary-dark);
+  font-size: .8rem;
+  font-weight: 600;
+}
+
+.filtres-note:empty {
+  display: none;
+}
+
+@keyframes appliquer-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, .45); }
+  50% { box-shadow: 0 0 0 .35rem rgba(37, 99, 235, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-appliquer.is-attente {
+    animation: none;
+  }
+}

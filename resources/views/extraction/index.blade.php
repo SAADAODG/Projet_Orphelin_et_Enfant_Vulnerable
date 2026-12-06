@@ -74,8 +74,8 @@
           <button class="btn btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#criteres" aria-expanded="{{ $nbFiltres ? 'true' : 'false' }}" aria-controls="criteres">
             <i class="bi bi-sliders" aria-hidden="true"></i> Critères @if ($nbFiltres)<span class="badge rounded-pill text-bg-primary ms-1">{{ $nbFiltres }}</span>@endif
           </button>
-          {{-- Filtres appliqués automatiquement (bouton gardé sans JavaScript) --}}
-          <noscript><button class="btn btn-primary" type="submit"><i class="bi bi-funnel" aria-hidden="true"></i> Filtrer</button></noscript>
+          {{-- Filtres appliqués au clic (le bouton s'allume dès qu'un filtre change) --}}
+          <button class="btn btn-outline-primary btn-appliquer" type="submit" data-appliquer><i class="bi bi-funnel" aria-hidden="true"></i> Appliquer les filtres</button>
           @if ($nbFiltres)
             <a class="btn btn-link px-1" href="{{ route('extraction.index') }}">Réinitialiser</a>
           @endif
@@ -174,7 +174,8 @@
       </div>
 
       <div class="ext-actions justify-content-end mt-3">
-        <span class="small text-muted me-auto"><i class="bi bi-lightning-charge me-1" aria-hidden="true"></i>Les filtres s’appliquent automatiquement ; dans une liste, cochez une ou plusieurs valeurs.</span>
+        <span class="small text-muted me-auto">Dans une liste, cochez une ou plusieurs valeurs, puis appliquez les filtres.</span>
+        <button class="btn btn-outline-primary btn-appliquer" type="submit" data-appliquer><i class="bi bi-funnel" aria-hidden="true"></i> Appliquer les filtres</button>
         @if ($nbFiltres)<a class="btn btn-link" href="{{ route('extraction.index') }}">Réinitialiser les filtres</a>@endif
       </div>
     </div>
@@ -350,45 +351,9 @@
     formulaire.addEventListener('change', maj);
     maj();
   })();
-  // Filtres appliqués automatiquement : listes simples aussitôt, listes à cocher à leur fermeture,
-  // saisies (recherche, âges, dates) après une courte pause. La position de la page est retrouvée au rechargement.
+  // Filtres appliqués au clic sur « Appliquer les filtres » (voir main.js)
   (function () {
     var filtres = document.getElementById('formFiltres');
-    var CLE = 'extraction-retour';
-    try {
-      var retour = JSON.parse(sessionStorage.getItem(CLE) || 'null');
-      sessionStorage.removeItem(CLE);
-      if (retour) {
-        window.scrollTo(0, retour.y || 0);
-        var champ = retour.champ && document.getElementById(retour.champ);
-        if (champ) {
-          champ.focus({ preventScroll: true });
-          if (champ.setSelectionRange && champ.type === 'search') { champ.setSelectionRange(champ.value.length, champ.value.length); }
-        }
-      }
-    } catch (e) {}
-    var minuterie;
-    var appliquer = function (declencheur) {
-      clearTimeout(minuterie);
-      try { sessionStorage.setItem(CLE, JSON.stringify({ y: window.scrollY, champ: declencheur && declencheur.id })); } catch (e) {}
-      filtres.requestSubmit ? filtres.requestSubmit() : filtres.submit();
-    };
-    filtres.addEventListener('change', function (e) {
-      var multi = e.target.closest('[data-multi]');
-      if (multi) { multi.dataset.modifie = '1'; return; }
-      if (e.target.tagName === 'SELECT') { appliquer(e.target); }
-      else if (e.target.type === 'date') { appliquer(e.target); }
-    });
-    filtres.addEventListener('input', function (e) {
-      if (!e.target.matches('input[type="search"], input[type="number"]')) { return; }
-      clearTimeout(minuterie);
-      minuterie = setTimeout(function () { appliquer(e.target); }, 700);
-    });
-    filtres.querySelectorAll('[data-multi]').forEach(function (liste) {
-      liste.addEventListener('hidden.bs.dropdown', function () {
-        if (liste.dataset.modifie) { appliquer(liste.querySelector('[data-bs-toggle]')); }
-      });
-    });
     // URL plus lisible : les filtres laissés vides ne sont pas envoyés
     filtres.addEventListener('submit', function () {
       this.querySelectorAll('input, select').forEach(function (champ) { if (!champ.value) { champ.disabled = true; } });

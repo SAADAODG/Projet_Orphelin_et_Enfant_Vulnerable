@@ -146,10 +146,12 @@ localité…).
      revenus, logement ;
    - **Scolarité et formation** : situation scolaire, niveau, classe, système éducatif,
      établissement, appréciation, performances, formation professionnelle.
-3. Les filtres s'appliquent automatiquement, sans bouton à cliquer. Dans une liste (par exemple
-   **Statut OEV**, repère 2), cochez une ou plusieurs valeurs : la recherche se relance à la
-   fermeture de la liste et retient les dossiers qui ont l'une ou l'autre des valeurs cochées.
-   **Réinitialiser** efface tous les filtres.
+3. Dans une liste (par exemple **Statut OEV**, repère 2), cochez une ou plusieurs valeurs : la
+   recherche retient les dossiers qui ont l'une ou l'autre des valeurs cochées.
+4. Cliquez sur **Appliquer les filtres**. Rien ne s'applique tout seul : dès qu'un filtre change,
+   le bouton s'allume (en bleu, avec la mention « Filtres modifiés ») tant que vous ne l'avez pas
+   cliqué. C'est le cas sur toutes les listes de la plateforme (bouton **Appliquer les filtres**,
+   **Rechercher** ou **Afficher**). **Réinitialiser** efface tous les filtres.
 
 ![Critères de filtrage](captures/commun-12-extraction-criteres.jpg)
 

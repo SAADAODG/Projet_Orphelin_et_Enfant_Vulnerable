@@ -77,7 +77,7 @@
         <input class="form-control" name="q" type="search" value="{{ $filtres['recherche'] }}" placeholder="Code OEV, nom, prénom, tuteur, localité, établissement…" aria-label="Rechercher un OEV">
       </div>
       @include('partials.filtre-localite', ['localites' => $localites, 'regionId' => $filtres['region_id'], 'provinceId' => $filtres['province_id']])
-      <button class="btn btn-primary" type="submit"><i class="bi bi-search" aria-hidden="true"></i> Rechercher</button>
+      <button class="btn btn-outline-primary btn-appliquer" type="submit" data-appliquer><i class="bi bi-search" aria-hidden="true"></i> Rechercher</button>
     </form>
 
     @if ($oevs->isEmpty())

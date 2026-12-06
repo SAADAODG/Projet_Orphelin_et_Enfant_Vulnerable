@@ -227,28 +227,80 @@
     }
   });
 
-  // Filtres envoyés dès qu'ils changent (remplace les attributs onchange, interdits par la CSP).
-  // data-vider="champ" : vide ce champ avant l'envoi (ex. la province quand la région change) ;
-  // data-desactiver="champ" : le retire de l'envoi.
-  document.addEventListener("change", function (event) {
-    var champ = event.target.closest?.("[data-auto-submit]");
-    var form = champ?.form;
-    if (!form) {
-      return;
-    }
+  // Filtres : rien ne s'applique tout seul. Le bouton [data-appliquer] du formulaire envoie les filtres ; dès qu'un
+  // champ change, il s'allume (classe is-attente) et la mention « Filtres modifiés » apparaît à côté. Les boutons
+  // [data-apres-filtres] (exports…) attendent alors que les filtres soient appliqués : le fichier correspond toujours
+  // à la liste affichée. Un champ dans [data-hors-filtres] (données à extraire, montant…) ne compte pas.
+  function initFiltres() {
+    document.querySelectorAll("form").forEach(function (form) {
+      var boutons = form.querySelectorAll("[data-appliquer]");
+      var bouton = boutons[0];
+      if (!bouton) {
+        return;
+      }
+      var note = document.createElement("span");
+      note.className = "filtres-note";
+      note.setAttribute("role", "status");
+      bouton.insertAdjacentElement("afterend", note);
+      var modifie = false;
+      var marquer = function (event) {
+        if (modifie || event.target.closest("[data-hors-filtres]") || !event.target.name) {
+          return;
+        }
+        modifie = true;
+        form.classList.add("filtres-modifies");
+        boutons.forEach(function (b) {
+          b.classList.add("is-attente");
+        });
+        note.innerHTML = '<i class="bi bi-arrow-left-short" aria-hidden="true"></i>Filtres modifiés : cliquez sur « ' + bouton.textContent.trim() + " »";
+        form.querySelectorAll("[data-apres-filtres]").forEach(function (b) {
+          b.disabled = true;
+          b.title = "Appliquez d’abord les filtres";
+        });
+      };
+      form.addEventListener("change", marquer);
+      form.addEventListener("input", marquer);
+    });
+  }
+  onReady(initFiltres);
 
-    var aVider = champ.dataset.vider && form.elements.namedItem(champ.dataset.vider);
+  // data-vider="champ" : vide ce champ quand celui-ci change (ex. la province quand la région change).
+  document.addEventListener("change", function (event) {
+    var champ = event.target.closest?.("[data-vider]");
+    var aVider = champ?.form && champ.form.elements.namedItem(champ.dataset.vider);
     if (aVider) {
       aVider.value = "";
+      aVider.dispatchEvent(new Event("change", { bubbles: true }));
     }
-
-    var aDesactiver = champ.dataset.desactiver && form.elements.namedItem(champ.dataset.desactiver);
-    if (aDesactiver) {
-      aDesactiver.disabled = true;
-    }
-
-    form.submit();
   });
+
+  // Listes liées : <select data-depend-de="region_id"> dont les options [data-parent] suivent la valeur de ce champ
+  // (ex. les provinces de la région choisie). Sans valeur, la liste est masquée et n'est pas envoyée.
+  function initListesLiees() {
+    document.querySelectorAll("select[data-depend-de]").forEach(function (liste) {
+      var parent = liste.form && liste.form.elements.namedItem(liste.dataset.dependDe);
+      if (!parent) {
+        return;
+      }
+      var bloc = liste.closest("[data-depend-bloc]") || liste;
+      var maj = function () {
+        var valeur = parent.value;
+        Array.prototype.forEach.call(liste.options, function (option) {
+          if (option.dataset.parent !== undefined) {
+            option.hidden = option.disabled = option.dataset.parent !== valeur;
+          }
+        });
+        if (liste.selectedOptions[0]?.disabled) {
+          liste.value = "";
+        }
+        bloc.hidden = valeur === "";
+        liste.disabled = valeur === "";
+      };
+      parent.addEventListener("change", maj);
+      maj();
+    });
+  }
+  onReady(initListesLiees);
 
   // Recherche dans une longue liste déroulante (écoles, établissements…) : <div data-recherche-liste> contient le champ
   // de recherche et le bouton [data-rechercher-liste] ; la liste <select> suit ce bloc. Le bouton (ou Entrée) applique la

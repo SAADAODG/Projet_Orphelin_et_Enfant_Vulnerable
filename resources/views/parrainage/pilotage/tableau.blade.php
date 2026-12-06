@@ -64,27 +64,27 @@
 
   <form class="pil-filtres panel mt-3" method="GET" action="{{ route('parrainage.pilotage.index') }}" aria-label="Filtrer le tableau de bord">
     <label class="visually-hidden" for="filtre-annee">Année</label>
-    <select class="form-select form-select-sm w-auto" id="filtre-annee" name="annee" title="Année scolaire" data-auto-submit data-vider="session_id">
+    <select class="form-select form-select-sm w-auto" id="filtre-annee" name="annee" title="Année scolaire" data-vider="session_id">
       @foreach (SessionParrainage::anneesScolaires($f['annee']) as $annee)
         <option value="{{ $annee }}" @selected($f['annee'] === $annee)>{{ $annee }}</option>
       @endforeach
     </select>
     <label class="visually-hidden" for="filtre-session">Session</label>
-    <select class="form-select form-select-sm" id="filtre-session" name="session_id" data-auto-submit>
+    <select class="form-select form-select-sm" id="filtre-session" name="session_id">
       <option value="">Toutes les sessions de l’année</option>
       @foreach ($f['sessions'] as $session)
         <option value="{{ $session->id }}" @selected($f['session']?->id === $session->id)>Session n°{{ $session->numero }}@if ($central) — {{ $session->description }}@endif</option>
       @endforeach
     </select>
     <label class="visually-hidden" for="filtre-type">Type d’appui</label>
-    <select class="form-select form-select-sm" id="filtre-type" name="type_appui" data-auto-submit>
+    <select class="form-select form-select-sm" id="filtre-type" name="type_appui">
       <option value="">Tous les types d’appui</option>
       @foreach (SessionParrainage::TYPES_APPUI as $cle => $libelle)
         <option value="{{ $cle }}" @selected($f['type_appui'] === $cle)>{{ $libelle }}</option>
       @endforeach
     </select>
     <label class="visually-hidden" for="filtre-sexe">Sexe</label>
-    <select class="form-select form-select-sm" id="filtre-sexe" name="sexe" data-auto-submit>
+    <select class="form-select form-select-sm" id="filtre-sexe" name="sexe">
       <option value="">Les deux sexes</option>
       @foreach (Oev::SEXES as $cle => $libelle)
         <option value="{{ $cle }}" @selected($f['sexe'] === $cle)>{{ $libelle }}</option>
@@ -92,23 +92,24 @@
     </select>
     @if ($f['perimetre']->niveau === User::NIVEAU_CENTRAL)
       <label class="visually-hidden" for="filtre-region">Région</label>
-      <select class="form-select form-select-sm" id="filtre-region" name="region_id" data-auto-submit data-vider="province_id">
+      <select class="form-select form-select-sm" id="filtre-region" name="region_id">
         <option value="">Toutes les régions</option>
         @foreach ($regions as $region)
           <option value="{{ $region->id }}" @selected($f['perimetre']->region?->id === $region->id)>{{ $region->nom }}</option>
         @endforeach
       </select>
-      @if ($f['perimetre']->region)
-        <label class="visually-hidden" for="filtre-province">Province</label>
-        <select class="form-select form-select-sm" id="filtre-province" name="province_id" data-auto-submit>
-          <option value="">Toutes les provinces</option>
-          @foreach ($regions->firstWhere('id', $f['perimetre']->region->id)?->provinces ?? [] as $province)
-            <option value="{{ $province->id }}" @selected($f['perimetre']->province?->id === $province->id)>{{ $province->nom }}</option>
+      {{-- Provinces de la région choisie (liste liée, sans rechargement) --}}
+      <label class="visually-hidden" for="filtre-province">Province</label>
+      <select class="form-select form-select-sm" id="filtre-province" name="province_id" data-depend-de="region_id">
+        <option value="">Toutes les provinces</option>
+        @foreach ($regions as $region)
+          @foreach ($region->provinces as $province)
+            <option value="{{ $province->id }}" data-parent="{{ $region->id }}" @selected($f['perimetre']->province?->id === $province->id)>{{ $province->nom }}</option>
           @endforeach
-        </select>
-      @endif
+        @endforeach
+      </select>
     @endif
-    <noscript><button class="btn btn-outline-secondary btn-sm" type="submit">Filtrer</button></noscript>
+    <button class="btn btn-outline-primary btn-sm btn-appliquer" type="submit" data-appliquer><i class="bi bi-funnel" aria-hidden="true"></i> Appliquer les filtres</button>
   </form>
 
   @unless ($disponible)

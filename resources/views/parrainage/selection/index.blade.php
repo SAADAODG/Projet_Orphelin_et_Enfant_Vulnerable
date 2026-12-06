@@ -163,7 +163,7 @@
       <form class="d-flex flex-wrap gap-2 mt-3" method="GET" action="{{ route('parrainage.sessions.selection', $session) }}" role="search">
         <input type="hidden" name="onglet" value="liste">
         <input class="form-control form-control-sm w-auto" type="search" name="recherche" value="{{ $rechercheListe }}" placeholder="Code OEV, nom ou prénom" aria-label="Rechercher dans la liste de la session">
-        <button class="btn btn-outline-secondary btn-sm" type="submit"><i class="bi bi-search" aria-hidden="true"></i> Rechercher</button>
+        <button class="btn btn-outline-primary btn-sm btn-appliquer" type="submit" data-appliquer><i class="bi bi-search" aria-hidden="true"></i> Rechercher</button>
         @if ($rechercheListe)<a class="btn btn-link btn-sm" href="{{ route('parrainage.sessions.selection', ['session' => $session, 'onglet' => 'liste']) }}">Effacer</a>@endif
       </form>
     @endif
@@ -230,12 +230,12 @@
             @include('parrainage.selection._filtre-localites', ['localites' => $localites, 'regions' => $f['regions'], 'provinces' => $f['provinces']])
           </div>
         </div>
-        @if ($nbFiltres)
-          <div class="d-flex justify-content-end mt-2">
+        <div class="d-flex flex-wrap justify-content-end align-items-center gap-2 mt-2">
+          @if ($nbFiltres)
             <a class="btn btn-link btn-sm" href="{{ route('parrainage.sessions.selection', ['session' => $session, 'onglet' => 'eligibles']) }}">Réinitialiser</a>
-          </div>
-        @endif
-        <noscript><button class="btn btn-primary btn-sm mt-2" type="submit">Filtrer</button></noscript>
+          @endif
+          <button class="btn btn-outline-primary btn-sm btn-appliquer" type="submit" data-appliquer><i class="bi bi-funnel" aria-hidden="true"></i> Appliquer les filtres</button>
+        </div>
       </form>
 
       {{-- Estimation du coût : frais de scolarité cumulés + montants estimatifs pour les OEV sans frais connus --}}
@@ -555,17 +555,11 @@
       });
     };
 
-    // Filtres : appliqués automatiquement ; filtres vides non envoyés (URL plus lisible)
+    // Filtres : appliqués au clic sur « Appliquer les filtres » (voir main.js) ; filtres vides non envoyés (URL plus lisible)
     var filtres = document.getElementById('formFiltresSelection');
     if (filtres) {
       filtres.addEventListener('submit', function () {
         filtres.querySelectorAll('input, select').forEach(function (c) { if (!c.value) { c.disabled = true; } });
-      });
-      brancherAuto(filtres, 700);
-      filtres.querySelectorAll('[data-multi]').forEach(function (liste) {
-        liste.addEventListener('hidden.bs.dropdown', function () {
-          if (liste.dataset.modifie) { envoyerAuto(filtres, liste.querySelector('[data-bs-toggle]')); }
-        });
       });
       // Localité : les provinces d'une région ne se choisissent qu'une fois la région cochée
       filtres.querySelectorAll('[data-region]').forEach(function (bloc) {

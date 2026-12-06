@@ -48,14 +48,14 @@
       <input class="form-control form-control-sm w-auto" type="search" name="q" value="{{ $filtres['q'] }}" placeholder="Code OEV, nom ou prénom" aria-label="Rechercher un OEV">
       @if ($vue !== 'age')
         <label class="visually-hidden" for="filtre-motif">Filtrer par motif</label>
-        <select id="filtre-motif" class="form-select form-select-sm w-auto" name="motif" data-auto-submit>
+        <select id="filtre-motif" class="form-select form-select-sm w-auto" name="motif">
           <option value="">Tous les motifs</option>
           @foreach (Oev::MOTIFS_DESACTIVATION as $cle => $libelle)
             <option value="{{ $cle }}" @selected($filtres['motif'] === $cle)>{{ $libelle }}</option>
           @endforeach
         </select>
       @endif
-      <button class="btn btn-outline-secondary btn-sm" type="submit"><i class="bi bi-search" aria-hidden="true"></i> Rechercher</button>
+      <button class="btn btn-outline-primary btn-sm btn-appliquer" type="submit" data-appliquer><i class="bi bi-search" aria-hidden="true"></i> Rechercher</button>
       @if (array_filter($filtres))
         <a class="btn btn-link btn-sm" href="{{ route('oevs.sortants', $vue !== 'desactives' ? ['vue' => $vue] : []) }}">Effacer</a>
       @endif

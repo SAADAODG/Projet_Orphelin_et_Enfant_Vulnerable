@@ -30,14 +30,14 @@
       </div>
       <form class="d-flex flex-wrap gap-2" method="GET" action="{{ route('localites.provinces.index') }}">
         <label class="visually-hidden" for="filtre-region-id">Filtrer par région</label>
-        <select id="filtre-region-id" class="form-select form-select-sm" name="region_id" data-auto-submit>
+        <select id="filtre-region-id" class="form-select form-select-sm" name="region_id">
           <option value="">Toutes les régions</option>
           @foreach ($regions as $r)
             <option value="{{ $r->id }}" @selected((string) $regionId === (string) $r->id)>{{ $r->nom }}</option>
           @endforeach
         </select>
         <input class="form-control form-control-sm" type="search" name="q" value="{{ $search }}" placeholder="Rechercher une province" aria-label="Rechercher une province">
-        <button class="btn btn-outline-secondary btn-sm" type="submit" aria-label="Rechercher"><i class="bi bi-search" aria-hidden="true"></i></button>
+        <button class="btn btn-outline-primary btn-sm btn-appliquer" type="submit" data-appliquer><i class="bi bi-search" aria-hidden="true"></i> Rechercher</button>
       </form>
     </div>
     <div class="table-responsive">

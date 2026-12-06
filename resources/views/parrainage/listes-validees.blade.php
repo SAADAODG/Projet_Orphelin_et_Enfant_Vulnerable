@@ -45,11 +45,12 @@
   @else
     <form class="d-flex flex-wrap gap-2 align-items-center mt-3" method="GET" action="{{ route('parrainage.listes-validees') }}">
       <label class="form-label mb-0 fw-semibold" for="session">Session</label>
-      <select class="form-select form-select-sm w-auto" id="session" name="session" data-auto-submit>
+      <select class="form-select form-select-sm w-auto" id="session" name="session">
         @foreach ($sessions as $s)
           <option value="{{ $s->id }}" @selected($s->id === $session->id)>{{ $s->reference() }} · {{ $s->libelleTypeAppui() }} · {{ $aCompleter->has($s->id) ? 'à compléter' : $s->libelleEtat() }}</option>
         @endforeach
       </select>
+      <button class="btn btn-outline-primary btn-sm btn-appliquer" type="submit" data-appliquer><i class="bi bi-eye" aria-hidden="true"></i> Afficher</button>
       @if ($aCompleter->has($session->id))
         <span class="badge rounded-pill text-bg-warning"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Établissements ou RIB à compléter</span>
       @endif

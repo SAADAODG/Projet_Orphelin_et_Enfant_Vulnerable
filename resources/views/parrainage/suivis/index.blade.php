@@ -120,7 +120,7 @@
             <option value="{{ SessionParrainage::TYPE_FORMATION }}" @selected($f['type'] === SessionParrainage::TYPE_FORMATION)>Formation professionnelle</option>
           </select>
         </div>
-        <noscript><button class="btn btn-primary" type="submit"><i class="bi bi-search" aria-hidden="true"></i> Rechercher</button></noscript>
+        <button class="btn btn-outline-primary btn-appliquer" type="submit" data-appliquer><i class="bi bi-search" aria-hidden="true"></i> Rechercher</button>
       </form>
 
       @if ($lignes->isEmpty())
@@ -456,22 +456,15 @@
 @push('scripts')
 <script nonce="{{ $cspNonce }}">
   document.addEventListener('DOMContentLoaded', function () {
-    // Filtres appliqués automatiquement (listes : tout de suite ; recherche : après une pause de frappe)
+    // Filtres appliqués au clic sur « Rechercher » (voir main.js) ; filtres vides non envoyés (URL plus lisible)
     var filtres = document.getElementById('formFiltresSuivi');
     if (filtres) {
-      var minuterie;
-      var envoyer = function () { filtres.requestSubmit ? filtres.requestSubmit() : filtres.submit(); };
       filtres.addEventListener('submit', function () {
         filtres.querySelectorAll('input, select').forEach(function (c) { if (!c.value) { c.disabled = true; } });
       });
+      // Les sessions dépendent de l'année : une autre année remet « Toutes les sessions »
       filtres.addEventListener('change', function (e) {
         if (e.target.name === 'annee') { var s = filtres.querySelector('[name="session"]'); if (s) { s.value = ''; } }
-        envoyer();
-      });
-      filtres.addEventListener('input', function (e) {
-        if (e.target.type !== 'search') { return; }
-        clearTimeout(minuterie);
-        minuterie = setTimeout(envoyer, 700);
       });
     }
 

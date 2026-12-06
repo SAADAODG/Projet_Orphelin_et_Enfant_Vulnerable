@@ -79,13 +79,13 @@
     </div>
     @include('partials.filtre-localite', ['localites' => $localites, 'regionId' => $filtres['region_id'], 'provinceId' => $filtres['province_id']])
     <label class="visually-hidden" for="filtre-statut">Filtrer par statut de l’enfant</label>
-    <select id="filtre-statut" class="form-select" name="statut" data-auto-submit>
+    <select id="filtre-statut" class="form-select" name="statut">
       <option value="">Tous les statuts</option>
       @foreach (Oev::STATUTS as $cle => $label)
         <option value="{{ $cle }}" @selected($filtres['statut'] === $cle)>{{ $label }}</option>
       @endforeach
     </select>
-    <button class="btn btn-primary" type="submit"><i class="bi bi-search" aria-hidden="true"></i> Rechercher</button>
+    <button class="btn btn-outline-primary btn-appliquer" type="submit" data-appliquer><i class="bi bi-search" aria-hidden="true"></i> Rechercher</button>
   </form>
 
   @if ($oevs->isEmpty())

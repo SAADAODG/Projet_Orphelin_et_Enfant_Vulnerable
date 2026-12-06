@@ -55,14 +55,14 @@
         <form method="GET" action="{{ route('admin.plaintes.index') }}" class="d-flex flex-wrap gap-2">
           @if ($lecture)<input type="hidden" name="lecture" value="{{ $lecture }}">@endif
           <label class="visually-hidden" for="filtre-objet">Nature de la plainte</label>
-          <select id="filtre-objet" class="form-select form-select-sm w-auto" name="objet" data-auto-submit>
+          <select id="filtre-objet" class="form-select form-select-sm w-auto" name="objet">
             <option value="">Toutes les natures</option>
             @foreach (\App\Models\Plainte::OBJETS as $valeur => $libelle)
               <option value="{{ $valeur }}" @selected($objet === $valeur)>{{ $libelle }}</option>
             @endforeach
           </select>
           <input class="form-control form-control-sm table-search" type="search" name="q" value="{{ request('q') }}" placeholder="Référence, mot-clé, lieu..." aria-label="Rechercher une plainte">
-          <button class="btn btn-outline-secondary btn-sm" type="submit"><i class="bi bi-search" aria-hidden="true"></i><span class="visually-hidden">Rechercher</span></button>
+          <button class="btn btn-outline-primary btn-sm btn-appliquer" type="submit" data-appliquer><i class="bi bi-search" aria-hidden="true"></i> Rechercher</button>
         </form>
         <div class="dropdown">
           <button class="btn btn-success btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" @disabled(! $plaintes->total())>

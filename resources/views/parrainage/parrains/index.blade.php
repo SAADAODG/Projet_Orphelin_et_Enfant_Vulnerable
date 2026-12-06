@@ -42,19 +42,19 @@
           <input class="form-control" type="search" name="q" value="{{ $filtres['q'] }}" placeholder="Nom ou contact" aria-label="Rechercher un parrain">
         </div>
         <label class="visually-hidden" for="filtre-type">Filtrer par type</label>
-        <select id="filtre-type" class="form-select" name="type" data-auto-submit>
+        <select id="filtre-type" class="form-select" name="type">
           <option value="">Tous les types</option>
           @foreach (Parrain::TYPES as $cle => $libelle)
             <option value="{{ $cle }}" @selected($filtres['type'] === $cle)>{{ $libelle }}</option>
           @endforeach
         </select>
         <label class="visually-hidden" for="filtre-actif">Filtrer par statut</label>
-        <select id="filtre-actif" class="form-select" name="actif" data-auto-submit>
+        <select id="filtre-actif" class="form-select" name="actif">
           <option value="">Actifs et inactifs</option>
           <option value="1" @selected($filtres['actif'] === '1')>Actifs</option>
           <option value="0" @selected($filtres['actif'] === '0')>Inactifs</option>
         </select>
-        <button class="btn btn-primary" type="submit"><i class="bi bi-search" aria-hidden="true"></i> Rechercher</button>
+        <button class="btn btn-outline-primary btn-appliquer" type="submit" data-appliquer><i class="bi bi-search" aria-hidden="true"></i> Rechercher</button>
       </form>
     <div class="table-responsive">
       <table class="table align-middle mb-0 oev-liste">

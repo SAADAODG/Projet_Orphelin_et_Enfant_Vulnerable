@@ -30,9 +30,10 @@ const REGION = process.env.REGION || 'Sourou';
   await page.waitForTimeout(300);
   await capturer(page, 'dgfe-16-filtre-localite', { reperes: [{ sel: '#m-localites', n: 1 }] });
   await page.keyboard.press('Escape');
-  await page.waitForLoadState('networkidle');
-  await page.waitForTimeout(1500);
-  await capturer(page, 'dgfe-17-filtres-selection', { reperes: [{ sel: '#m-localites', n: 1 }] });
+  // Filtres appliqués au clic sur « Appliquer les filtres » (plus d'application automatique)
+  await Promise.all([page.waitForNavigation(), page.click('#formFiltresSelection button[data-appliquer]')]);
+  await page.waitForTimeout(500);
+  await capturer(page, 'dgfe-17-filtres-selection', { reperes: [{ sel: '#m-localites', n: 1 }, { sel: '#formFiltresSelection button[data-appliquer]', n: 2 }] });
   await capturer(page, 'dgfe-18-estimation', { zone: '#formEstimations', reperes: [{ sel: '#estimation_scolarisation', n: 1 }], marge: 60 });
   await page.locator('#formAjout').scrollIntoViewIfNeeded();
   await capturer(page, 'dgfe-19-oev-eligibles', { reperes: [{ sel: '[data-case-oev]', n: 1 }, { sel: '[data-bouton-ajout]', n: 2 }] });

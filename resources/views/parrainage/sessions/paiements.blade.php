@@ -96,7 +96,7 @@
     <div class="row g-2 align-items-end">
       <div class="col-sm-6 col-lg-2">
         <label class="form-label small fw-semibold" for="par">Afficher par</label>
-        <select class="form-select form-select-sm" id="par" name="par" data-auto-submit>
+        <select class="form-select form-select-sm" id="par" name="par">
           @foreach (PaiementSessionController::AFFICHAGES as $cle => $libelle)
             <option value="{{ $cle }}" @selected($affichage === $cle)>{{ $libelle }}</option>
           @endforeach
@@ -105,7 +105,7 @@
       @if ($central)
         <div class="col-sm-6 col-lg-3">
           <label class="form-label small fw-semibold" for="region_id">Région</label>
-          <select class="form-select form-select-sm" id="region_id" name="region_id" data-auto-submit>
+          <select class="form-select form-select-sm" id="region_id" name="region_id">
             <option value="">Toutes les régions</option>
             @foreach ($localites as $region)
               <option value="{{ $region['id'] }}" @selected($filtres['region_id'] === $region['id'])>{{ $region['nom'] }}</option>
@@ -116,7 +116,7 @@
       @if ($affichage === 'etablissement')
         <div class="col-sm-6 col-lg-2">
           <label class="form-label small fw-semibold" for="paiement">Paiement</label>
-          <select class="form-select form-select-sm" id="paiement" name="paiement" data-auto-submit>
+          <select class="form-select form-select-sm" id="paiement" name="paiement">
             <option value="">Tous</option>
             @foreach (PaiementSessionController::FILTRES_PAIEMENT as $cle => $libelle)
               <option value="{{ $cle }}" @selected($filtres['paiement'] === $cle)>{{ $libelle }}</option>
@@ -125,12 +125,12 @@
         </div>
         <div class="col-sm-6 col-lg-3">
           <label class="form-label small fw-semibold" for="q">Établissement ou RIB</label>
-          <input class="form-control form-control-sm" id="q" name="q" type="search" value="{{ $filtres['q'] }}" placeholder="Nom ou RIB" data-recherche-auto>
+          <input class="form-control form-control-sm" id="q" name="q" type="search" value="{{ $filtres['q'] }}" placeholder="Nom ou RIB">
         </div>
       @endif
-      {{-- Filtres appliqués automatiquement (listes aussitôt, recherche après une courte pause de frappe) --}}
-      <div class="col-auto pb-1">
-        <noscript><button class="btn btn-outline-secondary btn-sm" type="submit"><i class="bi bi-funnel" aria-hidden="true"></i> Filtrer</button></noscript>
+      {{-- Filtres appliqués au clic sur « Appliquer les filtres » (ou Entrée dans la recherche) --}}
+      <div class="col-auto d-flex flex-wrap gap-2">
+        <button class="btn btn-outline-primary btn-sm btn-appliquer" type="submit" data-appliquer><i class="bi bi-funnel" aria-hidden="true"></i> Appliquer les filtres</button>
       </div>
     </div>
   </form>
@@ -396,17 +396,6 @@
 @push('scripts')
 <script nonce="{{ $cspNonce }}">
   document.addEventListener('DOMContentLoaded', function () {
-    // Recherche d'un établissement ou d'un RIB : envoyée après une pause de frappe, curseur remis en fin de saisie
-    var recherche = document.querySelector('[data-recherche-auto]');
-    if (recherche) {
-      var minuterie;
-      if (recherche.value) { recherche.focus(); recherche.setSelectionRange(recherche.value.length, recherche.value.length); }
-      recherche.addEventListener('input', function () {
-        clearTimeout(minuterie);
-        minuterie = setTimeout(function () { recherche.form.submit(); }, 700);
-      });
-    }
-
     // Fenêtre d'export : colonnes d'une feuille décochée inactives ; au moins une feuille
     var exportForm = document.getElementById('formExportPaiement');
     if (exportForm) {
