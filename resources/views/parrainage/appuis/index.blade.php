@@ -175,11 +175,11 @@
                             data-action="{{ route('parrainage.appuis.constat', $appui) }}" data-oev="{{ $appui->oev->nomComplet() }}"
                             data-appui="{{ $appui->libelleNature() }} · {{ $appui->parrain->nom }} · {{ $appui->annee }}"
                             data-constat="{{ $appui->constat }}" data-date="{{ $appui->constate_le?->toDateString() ?? $aujourdhui }}" data-observation="{{ $appui->constat_observation }}">
-                      <i class="bi {{ $appui->constat ? 'bi-pencil' : 'bi-clipboard2-check' }}" aria-hidden="true"></i> {{ $appui->constat ? 'Modifier' : 'Constater' }}
+                      <i class="bi {{ $appui->constat ? 'bi-pencil' : 'bi-clipboard2-check' }}" aria-hidden="true"></i> {{ $appui->constat ? 'Modifier le constat' : 'Constater' }}
                     </button>
                   @endif
                   @if ($corrige)
-                    <a class="btn btn-light btn-sm" href="{{ route('parrainage.appuis.edit', $appui) }}" aria-label="Modifier l’appui"><i class="bi bi-pencil" aria-hidden="true"></i></a>
+                    <a class="btn btn-light btn-sm text-nowrap" href="{{ route('parrainage.appuis.edit', $appui) }}" title="Corriger l’appui enregistré (parrain, nature, montant, période) en cas d’erreur de saisie"><i class="bi bi-pencil-square" aria-hidden="true"></i> Corriger l’appui</a>
                   @endif
                 </td>
               @endif

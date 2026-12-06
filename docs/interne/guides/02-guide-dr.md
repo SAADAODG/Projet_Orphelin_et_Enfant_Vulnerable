@@ -131,7 +131,7 @@ ouvrez pas la fiche. Vous en voyez ce qui concerne votre région dans les **List
   Assurez-vous que chaque enfant a bien reçu son appui : **Constater** sur la ligne, choisissez
   **Reçu**, **Reçu en partie** ou **Non reçu**, la date du constat et, si l'appui n'a pas été reçu
   en entier, une observation obligatoire. Les DP de votre région font les mêmes constats ; vous
-  pouvez les compléter ou les corriger (**Modifier**). Chaque constat est tracé dans le journal.
+  pouvez les compléter ou les corriger (**Modifier le constat**). Chaque constat est tracé dans le journal.
 - **Suivi des parrainés** : résultats de fin d'année et recommandations saisis par les DP de votre
   région ; utile pour relancer une province en retard (« À renseigner »).
 - **Pilotage** : tableau de bord du parrainage de votre région (montant engagé, couverture, profil

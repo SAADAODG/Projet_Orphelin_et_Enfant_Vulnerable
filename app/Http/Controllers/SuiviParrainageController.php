@@ -23,7 +23,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Suivi des parrainés : chaque OEV retenu sur la liste définitive d'une session reçoit un suivi de fin
- * d'année (résultat scolaire ou de formation, recommandation pour un nouveau parrainage).
+ * d'année (résultat scolaire ou de formation, scolarité de l'année prochaine).
  * Renseigné par le DP pour sa province et par le niveau central ; consulté par tous dans leur zone.
  */
 class SuiviParrainageController extends Controller
@@ -40,7 +40,6 @@ class SuiviParrainageController extends Controller
     public const ETATS = [
         'a_renseigner' => 'Suivis à renseigner',
         'renseigne' => 'Suivis renseignés',
-        'reconduire' => 'Recommandés pour un nouveau parrainage',
     ];
 
     public function index(Request $request): View
@@ -64,13 +63,11 @@ class SuiviParrainageController extends Controller
         $compteurs = [
             'total' => (clone $base)->count(),
             'renseignes' => (clone $base)->has('suivi')->count(),
-            'reconduire' => (clone $base)->whereHas('suivi', fn ($q) => $q->where('a_reconduire', true))->count(),
         ];
 
         $lignes = $base
             ->when($filtres['etat'] === 'a_renseigner', fn ($q) => $q->doesntHave('suivi'))
             ->when($filtres['etat'] === 'renseigne', fn ($q) => $q->has('suivi'))
-            ->when($filtres['etat'] === 'reconduire', fn ($q) => $q->whereHas('suivi', fn ($q) => $q->where('a_reconduire', true)))
             ->with(['oev.province', 'oev.commune', 'session', 'suivi.auteur', 'suivi.documents'])
             // Les suivis à renseigner d'abord
             ->orderByRaw('(select count(*) from suivis_parrainage s where s.beneficiaire_session_id = beneficiaires_session.id)')
@@ -123,7 +120,6 @@ class SuiviParrainageController extends Controller
                 'orientation' => $orientation,
                 'prochaine_annee' => $prochaine,
                 'details_prochaine_annee' => $details,
-                'a_reconduire' => (bool) $donnees['a_reconduire'],
                 'observation' => $donnees['observation'] ?? null,
                 // Scolarité de la fiche avant le premier suivi : la mise à jour de la fiche repart toujours de là
                 'fiche_avant' => $existant?->fiche_avant ?? FicheApresSuivi::photographier($ligne->oev),
@@ -137,7 +133,6 @@ class SuiviParrainageController extends Controller
 
         JournalActivite::consigner('parrainage.suivi', $ligne->oev, "Suivi {$suivi->annee} de l’OEV {$ligne->oev->reference()} : {$suivi->libelleResultat()}", array_filter([
             'session' => $ligne->session_parrainage_id,
-            'a_reconduire' => $suivi->a_reconduire,
             'fiche_mise_a_jour' => $miseAJour,
         ], fn ($v) => $v !== null), $request->user());
 
@@ -232,7 +227,6 @@ class SuiviParrainageController extends Controller
             // Centre de formation : facultatif (l'établissement n'est pas exigé pour une formation professionnelle)
             'prochain_type_centre' => ['nullable', Rule::in(array_keys(Oev::TYPES_ETABLISSEMENT))],
             'prochaine_duree' => ['nullable', Rule::requiredIf($c['versFormation']), 'integer', 'min:1', 'max:120'],
-            'a_reconduire' => ['required', 'boolean'],
             'observation' => ['nullable', 'string', 'max:1000'],
             // Pièces annuelles (suivi scolaire) : certificat de scolarité de l'année suivie obligatoire, sauf abandon
             ...collect(SuiviParrainage::PIECES)->mapWithKeys(fn ($libelle, $type) => ["piece_{$type}" => [
@@ -260,7 +254,6 @@ class SuiviParrainageController extends Controller
             'orientation.required' => 'Indiquez ce que fera l’OEV l’année prochaine (école, formation professionnelle ou arrêt).',
             'prochaine_filiere.required' => 'Indiquez la formation professionnelle choisie (ex : Couture).',
             'prochaine_classe.required' => 'La classe actuelle n’est pas connue : indiquez la classe de l’année prochaine.',
-            'a_reconduire.required' => 'Indiquez si l’OEV est recommandé pour un nouveau parrainage.',
             'piece_certificat_scolarite.required' => 'Joignez le certificat de scolarité de l’année suivie : il prouve que l’enfant l’a fréquentée.',
             'mimes' => 'Les pièces doivent être des fichiers PDF, JPG ou PNG.',
             'max.file' => 'Chaque pièce ne doit pas dépasser 5 Mo.',

@@ -539,7 +539,7 @@
                   @if ($suivi = $parrainage->suivi)
                     <span class="d-block small">
                       <span class="badge rounded-pill text-bg-{{ $suivi->couleur() }}">{{ $suivi->libelleResultat() }}</span>
-                      <span class="{{ $suivi->a_reconduire ? 'text-success' : 'text-muted' }}">{{ $suivi->a_reconduire ? 'recommandé pour un nouveau parrainage' : 'non recommandé' }}</span>
+                      @if ($suivi->libelleProchaineAnnee())<span class="text-muted">l’an prochain : {{ $suivi->libelleProchaineAnnee() }}</span>@endif
                     </span>
                     @if ($suivi->observation)<span class="d-block small text-muted fst-italic">{{ $suivi->observation }}</span>@endif
                     {{-- Pièces annuelles jointes au suivi (certificat de scolarité, bulletin, fiche des frais) --}}

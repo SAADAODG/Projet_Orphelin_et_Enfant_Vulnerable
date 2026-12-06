@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Suivi de fin d'année d'un OEV parrainé (retenu sur la liste définitive d'une session) :
- * résultat scolaire ou de formation, et recommandation pour un nouveau parrainage.
+ * résultat scolaire ou de formation, et scolarité de l'année prochaine.
  */
 class SuiviParrainage extends Model
 {
@@ -167,7 +167,7 @@ class SuiviParrainage extends Model
         return self::COULEURS[$this->resultat] ?? 'secondary';
     }
 
-    /** Résumé court, ex. « 2026-2027 · Admis en classe supérieure (12,50/20) · à reconduire ». */
+    /** Résumé court, ex. « 2026-2027 · Admis en classe supérieure (12,50/20) · l’an prochain : 6e ». */
     public function resume(): string
     {
         $moyenne = $this->moyenne !== null
@@ -176,6 +176,6 @@ class SuiviParrainage extends Model
 
         $prochaine = $this->libelleProchaineAnnee() ? ' · l’an prochain : ' . mb_strtolower(mb_substr($this->libelleProchaineAnnee(), 0, 1)) . mb_substr($this->libelleProchaineAnnee(), 1) : '';
 
-        return "{$this->annee} · {$this->libelleResultat()}{$moyenne}{$prochaine} · " . ($this->a_reconduire ? 'à reconduire' : 'non reconduit');
+        return "{$this->annee} · {$this->libelleResultat()}{$moyenne}{$prochaine}";
     }
 }

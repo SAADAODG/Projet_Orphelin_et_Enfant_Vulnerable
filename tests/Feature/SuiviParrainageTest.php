@@ -60,7 +60,7 @@ class SuiviParrainageTest extends TestCase
         $session = $this->nouvelleSession();
         $ligne = $this->retenu($session, 'ELEVE');
         $formation = $this->retenu($session, 'APPRENTI', ['situation_scolaire' => 'non_scolarise', 'classe' => null, 'formation_professionnelle' => true, 'formation_etat' => 'en_cours'], null, SessionParrainage::TYPE_FORMATION);
-        $donnees = ['ligne_id' => $ligne->id, 'resultat' => 'admis', 'orientation' => 'ecole', 'prochains_frais' => '40 000', 'a_reconduire' => '1'];
+        $donnees = ['ligne_id' => $ligne->id, 'resultat' => 'admis', 'orientation' => 'ecole', 'prochains_frais' => '40 000'];
 
         // Certificat de scolarité de l'année suivie (preuve de fréquentation) : obligatoire, quelle que soit l'année
         // prochaine ; bulletin et fiche des frais facultatifs
@@ -81,8 +81,8 @@ class SuiviParrainageTest extends TestCase
 
         // Abandon / exclusion : pas de certificat exigé ; formation : pas de pièce annuelle demandée
         $autre = $this->retenu($session, 'ARRET');
-        $this->put(route('parrainage.suivis.enregistrer', $autre), ['ligne_id' => $autre->id, 'resultat' => 'abandon', 'orientation' => 'arret', 'a_reconduire' => '0'])->assertSessionHasNoErrors();
-        $this->put(route('parrainage.suivis.enregistrer', $formation), ['ligne_id' => $formation->id, 'resultat' => 'abandon', 'a_reconduire' => '0'])->assertSessionHasNoErrors();
+        $this->put(route('parrainage.suivis.enregistrer', $autre), ['ligne_id' => $autre->id, 'resultat' => 'abandon', 'orientation' => 'arret'])->assertSessionHasNoErrors();
+        $this->put(route('parrainage.suivis.enregistrer', $formation), ['ligne_id' => $formation->id, 'resultat' => 'abandon'])->assertSessionHasNoErrors();
 
         // Pièces consultables dans la zone (liste des suivis, fiche de l'OEV), pas en dehors
         $certificat = $suivi->documents()->where('type', 'certificat_scolarite')->sole();
@@ -141,40 +141,40 @@ class SuiviParrainageTest extends TestCase
         $this->actingAs($this->dp)->get(route('parrainage.suivis.index'))->assertOk()->assertSee('ELEVE')->assertDontSee('AILLEURS');
 
         // Moyenne sur 20 en 5e : 25 est refusé ; l'année prochaine est obligatoire
-        $this->put(route('parrainage.suivis.enregistrer', $ligne), ['ligne_id' => $ligne->id, 'resultat' => 'admis', 'moyenne' => '25', 'a_reconduire' => '1'])
+        $this->put(route('parrainage.suivis.enregistrer', $ligne), ['ligne_id' => $ligne->id, 'resultat' => 'admis', 'moyenne' => '25'])
             ->assertSessionHasErrors(['moyenne', 'orientation']);
 
         // Admis, continue l'école : la classe (4e) est calculée, pas saisie
-        $this->put(route('parrainage.suivis.enregistrer', $ligne), ['ligne_id' => $ligne->id, 'resultat' => 'admis', 'moyenne' => '13,5', 'orientation' => 'ecole', 'prochaine_classe' => 'CM1', 'prochains_frais' => '40 000', 'a_reconduire' => '1', 'observation' => 'Très assidue'])
+        $this->put(route('parrainage.suivis.enregistrer', $ligne), ['ligne_id' => $ligne->id, 'resultat' => 'admis', 'moyenne' => '13,5', 'orientation' => 'ecole', 'prochaine_classe' => 'CM1', 'prochains_frais' => '40 000', 'observation' => 'Très assidue'])
             ->assertSessionHasNoErrors()->assertSessionHas('success');
 
         $suivi = $ligne->suivi()->sole();
-        $this->assertSame(['admis', '13.50', 'ecole', '4e', true, '2026-2027', $this->dp->id], [$suivi->resultat, $suivi->moyenne, $suivi->orientation, $suivi->prochaine_annee, $suivi->a_reconduire, $suivi->annee, $suivi->renseigne_par]);
+        $this->assertSame(['admis', '13.50', 'ecole', '4e', '2026-2027', $this->dp->id], [$suivi->resultat, $suivi->moyenne, $suivi->orientation, $suivi->prochaine_annee, $suivi->annee, $suivi->renseigne_par]);
         $this->assertSame('Passe en 4e', $suivi->libelleProchaineAnnee());
 
         // Redouble : même classe, calculée
-        $this->put(route('parrainage.suivis.enregistrer', $ligne), ['ligne_id' => $ligne->id, 'resultat' => 'redouble', 'orientation' => 'ecole', 'prochains_frais' => '40 000', 'a_reconduire' => '1']);
+        $this->put(route('parrainage.suivis.enregistrer', $ligne), ['ligne_id' => $ligne->id, 'resultat' => 'redouble', 'orientation' => 'ecole', 'prochains_frais' => '40 000']);
         $this->assertSame(['redouble', '5e', 'Redouble la 5e'], [$ligne->suivi()->sole()->resultat, $ligne->suivi()->sole()->prochaine_annee, $ligne->suivi()->sole()->libelleProchaineAnnee()]);
         $this->assertSame(1, SuiviParrainage::count());
 
         // Admis mais quitte l'école pour une formation professionnelle : la formation est demandée
-        $this->put(route('parrainage.suivis.enregistrer', $ligne), ['ligne_id' => $ligne->id, 'resultat' => 'admis', 'orientation' => 'formation', 'a_reconduire' => '1'])
+        $this->put(route('parrainage.suivis.enregistrer', $ligne), ['ligne_id' => $ligne->id, 'resultat' => 'admis', 'orientation' => 'formation'])
             ->assertSessionHasErrors('prochaine_filiere');
-        $this->put(route('parrainage.suivis.enregistrer', $ligne), ['ligne_id' => $ligne->id, 'resultat' => 'admis', 'orientation' => 'formation', 'prochaine_filiere' => 'Couture', 'prochain_type_centre' => 'prive', 'prochaine_duree' => '24', 'prochains_frais_formation' => '60 000', 'a_reconduire' => '1']);
+        $this->put(route('parrainage.suivis.enregistrer', $ligne), ['ligne_id' => $ligne->id, 'resultat' => 'admis', 'orientation' => 'formation', 'prochaine_filiere' => 'Couture', 'prochain_type_centre' => 'prive', 'prochaine_duree' => '24', 'prochains_frais_formation' => '60 000']);
         $suivi = $ligne->suivi()->sole();
         $this->assertSame(['admis', 'formation', 'Couture', 'Formation professionnelle : Couture'], [$suivi->resultat, $suivi->orientation, $suivi->prochaine_annee, $suivi->libelleProchaineAnnee()]);
 
         // Arrêt : rien de prévu l'an prochain
-        $this->put(route('parrainage.suivis.enregistrer', $ligne), ['ligne_id' => $ligne->id, 'resultat' => 'abandon', 'orientation' => 'arret', 'prochaine_filiere' => 'Couture', 'a_reconduire' => '0']);
+        $this->put(route('parrainage.suivis.enregistrer', $ligne), ['ligne_id' => $ligne->id, 'resultat' => 'abandon', 'orientation' => 'arret', 'prochaine_filiere' => 'Couture']);
         $this->assertSame([null, 'Arrête l’école'], [$ligne->suivi()->sole()->prochaine_annee, $ligne->suivi()->sole()->libelleProchaineAnnee()]);
-        $this->put(route('parrainage.suivis.enregistrer', $ligne), ['ligne_id' => $ligne->id, 'resultat' => 'admis', 'orientation' => 'ecole', 'prochains_frais' => '40 000', 'a_reconduire' => '1']);
+        $this->put(route('parrainage.suivis.enregistrer', $ligne), ['ligne_id' => $ligne->id, 'resultat' => 'admis', 'orientation' => 'ecole', 'prochains_frais' => '40 000']);
 
         // Les cartes de compteurs affichent la liste correspondante
         $this->get(route('parrainage.suivis.index', ['etat' => 'renseigne']))->assertOk()->assertSee('ELEVE')->assertSee('L’an prochain');
         $this->get(route('parrainage.suivis.index', ['etat' => 'a_renseigner']))->assertOk()->assertDontSee('ELEVE');
 
         // Hors de sa province : refusé
-        $this->put(route('parrainage.suivis.enregistrer', $ailleurs), ['resultat' => 'admis', 'a_reconduire' => '1'])->assertAccesRefuse();
+        $this->put(route('parrainage.suivis.enregistrer', $ailleurs), ['resultat' => 'admis'])->assertAccesRefuse();
         $this->assertNull($ailleurs->suivi()->first());
     }
 
@@ -182,16 +182,16 @@ class SuiviParrainageTest extends TestCase
     {
         $ligne = $this->retenu($this->nouvelleSession(), 'APPRENTI', ['situation_scolaire' => 'descolarise', 'classe' => null, 'formation_professionnelle' => true, 'formation_etat' => 'en_cours', 'formation_filiere' => 'Couture'], null, SessionParrainage::TYPE_FORMATION);
 
-        $this->actingAs($this->central)->put(route('parrainage.suivis.enregistrer', $ligne), ['resultat' => 'admis', 'a_reconduire' => '1'])
+        $this->actingAs($this->central)->put(route('parrainage.suivis.enregistrer', $ligne), ['resultat' => 'admis'])
             ->assertSessionHasErrors('resultat');
-        $this->put(route('parrainage.suivis.enregistrer', $ligne), ['resultat' => 'achevee', 'a_reconduire' => '0'])
+        $this->put(route('parrainage.suivis.enregistrer', $ligne), ['resultat' => 'achevee'])
             ->assertSessionHasErrors('insertion');
-        $this->put(route('parrainage.suivis.enregistrer', $ligne), ['resultat' => 'achevee', 'insertion' => 'auto_emploi', 'a_reconduire' => '0'])
+        $this->put(route('parrainage.suivis.enregistrer', $ligne), ['resultat' => 'achevee', 'insertion' => 'auto_emploi'])
             ->assertSessionHasNoErrors();
-        $this->assertSame(['achevee', 'auto_emploi', null, null, false], [$ligne->suivi->resultat, $ligne->suivi->insertion, $ligne->suivi->orientation, $ligne->suivi->prochaine_annee, $ligne->suivi->a_reconduire]);
+        $this->assertSame(['achevee', 'auto_emploi', null, null], [$ligne->suivi->resultat, $ligne->suivi->insertion, $ligne->suivi->orientation, $ligne->suivi->prochaine_annee]);
 
         // Poursuit : l'année prochaine est déduite (même filière)
-        $this->put(route('parrainage.suivis.enregistrer', $ligne), ['resultat' => 'poursuit', 'prochains_frais' => '50 000', 'a_reconduire' => '1'])->assertSessionHasNoErrors();
+        $this->put(route('parrainage.suivis.enregistrer', $ligne), ['resultat' => 'poursuit', 'prochains_frais' => '50 000'])->assertSessionHasNoErrors();
         $this->assertSame(['formation', 'Couture'], [$ligne->suivi()->sole()->orientation, $ligne->suivi()->sole()->prochaine_annee]);
     }
 
@@ -199,7 +199,7 @@ class SuiviParrainageTest extends TestCase
     {
         $ligne = $this->retenu($this->nouvelleSession(), 'ELEVE', ['niveau_etude' => 'post_primaire_secondaire', 'etablissement_actuel' => 'Lycée de la Paix', 'type_etablissement' => 'public', 'systeme_educatif' => 'classique', 'frais_scolarite' => 35_000]);
         $oev = $ligne->oev;
-        $enregistrer = fn (array $donnees) => $this->put(route('parrainage.suivis.enregistrer', $ligne), $donnees + ['a_reconduire' => '1', 'prochains_frais' => '45 000', 'prochain_type_centre' => 'prive', 'prochaine_duree' => '24', 'prochains_frais_formation' => '60 000'])->assertSessionHasNoErrors();
+        $enregistrer = fn (array $donnees) => $this->put(route('parrainage.suivis.enregistrer', $ligne), $donnees + ['prochains_frais' => '45 000', 'prochain_type_centre' => 'prive', 'prochaine_duree' => '24', 'prochains_frais_formation' => '60 000'])->assertSessionHasNoErrors();
         $this->actingAs($this->central);
 
         // Admis, continue l'école : la fiche passe en 4e, la 5e devient l'année précédente
@@ -233,7 +233,7 @@ class SuiviParrainageTest extends TestCase
         // Le suivi d'une année passée ne modifie plus la fiche quand un suivi plus récent existe
         $ligneSuivante = $suivante->beneficiaires()->create(['oev_id' => $oev->id, 'type_appui' => 'scolaire', 'statut' => BeneficiaireSession::RETENU, 'region_id' => $oev->region_id, 'montant_retenu' => 1]);
         $suivante->update(['etat' => SessionParrainage::ETAT_VALIDEE]);
-        $this->put(route('parrainage.suivis.enregistrer', $ligneSuivante), ['resultat' => 'admis', 'orientation' => 'ecole', 'prochains_frais' => '50 000', 'a_reconduire' => '1']);
+        $this->put(route('parrainage.suivis.enregistrer', $ligneSuivante), ['resultat' => 'admis', 'orientation' => 'ecole', 'prochains_frais' => '50 000']);
         $this->assertSame('3e', $oev->refresh()->classe);
         $enregistrer(['resultat' => 'redouble', 'orientation' => 'ecole'])->assertSessionHas('success', fn ($m) => str_contains($m, 'n’est pas modifiée'));
         $this->assertSame('3e', $oev->refresh()->classe);
@@ -247,7 +247,7 @@ class SuiviParrainageTest extends TestCase
         $lycee = Ecole::create(['commune_id' => $commune->id, 'nom' => 'Lycée municipal', 'statut' => 'prive']);
         $ailleurs = Ecole::create(['commune_id' => $autreCommune->id, 'nom' => 'École d’ailleurs']);
         $ligne = $this->retenu($this->nouvelleSession(), 'ELEVE', ['commune_id' => $commune->id, 'etablissement_actuel' => 'Ancienne école']);
-        $base = ['ligne_id' => $ligne->id, 'resultat' => 'admis', 'orientation' => 'ecole', 'prochains_frais' => '30 000', 'a_reconduire' => '1'];
+        $base = ['ligne_id' => $ligne->id, 'resultat' => 'admis', 'orientation' => 'ecole', 'prochains_frais' => '30 000'];
 
         // Liste (et non plus saisie libre) : chargée depuis les écoles de la commune de l'OEV
         $this->actingAs($this->central)->get(route('parrainage.suivis.index'))->assertOk()
@@ -287,7 +287,7 @@ class SuiviParrainageTest extends TestCase
             'frais_scolarite' => 35_000, 'etablissement_precedent' => 'CEG de Koupéla', 'classe_precedente' => '6e', 'appreciation' => 'admis', 'moyenne_annuelle' => 11]);
         $this->actingAs($this->central)->put(route('parrainage.suivis.enregistrer', $ligne), [
             'resultat' => 'admis', 'moyenne' => '13', 'orientation' => 'ecole', 'prochain_etablissement' => 'Lycée Wend-Kuni', 'prochain_type_etablissement' => 'prive',
-            'prochains_frais' => '75 000', 'a_reconduire' => '1',
+            'prochains_frais' => '75 000',
         ])->assertSessionHasNoErrors();
 
         // Année suivante parrainée, puis départ en formation professionnelle
@@ -295,7 +295,7 @@ class SuiviParrainageTest extends TestCase
         $ligne2 = $suivante->beneficiaires()->create(['oev_id' => $ligne->oev_id, 'type_appui' => 'scolaire', 'statut' => BeneficiaireSession::RETENU, 'region_id' => $ligne->region_id, 'montant_retenu' => 75_000]);
         $this->put(route('parrainage.suivis.enregistrer', $ligne2), [
             'resultat' => 'admis', 'orientation' => 'formation', 'prochaine_filiere' => 'Couture', 'prochain_type_centre' => 'prive', 'prochaine_duree' => '24',
-            'prochains_frais_formation' => '90 000', 'a_reconduire' => '1',
+            'prochains_frais_formation' => '90 000',
         ])->assertSessionHasNoErrors();
 
         $parcours = collect(app(ParcoursScolaire::class)->pour($ligne->oev->refresh()));
@@ -317,10 +317,10 @@ class SuiviParrainageTest extends TestCase
             'formation_filiere' => 'Mécanique', 'formation_duree_mois' => 24, 'formation_duree_recue_mois' => 12], null, SessionParrainage::TYPE_FORMATION);
         $this->actingAs($this->central);
 
-        $this->put(route('parrainage.suivis.enregistrer', $ligne), ['resultat' => 'achevee', 'insertion' => 'emploi', 'a_reconduire' => '0']);
+        $this->put(route('parrainage.suivis.enregistrer', $ligne), ['resultat' => 'achevee', 'insertion' => 'emploi']);
         $this->assertSame(['achevee', 24], [$ligne->oev->refresh()->formation_etat, $ligne->oev->formation_duree_recue_mois]);
 
-        $this->put(route('parrainage.suivis.enregistrer', $ligne), ['resultat' => 'abandon', 'a_reconduire' => '0']);
+        $this->put(route('parrainage.suivis.enregistrer', $ligne), ['resultat' => 'abandon']);
         $this->assertSame([false, null], [$ligne->oev->refresh()->formation_professionnelle, $ligne->oev->formation_filiere]);
         // L'historique reste dans le suivi
         $this->assertSame('Mécanique', $ligne->suivi()->sole()->fiche_avant['formation_filiere']);
@@ -331,9 +331,9 @@ class SuiviParrainageTest extends TestCase
         // Enfant inscrit grâce au parrainage : pas de classe sur sa fiche
         $ligne = $this->retenu($this->nouvelleSession(), 'INSCRIT', ['situation_scolaire' => 'non_scolarise', 'classe' => null]);
 
-        $this->actingAs($this->central)->put(route('parrainage.suivis.enregistrer', $ligne), ['resultat' => 'admis', 'orientation' => 'ecole', 'a_reconduire' => '1'])
+        $this->actingAs($this->central)->put(route('parrainage.suivis.enregistrer', $ligne), ['resultat' => 'admis', 'orientation' => 'ecole'])
             ->assertSessionHasErrors('prochaine_classe');
-        $this->put(route('parrainage.suivis.enregistrer', $ligne), ['resultat' => 'admis', 'orientation' => 'ecole', 'prochaine_classe' => 'CP2', 'prochains_frais' => '0', 'a_reconduire' => '1'])
+        $this->put(route('parrainage.suivis.enregistrer', $ligne), ['resultat' => 'admis', 'orientation' => 'ecole', 'prochaine_classe' => 'CP2', 'prochains_frais' => '0'])
             ->assertSessionHasNoErrors();
         $this->assertSame('CP2', $ligne->suivi()->sole()->prochaine_annee);
     }
@@ -344,17 +344,17 @@ class SuiviParrainageTest extends TestCase
         $enCours = $this->retenu($this->nouvelleSession(['numero' => 2, 'etat' => SessionParrainage::ETAT_EN_COURS]), 'EN_COURS');
 
         $this->actingAs($this->dr)->get(route('parrainage.suivis.index'))->assertOk()->assertSee('ELEVE')->assertDontSee('Renseigner');
-        $this->actingAs($this->dr)->put(route('parrainage.suivis.enregistrer', $ligne), ['resultat' => 'admis', 'a_reconduire' => '1'])->assertRedirect();
+        $this->actingAs($this->dr)->put(route('parrainage.suivis.enregistrer', $ligne), ['resultat' => 'admis'])->assertRedirect();
         $this->assertSame(0, SuiviParrainage::count());
 
-        $this->actingAs($this->central)->put(route('parrainage.suivis.enregistrer', $enCours), ['resultat' => 'admis', 'a_reconduire' => '1'])->assertRedirect();
+        $this->actingAs($this->central)->put(route('parrainage.suivis.enregistrer', $enCours), ['resultat' => 'admis'])->assertRedirect();
         $this->assertNull($enCours->suivi()->first());
     }
 
     public function test_le_suivi_eclaire_la_selection_suivante_et_alimente_le_pilotage(): void
     {
         $ligne = $this->retenu($this->nouvelleSession(), 'ANCIEN');
-        $this->actingAs($this->central)->put(route('parrainage.suivis.enregistrer', $ligne), ['resultat' => 'admis', 'moyenne' => '14', 'orientation' => 'ecole', 'prochains_frais' => '40 000', 'a_reconduire' => '1']);
+        $this->actingAs($this->central)->put(route('parrainage.suivis.enregistrer', $ligne), ['resultat' => 'admis', 'moyenne' => '14', 'orientation' => 'ecole', 'prochains_frais' => '40 000']);
 
         $this->assertSame([['oev_id' => $ligne->oev_id, 'annee' => '2026-2027', 'resultat' => 'admis']], app(SourceSelection::class)->resultatsScolaires('2026-2027')->all());
 
@@ -362,8 +362,8 @@ class SuiviParrainageTest extends TestCase
         $suivante = $this->nouvelleSession(['annee' => '2027-2028', 'etat' => SessionParrainage::ETAT_EN_COURS]);
         $this->assertContains('ANCIEN', app(SelectionParrainage::class)->eligibles($suivante)->pluck('nom')->all());
         $this->get(route('parrainage.sessions.selection', $suivante))
-            ->assertOk()->assertSee('Déjà parrainé : 2026-2027 · Admis en classe supérieure (14) · l’an prochain : passe en 4e · à reconduire');
+            ->assertOk()->assertSee('Déjà parrainé : 2026-2027 · Admis en classe supérieure (14) · l’an prochain : passe en 4e')->assertDontSee('à reconduire');
 
-        $this->get(route('oevs.show', $ligne->oev))->assertOk()->assertSee('Parrainages et suivi')->assertSee('recommandé pour un nouveau parrainage');
+        $this->get(route('oevs.show', $ligne->oev))->assertOk()->assertSee('Parrainages et suivi')->assertSee('l’an prochain : Passe en 4e', false)->assertDontSee('nouveau parrainage');
     }
 }

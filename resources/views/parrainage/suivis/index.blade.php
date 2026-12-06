@@ -37,7 +37,6 @@
     ['cle' => null, 'label' => 'OEV parrainés', 'valeur' => $compteurs['total'], 'icone' => 'bi-people', 'style' => ''],
     ['cle' => 'renseigne', 'label' => 'Suivis renseignés', 'valeur' => $compteurs['renseignes'], 'icone' => 'bi-check2-circle', 'style' => 'oev-stat--success'],
     ['cle' => 'a_renseigner', 'label' => 'Suivis à renseigner', 'valeur' => $compteurs['total'] - $compteurs['renseignes'], 'icone' => 'bi-hourglass-split', 'style' => 'oev-stat--warning'],
-    ['cle' => 'reconduire', 'label' => 'Recommandés pour un nouveau parrainage', 'valeur' => $compteurs['reconduire'], 'icone' => 'bi-arrow-repeat', 'style' => 'oev-stat--info'],
   ];
   $lien = fn (array $changement) => route('parrainage.suivis.index', array_filter(array_merge($f, $changement), fn ($v) => $v !== null && $v !== ''));
   $optionsClasses = collect(Oev::CLASSES)->mapWithKeys(fn ($classes, $niveau) => [Oev::NIVEAUX_ETUDE[$niveau] => $classes]);
@@ -67,7 +66,7 @@
   @else
     <section class="row g-3 mt-1" aria-label="Avancement du suivi">
       @foreach ($cartes as $carte)
-        <div class="col-6 col-xl-3">
+        <div class="col-12 col-sm-4">
           <a class="oev-stat {{ $carte['style'] }} {{ $f['etat'] === $carte['cle'] ? 'is-active' : '' }}" href="{{ $lien(['etat' => $carte['cle']]) }}"
              @if ($f['etat'] === $carte['cle']) aria-current="true" @endif>
             <span class="oev-stat-icone"><i class="bi {{ $carte['icone'] }}" aria-hidden="true"></i></span>
@@ -179,10 +178,6 @@
                           @if ($suivi->certificatExige() && ! $suivi->documents->contains('type', SuiviParrainage::PIECE_OBLIGATOIRE))<span class="badge text-bg-danger ms-1">Certificat {{ $suivi->annee }} manquant</span>@endif
                         </span>
                       @endunless
-                      <span class="d-block {{ $suivi->a_reconduire ? 'text-success' : 'text-muted' }}">
-                        <i class="bi {{ $suivi->a_reconduire ? 'bi-arrow-repeat' : 'bi-dash-circle' }}" aria-hidden="true"></i>
-                        {{ $suivi->a_reconduire ? 'Recommandé pour un nouveau parrainage' : 'Non recommandé' }}
-                      </span>
                     @else
                       <span class="badge rounded-pill text-bg-light border text-muted"><i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>À renseigner</span>
                     @endif
@@ -409,18 +404,6 @@
                               </div>
                             @endforeach
                           @endif
-                          <div class="col-12 col-xl-auto">
-                            <span class="form-label d-block">Nouveau parrainage ? <span class="text-danger">*</span></span>
-                            <fieldset class="btn-group" aria-label="Recommandé pour un nouveau parrainage">
-                              @php
-                                $reconduire = $valeur('a_reconduire', $suivi === null ? null : ($suivi->a_reconduire ? '1' : '0'));
-                              @endphp
-                              <input type="radio" class="btn-check" name="a_reconduire" id="a-{{ $ligne->id }}-1" value="1" autocomplete="off" @checked((string) $reconduire === '1') required data-reconduire>
-                              <label class="btn btn-outline-success" for="a-{{ $ligne->id }}-1">Recommandé</label>
-                              <input type="radio" class="btn-check" name="a_reconduire" id="a-{{ $ligne->id }}-0" value="0" autocomplete="off" @checked((string) $reconduire === '0') data-reconduire>
-                              <label class="btn btn-outline-secondary" for="a-{{ $ligne->id }}-0">Non</label>
-                            </fieldset>
-                          </div>
                           <div class="col-12 col-md">
                             <label class="form-label" for="o-{{ $ligne->id }}">Observation <span class="fw-normal">(facultatif)</span></label>
                             <input class="form-control form-control-sm" id="o-{{ $ligne->id }}" name="observation" type="text" maxlength="1000"
@@ -479,23 +462,13 @@
       return ecolesParUrl[url];
     };
 
-    // Formulaire de suivi : propositions d'après le résultat et l'orientation, tant que l'agent n'a pas choisi lui-même
+    // Formulaire de suivi : propositions d'après le résultat (orientation, année prochaine), tant que l'agent n'a pas choisi lui-même
     document.querySelectorAll('[data-suivi]').forEach(function (form) {
       var choix = function (nom) { var r = form.querySelector('[name="' + nom + '"]:checked'); return r ? r.value : null; };
-      var reconduireChoisi = !!choix('a_reconduire');
       var orientationChoisie = !!choix('orientation');
       var classeAuto = form.querySelector('[data-classe-auto]');
       var champFiliere = form.querySelector('[data-champ-filiere]');
       var champClasse = form.querySelector('[data-champ-classe]');
-
-      var proposerReconduction = function () {
-        if (reconduireChoisi) { return; }
-        var resultat = choix('resultat');
-        var orientation = choix('orientation');
-        // Oui si l'OEV continue (école ou formation) ; non s'il arrête ou a achevé sa formation
-        var oui = orientation ? orientation !== 'arret' : ['admis', 'redouble', 'poursuit'].indexOf(resultat) !== -1;
-        if (resultat || orientation) { form.querySelector('[data-reconduire][value="' + (oui ? '1' : '0') + '"]').checked = true; }
-      };
 
       // Champs de l'année prochaine : classe calculée, formation choisie, ou classe à saisir si elle est inconnue
       var majAnneeProchaine = function (initial) {
@@ -598,9 +571,8 @@
         c.addEventListener('change', function () { c.dataset.modifie = '1'; });
       });
 
-      form.querySelectorAll('[data-reconduire]').forEach(function (r) { r.addEventListener('change', function () { reconduireChoisi = true; }); });
       form.querySelectorAll('[data-orientation]').forEach(function (r) {
-        r.addEventListener('change', function () { orientationChoisie = true; majAnneeProchaine(); proposerReconduction(); });
+        r.addEventListener('change', function () { orientationChoisie = true; majAnneeProchaine(); });
       });
       form.querySelectorAll('[name="resultat"]').forEach(function (radio) {
         radio.addEventListener('change', function () {
@@ -616,7 +588,6 @@
             form.querySelector('[data-orientation][value="' + (resultat === 'abandon' ? 'arret' : 'ecole') + '"]').checked = true;
           }
           majAnneeProchaine();
-          proposerReconduction();
         });
       });
       majAnneeProchaine(true);

@@ -290,7 +290,7 @@ Pour enregistrer votre constat :
 4. Cliquez sur **Enregistrer le constat**.
 
 La colonne **Remise à l'enfant** affiche ensuite le constat, sa date, son auteur et
-l'observation. En cas d'erreur, **Modifier** rouvre la fenêtre. Chaque constat est tracé dans le
+l'observation. En cas d'erreur, **Modifier le constat** rouvre la fenêtre. Chaque constat est tracé dans le
 journal d'audit. Le DR de votre région voit et peut compléter les mêmes constats.
 
 > Vous ne créez ni ne corrigez les appuis eux-mêmes (parrain, nature, montant) : en cas d'erreur,
@@ -338,7 +338,7 @@ enregistrer ; en cas d'oubli ou d'erreur, la fenêtre se rouvre avec le message.
    facultatifs. Ces pièces sont rangées par année : elles
    n'écrasent pas celles du dossier initial et se consultent depuis la fiche de l'OEV. La liste
    indique « Pièces : x/3 » et signale un **certificat manquant**.
-4. **Nouveau parrainage ?** (repère 2) : recommandé ou non, avec une observation si utile.
+4. Une **observation** si utile (facultative, repère 2).
 5. **Enregistrer** (repère 3), en bas de la fenêtre.
 
 ![Formulaire de suivi](captures/dp-25-suivi-formulaire.jpg)

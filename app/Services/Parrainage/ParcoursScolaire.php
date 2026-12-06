@@ -75,7 +75,6 @@ class ParcoursScolaire
             'suite' => self::joindre([
                 $suivi->libelleProchaineAnnee() ? 'Ensuite : ' . $suivi->libelleProchaineAnnee() : null,
                 $suivi->insertion ? SuiviParrainage::INSERTIONS[$suivi->insertion] : null,
-                $suivi->a_reconduire ? 'Recommandé pour un nouveau parrainage' : 'Non recommandé pour un nouveau parrainage',
             ]),
             'observation' => $suivi->observation,
         ]);
