@@ -70,7 +70,7 @@ Cliquez sur votre nom en haut à droite pour ouvrir le menu du compte.
 - **Mon guide utilisateur** (repère 1) : ouvre directement le guide de votre profil (DP, DR,
   niveau central ou administrateur).
 - **Télécharger mon guide (PDF)** : le même guide, à imprimer ou à consulter hors connexion.
-- **Documentation** : tous les guides, la charte d'utilisation et la fiche de traitement.
+- **Documentation** : le guide de votre profil, la charte d'utilisation et la fiche de traitement.
 - **Déconnexion** : à faire systématiquement en quittant votre poste, surtout s'il est partagé.
 
 ### Modifier son profil
@@ -173,9 +173,10 @@ mettent à jour.
 
 ## 6. Documentation
 
-La rubrique **Documentation** (menu latéral ou menu du compte) rassemble les guides de chaque profil, la charte
-d'utilisation et la fiche de traitement des données. Le guide de votre profil y est signalé par
-la mention « Votre guide ».
+La rubrique **Documentation** (menu latéral ou menu du compte) rassemble ce guide, le guide de
+votre profil, signalé par la mention « Votre guide », la charte d'utilisation et la fiche de
+traitement des données. Chaque profil ne voit que son propre guide ; les administrateurs les
+voient tous.
 
 ![Rubrique Documentation](captures/commun-06-documentation.jpg)
 
@@ -195,6 +196,5 @@ la mention « Votre guide ».
   messagerie.
 - Signalez immédiatement à votre hiérarchie et à la DSI toute anomalie ou perte d'identifiants.
 
-Guides par profil :
-[DP](01-guide-dp.md) · [DR](02-guide-dr.md) · [Niveau central](03-guide-dgfe.md) ·
-[Administrateur](04-guide-administrateur.md)
+Pour aller plus loin, ouvrez le guide de votre profil : menu du compte → **Mon guide
+utilisateur**.

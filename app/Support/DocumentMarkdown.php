@@ -15,7 +15,8 @@ class DocumentMarkdown
 {
     /**
      * @param  string  $fichier  chemin relatif à docs/ (ex. « public/mentions-legales.md »)
-     * @param  array<string, string>  $liens  nom de fichier .md cité dans le texte => URL de la page
+     * @param  array<string, string|null>  $liens  nom de fichier .md cité dans le texte => URL de la page
+     *                                             (null : document non accessible, le lien devient du texte simple)
      * @param  array<string, scalar>  $valeurs  {cle} du texte => valeur (ex. âge limite)
      * @param  string|null  $images  URL qui sert les images « captures/… » citées dans le texte
      */
@@ -51,7 +52,9 @@ class DocumentMarkdown
         ]);
 
         foreach ($this->liens as $fichier => $url) {
-            $html = str_replace('href="'.$fichier.'"', 'href="'.e($url).'"', $html);
+            $html = $url === null
+                ? preg_replace('#<a href="'.preg_quote($fichier, '#').'(?:\#[^"]*)?">(.*?)</a>#su', '$1', $html)
+                : str_replace('href="'.$fichier.'"', 'href="'.e($url).'"', $html);
         }
 
         if ($this->images !== null) {

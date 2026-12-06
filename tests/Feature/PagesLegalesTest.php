@@ -16,6 +16,14 @@ class PagesLegalesTest extends TestCase
     // Les layouts lisent les paramètres du site en base.
     use RefreshDatabase;
 
+    /** Administrateur : voit toute la documentation (chaque autre profil ne voit que son guide). */
+    private function administrateur(): User
+    {
+        $this->seed(\Database\Seeders\RolePermissionSeeder::class);
+
+        return User::factory()->create()->assignRole('administrateur');
+    }
+
     public function test_chaque_page_publique_affiche_son_fichier_de_docs(): void
     {
         foreach (PageLegaleController::PAGES as $route => $page) {
@@ -78,7 +86,7 @@ class PagesLegalesTest extends TestCase
         $this->get(route('documentation.index'))->assertRedirect(route('login'));
         $this->get(route('documentation.show', 'charte'))->assertRedirect(route('login'));
 
-        $agent = User::factory()->create();
+        $agent = $this->administrateur();
         $this->actingAs($agent)->get(route('documentation.index'))->assertOk();
 
         foreach (DocumentationController::DOCUMENTS as $cle => $document) {
@@ -94,7 +102,7 @@ class PagesLegalesTest extends TestCase
 
     public function test_chaque_guide_cite_des_captures_existantes_servies_apres_connexion(): void
     {
-        $agent = User::factory()->create();
+        $agent = $this->administrateur();
 
         foreach (DocumentationController::DOCUMENTS as $cle => $document) {
             preg_match_all('/\]\(captures\/([a-z0-9-]+\.jpg)\)/', file_get_contents(base_path('docs/interne/'.$document['fichier'])), $images);
@@ -140,6 +148,30 @@ class PagesLegalesTest extends TestCase
         $this->assertMatchesRegularExpression('/Votre guide<\/span>\s*<h3[^>]*>.*Guide du directeur provincial/s', $html);
     }
 
+    public function test_chaque_profil_ne_voit_que_sa_documentation(): void
+    {
+        $this->seed(\Database\Seeders\RolePermissionSeeder::class);
+        $dp = User::factory()->create()->assignRole('DP');
+
+        // Son guide et les documents communs ; pas les guides des autres profils
+        $this->actingAs($dp)->get(route('documentation.index'))->assertOk()
+            ->assertSee('Guide du directeur provincial')->assertSee('Prise en main')->assertSee('Charte d’utilisation', false)
+            ->assertDontSee('Guide du directeur régional')->assertDontSee('Guide du niveau central')->assertDontSee('Guide de l’administrateur', false);
+        foreach (['guide-dr', 'guide-dgfe', 'guide-administrateur'] as $autre) {
+            $this->get(route('documentation.show', $autre))->assertAccesRefuse();
+            $this->get(route('documentation.pdf', $autre))->assertAccesRefuse();
+        }
+        $this->get(route('documentation.capture', 'dr-01-validation-liste.jpg'))->assertAccesRefuse();
+        $this->get(route('documentation.capture', 'commun-01-connexion.jpg'))->assertOk();
+
+        // Les renvois vers le guide d'un autre profil restent du texte, sans lien
+        $this->get(route('documentation.show', 'guide-dp'))->assertOk()
+            ->assertSee('guide du DR')
+            ->assertDontSee(route('documentation.show', 'guide-dr'), false)
+            ->assertDontSee('02-guide-dr.md', false)
+            ->assertSee(route('documentation.show', 'guide-prise-en-main'), false);
+    }
+
     public function test_mon_guide_ouvre_le_guide_du_profil_depuis_le_menu_du_compte(): void
     {
         $this->seed(\Database\Seeders\RolePermissionSeeder::class);
@@ -168,7 +200,7 @@ class PagesLegalesTest extends TestCase
 
     public function test_chaque_document_a_un_pdf_a_jour_telechargeable_apres_connexion(): void
     {
-        $agent = User::factory()->create();
+        $agent = $this->administrateur();
 
         foreach (DocumentationController::DOCUMENTS as $cle => $document) {
             $pdf = base_path("docs/interne/guides/pdf/{$cle}.pdf");

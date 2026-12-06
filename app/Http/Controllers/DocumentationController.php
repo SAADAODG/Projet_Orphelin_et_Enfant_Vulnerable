@@ -11,7 +11,8 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * Documentation interne de l'espace agents : guides utilisateur par profil, charte d'utilisation,
- * fiche de traitement. Réservée aux utilisateurs connectés ; source : docs/interne/.
+ * fiche de traitement. Réservée aux utilisateurs connectés ; chacun ne voit que le guide de son profil
+ * (voir accessible()). Source : docs/interne/.
  */
 class DocumentationController extends Controller
 {
@@ -80,6 +81,27 @@ class DocumentationController extends Controller
         ],
     ];
 
+    /** Captures d'écran propres à un guide (préfixe du nom de fichier => document) ; les autres (commun-…) sont ouvertes à tous. */
+    private const CAPTURES_PAR_GUIDE = [
+        'dp-' => 'guide-dp',
+        'dr-' => 'guide-dr',
+        'dgfe-' => 'guide-dgfe',
+        'resp-' => 'guide-dgfe',
+        'admin-' => 'guide-administrateur',
+    ];
+
+    /**
+     * Le document est-il ouvert à l'utilisateur ? Chaque profil ne voit que son guide, plus les documents
+     * communs (prise en main, charte, fiche de traitement) ; les administrateurs voient tout.
+     */
+    public static function accessible(string $document, ?User $utilisateur): bool
+    {
+        $roles = self::DOCUMENTS[$document]['roles'] ?? [];
+
+        return $roles === []
+            || ($utilisateur !== null && ($utilisateur->supervise() || $utilisateur->hasAnyRole($roles)));
+    }
+
     /**
      * Guides du profil de l'utilisateur (selon ses rôles), dans l'ordre de DOCUMENTS.
      *
@@ -113,17 +135,20 @@ class DocumentationController extends Controller
         $pourMoi = self::guidesPour($request->user());
 
         return view('documentation.index', [
-            'documents' => self::DOCUMENTS,
+            // Seulement les documents de son profil
+            'documents' => array_filter(self::DOCUMENTS, fn ($cle) => self::accessible($cle, $request->user()), ARRAY_FILTER_USE_KEY),
             'pourMoi' => $pourMoi,
         ]);
     }
 
-    public function show(string $document): View
+    public function show(Request $request, string $document): View
     {
         abort_unless(isset(self::DOCUMENTS[$document]), 404);
+        abort_unless(self::accessible($document, $request->user()), 403);
 
+        // Renvoi vers le guide d'un autre profil : texte simple, sans lien
         $liens = collect(self::DOCUMENTS)
-            ->mapWithKeys(fn ($doc, $cle) => [basename($doc['fichier']) => route('documentation.show', $cle)])
+            ->mapWithKeys(fn ($doc, $cle) => [basename($doc['fichier']) => self::accessible($cle, $request->user()) ? route('documentation.show', $cle) : null])
             ->all();
 
         return view('documentation.show', [
@@ -148,10 +173,11 @@ class DocumentationController extends Controller
     }
 
     /** Téléchargement du PDF d'un guide ou d'un document de référence. */
-    public function pdf(string $document): BinaryFileResponse
+    public function pdf(Request $request, string $document): BinaryFileResponse
     {
         $chemin = self::cheminPdf($document);
         abort_unless($chemin !== null, 404);
+        abort_unless(self::accessible($document, $request->user()), 403);
 
         $nom = 'OEV - '.str_replace(['’', '/'], ["'", '-'], self::DOCUMENTS[$document]['titre']).'.pdf';
 
@@ -163,10 +189,14 @@ class DocumentationController extends Controller
     }
 
     /** Capture d'écran d'un guide : nom contrôlé par la route, fichier lu dans docs/interne/guides/captures. */
-    public function capture(string $fichier): BinaryFileResponse
+    public function capture(Request $request, string $fichier): BinaryFileResponse
     {
         $chemin = base_path(self::CAPTURES.'/'.$fichier);
         abort_unless(is_file($chemin), 404);
+        // Capture du guide d'un autre profil : refusée comme le guide
+        foreach (self::CAPTURES_PAR_GUIDE as $prefixe => $document) {
+            abort_if(str_starts_with($fichier, $prefixe) && ! self::accessible($document, $request->user()), 403);
+        }
 
         return response()->file($chemin, [
             'Cache-Control' => 'private, max-age=86400',
