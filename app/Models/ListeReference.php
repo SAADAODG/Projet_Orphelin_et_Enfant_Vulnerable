@@ -8,7 +8,7 @@ use Illuminate\Support\Collection;
 
 /**
  * Élément d'une liste de choix de la fiche OEV, paramétrable dans Paramètres (groupes de population,
- * lien du tuteur, lieux de vie, situations de vulnérabilité).
+ * lien du tuteur, lieux de vie, situations de vulnérabilité, maladies).
  *
  * Le code est enregistré dans le dossier, le libellé est affiché. Les éléments « système » sont
  * utilisés par les règles de l'application (ex. « mere », « pdi », « orphelin », « autre ») : leur
@@ -60,6 +60,14 @@ class ListeReference extends Model
                 'aide' => 'Situations de vulnérabilité à cocher (étape 3). Certaines sont cochées d’office ou comptent dans le score de besoin du parrainage.',
                 'defauts' => Oev::VULNERABILITES,
                 'systeme' => [...Oev::VULNERABILITES_AUTOMATIQUES, 'grossesse', 'autre', ...ScoreBesoin::VULNERABILITES_GRAVES],
+            ],
+            'maladies' => [
+                'titre' => 'Maladies',
+                'champ' => 'maladie_nom',
+                'icone' => 'bi-heart-pulse',
+                'aide' => 'Maladies proposées quand l’enfant souffre d’une maladie (étape 3). « Autre maladie » demande de la préciser.',
+                'defauts' => Oev::MALADIES,
+                'systeme' => ['autre'],
             ],
         ];
     }

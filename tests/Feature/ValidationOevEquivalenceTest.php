@@ -123,7 +123,7 @@ class ValidationOevEquivalenceTest extends TestCase
             'tuteur ne peut pas continuer, sans raison' => ['tuteur_pret_continuer' => '0'],
             'tuteur ne peut pas continuer, avec raison' => ['tuteur_pret_continuer' => '0', 'tuteur_raison_arret' => 'Manque de moyens'],
             'maladie sans nom' => ['maladie_chronique' => '1'],
-            'maladie complète' => ['maladie_chronique' => '1', 'maladie_nom' => 'Drépanocytose', 'suivi_clinique' => '1'],
+            'maladie complète' => ['maladie_chronique' => '1', 'maladie_nom' => 'drepanocytose', 'suivi_clinique' => '1'],
             'mère tutrice' => ['tuteur_lien' => 'mere', 'mere_nom' => 'SAWADOGO', 'mere_prenoms' => 'Mariam', 'nom_tuteur' => '', 'prenom_tuteur' => '', 'tuteur_sexe' => 'M'],
             'mère tutrice sans nom' => ['tuteur_lien' => 'mere', 'nom_tuteur' => '', 'prenom_tuteur' => '', 'tuteur_sexe' => ''],
             'père décédé tuteur' => ['tuteur_lien' => 'pere', 'pere_nom' => 'OUEDRAOGO', 'pere_prenoms' => 'Paul'],
@@ -209,6 +209,11 @@ class ValidationOevEquivalenceTest extends TestCase
         foreach ($cas as $nom => [$utilisateur, $donnees, $fichiers]) {
             $attendu = $this->resultat(fn (Request $r) => $avant->valider($r), $utilisateur, $donnees, $fichiers);
             $obtenu = $this->resultat(fn (Request $r) => $apres->valider($r), $utilisateur, $donnees, $fichiers);
+            // Champ ajouté depuis (précision d'une « Autre maladie ») : vide dans ces scénarios, absent de l'ancienne méthode
+            if (isset($obtenu['donnees'])) {
+                $this->assertNull($obtenu['donnees']['maladie_precision'], "Scénario « {$nom} »");
+                unset($obtenu['donnees']['maladie_precision']);
+            }
             $this->assertSame($attendu, $obtenu, "Scénario « {$nom} »");
             $valides += isset($attendu['donnees']) ? 1 : 0;
         }

@@ -29,6 +29,8 @@
         'lieu_provenance_commune_id',
         $oev->lieu_provenance_commune_id ?? ($oev->lieu_provenance ? 'autre' : ''),
     );
+    // Maladies proposées : liste paramétrable (Paramètres > Maladies), éléments actifs
+    $maladies = Oev::maladies(true);
     // Classes dont la moyenne est notée sur 10 (préscolaire, primaire)
     $classesSur10 = collect(Oev::NIVEAUX_NOTES_SUR_10)
         ->flatMap(fn($niveau) => array_keys(Oev::classesDuNiveau($niveau)))
@@ -98,6 +100,7 @@
             'nature_handicap',
             'maladie_chronique',
             'maladie_nom',
+            'maladie_precision',
             'suivi_clinique',
             'source_revenu',
             'revenu_menage_annuel',
@@ -997,7 +1000,7 @@
                 {{-- ================= ÉTAPE 3 : Situation et santé ================= --}}
                 <div data-etape="3" hidden>
                     <div class="row g-3">
-                        <div class="col-lg-6">
+                        <div class="col-12">
                             <div class="oev-bloc">
                                 <div class="oev-bloc-titre"><i class="bi bi-house-heart" aria-hidden="true"></i>
                                     Conditions de vie</div>
@@ -1017,52 +1020,12 @@
                                         'requis' => true,
                                         'erreur' => 'Précisez le lieu de vie.',
                                     ])</div>
-                                    <div class="col-12">
-                                        @include('oevs.champs._cases', [
-                                            'nom' => 'vulnerabilites',
-                                            'label' => 'Situations de vulnérabilité',
-                                            'options' => Oev::vulnerabilites(true),
-                                            'valeurs' => $vListe('vulnerabilites'),
-                                            'automatiques' => [
-                                                'orphelin' => 'mere_vivante:non||pere_vivant:non',
-                                                'handicap' => 'handicap:1',
-                                                'sans_acte_naissance' => 'a_acte_naissance:0',
-                                                // Saisi une seule fois : question « L'enfant souffre-t-il d'une maladie ? » (Santé)
-                                                'sante_grave' => 'maladie_chronique:1',
-                                            ],
-                                            'conditions' => ['grossesse' => 'sexe:F'],
-                                        ])
-                                    </div>
-                                    <div class="col-12" data-si="vulnerabilites[]:autre">@include('oevs.champs._texte', [
-                                        'nom' => 'vulnerabilite_precision',
-                                        'label' => 'Autre situation (précisez)',
-                                        'valeur' => $v('vulnerabilite_precision'),
-                                        'max' => 255,
-                                        'requis' => true,
-                                        'erreur' => 'Précisez la situation.',
-                                    ])
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="col-lg-6">
-                            <div class="oev-bloc">
-                                <div class="oev-bloc-titre"><i class="bi bi-heart-pulse" aria-hidden="true"></i> Santé
-                                </div>
-                                <div class="row g-3">
-                                    <div class="col-sm-6">@include('oevs.champs._choix', [
+                                    <div class="col-12">@include('oevs.champs._choix', [
                                         'nom' => 'handicap',
                                         'label' => 'Enfant en situation de handicap ?',
                                         'options' => Oev::OUI_NON,
                                         'valeur' => $vBool('handicap') ?? ($edition ? '0' : null),
                                         'requis' => true,
-                                    ])</div>
-                                    <div class="col-sm-6">@include('oevs.champs._choix', [
-                                        'nom' => 'maladie_chronique',
-                                        'label' => 'L’enfant souffre-t-il d’une maladie ?',
-                                        'options' => Oev::OUI_NON,
-                                        'valeur' => $vBool('maladie_chronique'),
                                     ])</div>
                                     <div class="col-12" data-si="handicap:1">
                                         <div class="row g-3 oev-sous-bloc">
@@ -1084,16 +1047,22 @@
                                             ])</div>
                                         </div>
                                     </div>
+                                    <div class="col-12">@include('oevs.champs._choix', [
+                                        'nom' => 'maladie_chronique',
+                                        'label' => 'L’enfant souffre-t-il d’une maladie ?',
+                                        'options' => Oev::OUI_NON,
+                                        'valeur' => $vBool('maladie_chronique'),
+                                    ])</div>
                                     <div class="col-12" data-si="maladie_chronique:1">
                                         <div class="row g-3 oev-sous-bloc">
-                                            <div class="col-sm-7">@include('oevs.champs._texte', [
+                                            {{-- Liste paramétrable : Paramètres > Maladies --}}
+                                            <div class="col-sm-7">@include('oevs.champs._choix', [
                                                 'nom' => 'maladie_nom',
-                                                'label' => 'Nom de la maladie',
+                                                'label' => 'Maladie',
+                                                'options' => $maladies,
                                                 'valeur' => $v('maladie_nom'),
-                                                'max' => 150,
+                                                'mode' => 'liste',
                                                 'requis' => true,
-                                                'placeholder' => 'ex : drépanocytose, asthme, VIH…',
-                                                'erreur' => 'Indiquez le nom de la maladie.',
                                             ])</div>
                                             <div class="col-sm-5">@include('oevs.champs._choix', [
                                                 'nom' => 'suivi_clinique',
@@ -1102,13 +1071,46 @@
                                                 'valeur' => $vBool('suivi_clinique'),
                                                 'requis' => true,
                                             ])</div>
+                                            <div class="col-12" data-si="maladie_nom:autre">@include('oevs.champs._texte', [
+                                                'nom' => 'maladie_precision',
+                                                'label' => 'Précisez la maladie',
+                                                'valeur' => $v('maladie_precision'),
+                                                'max' => 150,
+                                                'requis' => true,
+                                                'erreur' => 'Précisez la maladie.',
+                                            ])</div>
                                         </div>
+                                    </div>
+                                    <div class="col-12">
+                                        @include('oevs.champs._cases', [
+                                            'nom' => 'vulnerabilites',
+                                            'label' => 'Situations de vulnérabilité',
+                                            'options' => Oev::vulnerabilites(true),
+                                            'valeurs' => $vListe('vulnerabilites'),
+                                            'automatiques' => [
+                                                'orphelin' => 'mere_vivante:non||pere_vivant:non',
+                                                'handicap' => 'handicap:1',
+                                                'sans_acte_naissance' => 'a_acte_naissance:0',
+                                                // Saisi une seule fois : question « L'enfant souffre-t-il d'une maladie ? » (plus haut)
+                                                'sante_grave' => 'maladie_chronique:1',
+                                            ],
+                                            'conditions' => ['grossesse' => 'sexe:F'],
+                                        ])
+                                    </div>
+                                    <div class="col-12" data-si="vulnerabilites[]:autre">@include('oevs.champs._texte', [
+                                        'nom' => 'vulnerabilite_precision',
+                                        'label' => 'Autre situation (précisez)',
+                                        'valeur' => $v('vulnerabilite_precision'),
+                                        'max' => 255,
+                                        'requis' => true,
+                                        'erreur' => 'Précisez la situation.',
+                                    ])
                                     </div>
                                 </div>
                             </div>
                         </div>
 
-                        <div class="col-lg-6">
+                        <div class="col-12">
                             <div class="oev-bloc">
                                 <div class="oev-bloc-titre"><i class="bi bi-wallet2" aria-hidden="true"></i> Situation du
                                     ménage</div>
@@ -1740,14 +1742,15 @@
                                 [
                                     ['Lieu de vie', 'lieu_de_vie'],
                                     ['Précision', 'lieu_de_vie_precision', null, 'lieu_de_vie:autre'],
-                                    ['Vulnérabilités', 'vulnerabilites[]'],
-                                    ['Autre vulnérabilité', 'vulnerabilite_precision', null, 'vulnerabilites[]:autre'],
                                     ['Handicap', 'handicap'],
                                     ['Type de handicap', 'types_handicap[]', null, 'handicap:1'],
                                     ['Précision du handicap', 'nature_handicap', null, 'handicap:1&&types_handicap[]:autre'],
                                     ['Maladie', 'maladie_chronique'],
                                     ['Nom de la maladie', 'maladie_nom', null, 'maladie_chronique:1'],
+                                    ['Précision', 'maladie_precision', null, 'maladie_chronique:1&&maladie_nom:autre'],
                                     ['Suivi clinique', 'suivi_clinique', null, 'maladie_chronique:1'],
+                                    ['Vulnérabilités', 'vulnerabilites[]'],
+                                    ['Autre vulnérabilité', 'vulnerabilite_precision', null, 'vulnerabilites[]:autre'],
                                     ['Source de revenu', 'source_revenu'],
                                     ['Revenu annuel du ménage', 'revenu_menage_annuel', 'fcfa'],
                                     ['Personnes du ménage', 'taille_menage'],

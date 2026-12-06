@@ -34,7 +34,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
     'situation_scolaire', 'niveau_etude', 'raison_non_scolarisation', 'raison_non_scolarisation_precision',
     'formation_professionnelle', 'formation_etat', 'formation_filiere', 'formation_type_centre', 'formation_duree_mois', 'formation_duree_recue_mois', 'frais_formation',
     'souhait_avenir', 'souhait_avenir_precision',
-    'types_handicap', 'maladie_chronique', 'maladie_nom', 'suivi_clinique',
+    'types_handicap', 'maladie_chronique', 'maladie_nom', 'maladie_precision', 'suivi_clinique',
     'source_revenu', 'revenu_menage_annuel', 'taille_menage', 'niveau_revenu', 'logement',
     'date_identification', 'identifie_par', 'niveau_priorite',
     'gestionnaire_nom', 'gestionnaire_fonction', 'gestionnaire_contact',
@@ -191,6 +191,26 @@ class Oev extends Model
     ];
 
     /** Vulnérabilités cochées d'office d'après les réponses (voir vulnerabilitesAutomatiques()), jamais à la main. */
+    /**
+     * Maladies chroniques ou graves qui freinent l'épanouissement de l'enfant (valeurs initiales de la liste
+     * paramétrable « Maladies », Paramètres). « Autre » demande de préciser la maladie.
+     */
+    public const MALADIES = [
+        'vih' => 'VIH / sida',
+        'drepanocytose' => 'Drépanocytose',
+        'epilepsie' => 'Épilepsie',
+        'asthme' => 'Asthme',
+        'diabete' => 'Diabète',
+        'cardiopathie' => 'Maladie cardiaque (cardiopathie)',
+        'tuberculose' => 'Tuberculose',
+        'hepatite' => 'Hépatite B ou C',
+        'insuffisance_renale' => 'Insuffisance rénale',
+        'cancer' => 'Cancer',
+        'malnutrition' => 'Malnutrition chronique',
+        'trouble_mental' => 'Trouble mental ou du développement (autisme…)',
+        'autre' => 'Autre maladie',
+    ];
+
     public const VULNERABILITES_AUTOMATIQUES = ['orphelin', 'handicap', 'sans_acte_naissance', 'sante_grave'];
 
     public const SITUATIONS_SCOLAIRES = [

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\BrouillonOev;
 use App\Models\Commune;
 use App\Models\JournalActivite;
+use App\Models\ListeReference;
 use App\Models\Oev;
 use App\Models\ParametreOev;
 use App\Models\User;
@@ -632,7 +633,7 @@ class OevTest extends TestCase
     {
         $this->actingAs($this->dp)->post(route('oevs.store'), $this->donneesOev(['maladie_chronique' => '1']))
             ->assertSessionHasErrors(['maladie_nom', 'suivi_clinique']);
-        $this->post(route('oevs.store'), $this->donneesOev(['maladie_chronique' => '1', 'maladie_nom' => 'Drépanocytose', 'suivi_clinique' => '1']))->assertSessionHasNoErrors();
+        $this->post(route('oevs.store'), $this->donneesOev(['maladie_chronique' => '1', 'maladie_nom' => 'drepanocytose', 'suivi_clinique' => '1']))->assertSessionHasNoErrors();
         $oev = Oev::firstOrFail();
         $this->assertTrue($oev->suivi_clinique);
         $this->get(route('oevs.show', $oev))->assertSee('Drépanocytose')->assertSee('Suivi clinique');
@@ -872,11 +873,43 @@ class OevTest extends TestCase
         $this->assertSame(['negligence'], Oev::where('nom', 'KABORE')->value('vulnerabilites'));
     }
 
+    public function test_la_maladie_est_choisie_dans_une_liste_parametrable(): void
+    {
+        $this->actingAs($this->dp);
+        $malade = ['maladie_chronique' => '1', 'suivi_clinique' => '1'];
+
+        // Formulaire : liste déroulante des maladies actives
+        $this->get(route('oevs.create'))->assertOk()
+            ->assertSee('<select class="form-select " id="maladie_nom" name="maladie_nom"', false)
+            ->assertSee('VIH / sida')->assertSee('Drépanocytose');
+
+        // Maladie hors liste refusée ; « Autre maladie » demande une précision
+        $this->post(route('oevs.store'), $this->donneesOev($malade + ['maladie_nom' => 'Paludisme']))->assertSessionHasErrors(['maladie_nom' => 'Choisissez une maladie de la liste.']);
+        $this->post(route('oevs.store'), $this->donneesOev($malade + ['maladie_nom' => 'autre']))->assertSessionHasErrors(['maladie_precision' => 'Précisez la maladie.']);
+        $this->post(route('oevs.store'), $this->donneesOev($malade + ['nom' => 'AUTRE', 'maladie_nom' => 'autre', 'maladie_precision' => 'Hémophilie']))->assertSessionHasNoErrors();
+        $autre = Oev::where('nom', 'AUTRE')->firstOrFail();
+        $this->assertSame('Hémophilie', $autre->maladieLibelle());
+        $this->get(route('oevs.show', $autre))->assertSee('Hémophilie');
+
+        // La précision n'est pas gardée pour une maladie de la liste
+        $this->post(route('oevs.store'), $this->donneesOev($malade + ['nom' => 'VIH', 'maladie_nom' => 'vih', 'maladie_precision' => 'ne doit pas rester']))->assertSessionHasNoErrors();
+        $this->assertSame(['vih', null], [Oev::where('nom', 'VIH')->value('maladie_nom'), Oev::where('nom', 'VIH')->value('maladie_precision')]);
+
+        // Paramétrable : une maladie ajoutée est proposée ; désactivée, elle ne l'est plus
+        $admin = User::factory()->create()->assignRole('administrateur');
+        $this->actingAs($admin)->post(route('parametres.listes.store', 'maladies'), ['libelle' => 'Hémophilie'])->assertSessionHasNoErrors();
+        $this->actingAs($this->dp)->post(route('oevs.store'), $this->donneesOev($malade + ['nom' => 'HEMO', 'maladie_nom' => 'hemophilie']))->assertSessionHasNoErrors();
+        $this->assertSame('Hémophilie', Oev::where('nom', 'HEMO')->firstOrFail()->maladieLibelle());
+        ListeReference::where('liste', 'maladies')->where('code', 'hemophilie')->update(['actif' => false]);
+        app()->forgetInstance('listes-reference');
+        $this->post(route('oevs.store'), $this->donneesOev($malade + ['nom' => 'HEMO2', 'maladie_nom' => 'hemophilie']))->assertSessionHasErrors('maladie_nom');
+    }
+
     public function test_la_maladie_coche_d_office_le_probleme_de_sante_grave(): void
     {
         // Maladie déclarée (Santé) : « Problème de santé grave » ajouté d'office, sans le cocher une seconde fois
         $this->actingAs($this->dp)->post(route('oevs.store'), $this->donneesOev([
-            'nom' => 'SAWADOGO', 'pere_vivant' => 'oui', 'maladie_chronique' => '1', 'maladie_nom' => 'Drépanocytose', 'suivi_clinique' => '1',
+            'nom' => 'SAWADOGO', 'pere_vivant' => 'oui', 'maladie_chronique' => '1', 'maladie_nom' => 'drepanocytose', 'suivi_clinique' => '1',
             'vulnerabilites' => ['precarite'],
         ]))->assertSessionHasNoErrors();
         $this->assertEqualsCanonicalizing(['sante_grave', 'precarite'], Oev::where('nom', 'SAWADOGO')->value('vulnerabilites'));

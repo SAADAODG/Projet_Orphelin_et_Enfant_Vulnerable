@@ -49,6 +49,23 @@ trait Fiche
         return ListeReference::options('vulnerabilites', $actifs);
     }
 
+    public static function maladies(bool $actifs = false): array
+    {
+        return ListeReference::options('maladies', $actifs);
+    }
+
+    /** Maladie de l'enfant : libellé de la liste, ou la maladie précisée pour « Autre ». Null s'il n'en a pas. */
+    public function maladieLibelle(): ?string
+    {
+        if (! $this->maladie_chronique || blank($this->maladie_nom)) {
+            return null;
+        }
+
+        return $this->maladie_nom === 'autre' && filled($this->maladie_precision)
+            ? $this->maladie_precision
+            : $this->libelle('maladie_nom', self::maladies());
+    }
+
     /** Libellés d'un champ à choix multiples (tableau de codes), ex. vulnérabilités. */
     public function libelles(string $champ, array $liste): array
     {
