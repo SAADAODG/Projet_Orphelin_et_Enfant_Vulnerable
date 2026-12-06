@@ -84,8 +84,6 @@ class PilotageParrainageController extends Controller
             'nombreListe' => $liste['nombre'],
             'nombreCorrespondants' => $liste['correspondants'] ?? $liste['nombre'],
             'apercu' => ($liste['apercu'])(10),
-            // Aperçu à l'écran (agents) : nom et prénom ; l'extraction, elle, est anonymisée par défaut
-            'colonnesApercu' => ExtractionsParrainage::colonnesListeParrain(ExtractionsParrainage::DONNEES_APERCU),
             'donneesParrain' => ExtractionsParrainage::donneesListeParrain(),
             'donneesParrainChoisies' => (array) $request->input('donnees', ExtractionsParrainage::DONNEES_PARRAIN_PAR_DEFAUT),
         ]);

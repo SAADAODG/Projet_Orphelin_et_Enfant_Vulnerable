@@ -213,26 +213,45 @@
       <section class="panel mt-3">
         <div class="panel-header">
           <div>
-            <h2 class="h5 mb-1 section-title"><i class="bi bi-eye" aria-hidden="true"></i><span>Aperçu</span></h2>
-            <p class="text-muted mb-0">
+            <h2 class="h5 mb-1 section-title">
+              <i class="bi bi-eye" aria-hidden="true"></i><span>Aperçu</span>
+              <span class="badge rounded-pill text-bg-light border ms-1">{{ Montant::nombre($nombreListe) }}</span>
+            </h2>
+            <p class="small text-muted mb-0">
               @if ($f['limite'])
-                <strong>{{ Montant::nombre($nombreListe) }} OEV retenus</strong> (les plus urgents) sur {{ Montant::nombre($nombreCorrespondants) }} correspondant aux filtres{{ $nombreListe > 10 ? ' (10 premiers affichés)' : '' }}.
+                <strong>{{ Montant::nombre($nombreListe) }} OEV retenus</strong> (les plus urgents) sur {{ Montant::nombre($nombreCorrespondants) }} correspondant aux filtres.
               @else
-                {{ Montant::nombre($nombreListe) }} OEV correspondent aux filtres{{ $nombreListe > 10 ? ' (10 premiers affichés)' : '' }}, les plus urgents d’abord (score de besoin).
+                Les plus urgents d’abord.
               @endif
-              L’aperçu, réservé aux agents, nomme les enfants ; le fichier ne contient que les données cochées.
+              {{ $nombreListe > 10 ? '10 premiers affichés. ' : '' }}Les noms ne figurent dans le fichier que si les données d’identité sont cochées.
             </p>
           </div>
         </div>
+        {{-- Même présentation que les autres listes ; la ligne ouvre la fiche de l'OEV dans un nouvel onglet (les filtres restent) --}}
         <div class="table-responsive">
-          {{-- Texte réduit : toutes les colonnes de l'aperçu tiennent dans la largeur, sans défilement horizontal --}}
-          <table class="table table-sm align-middle mb-0 small">
-            <thead><tr>@foreach (array_keys($colonnesApercu) as $titre)<th scope="col">{{ $titre }}</th>@endforeach</tr></thead>
+          <table class="table align-middle mb-0 oev-liste">
+            <thead>
+              <tr>
+                <th scope="col">OEV</th>
+                <th scope="col">Localité</th>
+                <th scope="col">Cycle ou filière</th>
+                <th scope="col" class="text-end">Besoin estimé</th>
+                <th scope="col">Urgence</th>
+              </tr>
+            </thead>
             <tbody>
               @forelse ($apercu as $oev)
-                <tr>@foreach ($colonnesApercu as $titre => $valeur)<td>{{ str_contains($titre, 'FCFA') ? \App\Support\Montant::nombre($valeur($oev)) : $valeur($oev) }}</td>@endforeach</tr>
+                {{-- Forme courte de @php : un bloc @php après les @php(...) du fichier casserait la compilation --}}
+                @php([$urgence, $couleurUrgence] = \App\Services\Parrainage\ScoreBesoin::niveau((int) $oev->score_besoin))
+                <tr data-href="{{ route('oevs.show', $oev) }}">
+                  <td>@include('parrainage._oev', ['oev' => $oev, 'detail' => '· ' . $oev->age() . ' ans', 'nouvelOnglet' => true])</td>
+                  <td class="small">{{ $oev->commune?->nom ?? '—' }}@if ($oev->province) <span class="text-muted">· {{ $oev->province->nom }}</span>@endif</td>
+                  <td class="small">{{ $donneesParrain['cycle'][1]($oev) ?: '—' }}</td>
+                  <td class="text-end fw-semibold text-nowrap">{{ Montant::fcfa((int) $oev->besoin_estime) }}</td>
+                  <td><span class="badge rounded-pill text-bg-{{ $couleurUrgence }}">{{ $urgence }}</span></td>
+                </tr>
               @empty
-                <tr><td colspan="{{ count($colonnesApercu) }}" class="text-center text-muted py-3">Aucun OEV ne correspond à ces filtres.</td></tr>
+                <tr><td colspan="5" class="text-center text-muted py-3">Aucun OEV ne correspond à ces filtres.</td></tr>
               @endforelse
             </tbody>
           </table>
@@ -244,6 +263,14 @@
 
 @push('scripts')
 <script nonce="{{ $cspNonce }}">
+  // Aperçu : la ligne ouvre la fiche de l'OEV dans un nouvel onglet (les filtres de la page restent)
+  document.querySelectorAll('.oev-liste tr[data-href]').forEach(function (ligne) {
+    ligne.addEventListener('click', function (e) {
+      if (e.target.closest('a, button, form, input')) { return; }
+      window.open(ligne.dataset.href, '_blank');
+    });
+  });
+
   document.addEventListener('DOMContentLoaded', function () {
     var formulaire = document.getElementById('formParrain');
     if (!formulaire) return;

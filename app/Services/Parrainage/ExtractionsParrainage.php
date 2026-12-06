@@ -358,9 +358,6 @@ class ExtractionsParrainage
     /** Liste anonymisée par défaut. */
     public const DONNEES_PARRAIN_PAR_DEFAUT = ['initiales', 'age', 'sexe', 'commune', 'cycle', 'besoin', 'priorite'];
 
-    /** Aperçu à l'écran (agents) : l'enfant est désigné par son nom. */
-    public const DONNEES_APERCU = ['code', 'nom', 'prenom', 'age', 'sexe', 'commune', 'cycle', 'besoin', 'priorite'];
-
     /**
      * Colonnes demandées, dans l'ordre du catalogue.
      *
