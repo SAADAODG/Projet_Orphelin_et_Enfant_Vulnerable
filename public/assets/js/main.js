@@ -343,6 +343,40 @@
   }
   onReady(initRepliables);
 
+  // Menu latéral : garde sa position de défilement d'une page à l'autre (sinon il remonte en haut à chaque
+  // chargement) et, si l'entrée de la page ouverte est hors de vue, la ramène au milieu du menu.
+  function initDefilementMenu() {
+    var menu = document.getElementById("adminSidebar");
+    if (!menu) {
+      return;
+    }
+    var cle = "oev.menu.defilement";
+    try {
+      var memorise = window.sessionStorage.getItem(cle);
+      if (memorise !== null) {
+        menu.scrollTop = Number(memorise) || 0;
+      }
+    } catch {
+      // Stockage indisponible : le menu part du haut
+    }
+    var actif = menu.querySelector(".sidebar-nav .nav-link.active");
+    if (actif) {
+      var zone = menu.getBoundingClientRect();
+      var lien = actif.getBoundingClientRect();
+      if (lien.top < zone.top || lien.bottom > zone.bottom) {
+        menu.scrollTop += lien.top - zone.top - (zone.height - lien.height) / 2;
+      }
+    }
+    window.addEventListener("pagehide", function () {
+      try {
+        window.sessionStorage.setItem(cle, String(menu.scrollTop));
+      } catch {
+        // Position non mémorisée
+      }
+    });
+  }
+  onReady(initDefilementMenu);
+
   // Lien « Page précédente » (remplace href="javascript:…", interdit par la CSP)
   document.addEventListener("click", function (event) {
     if (event.target.closest?.("[data-page-precedente]")) {
