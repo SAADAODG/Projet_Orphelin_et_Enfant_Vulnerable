@@ -284,9 +284,10 @@ demandez sa création à la DGFE.
 
 ![Fiche d'un parrain](captures/dp-20-fiche-parrain.jpg)
 
-2. Pour chaque appui, choisissez l'**année scolaire**, la **nature d'appui** (repère 1), la zone
-   et le **nombre d'OEV à appuyer** (vide : tous ceux qui correspondent). Les OEV **déjà appuyés
-   pour cette nature cette année** sont exclus. Affinez au besoin avec les **Autres critères**
+2. Pour chaque appui, choisissez l'**année scolaire**, une ou plusieurs **natures d'appui**
+   (repère 1 ; celles du parrain sont cochées d'office), la zone et le **nombre d'OEV** : 10 au
+   départ, à changer d'un clic (10, 25, 50, 100, **Tous**) ou par saisie. Les OEV **déjà appuyés
+   pour l'une de ces natures cette année** sont exclus. Affinez au besoin avec les **Autres critères**
    (sexe, statut, vulnérabilité, niveau d'étude, handicap, âge) : ce bloc se déplie en cliquant
    sur son titre, qui indique le nombre de critères choisis. L'aperçu se met à jour
    **automatiquement** à chaque filtre.
@@ -297,7 +298,8 @@ demandez sa création à la DGFE.
    d'identité et du tuteur sont réservées au niveau central. Les blocs pliés ou dépliés le restent
    à votre prochaine visite.
 4. Cochez **Enregistrer ces N OEV comme appuis** (repère 2) et, si vous le connaissez, le
-   **montant par OEV** (vide : appui en nature).
+   **montant par OEV** (vide : appui en nature). Avec plusieurs natures, chaque OEV reçoit un
+   appui par nature.
 5. Téléchargez la liste en **Excel** (repère 3) ou en **PDF**.
 
 ![Liste d'OEV pour un parrain](captures/dp-21-liste-oev-parrain.jpg)

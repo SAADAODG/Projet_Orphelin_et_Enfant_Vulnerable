@@ -74,14 +74,16 @@
               @endforeach
             </select>
           </div>
-          <div class="col-sm-8 col-lg-4">
-            <label class="form-label" for="nature_id">Nature d’appui</label>
-            <select class="form-select" id="nature_id" name="nature_id">
-              <option value="">Toutes (aucun OEV exclu)</option>
-              @foreach ($natures->sortBy(fn ($n) => in_array($n->id, $f['natures_parrain'], true) ? 0 : 1) as $nature)
-                <option value="{{ $nature->id }}" @selected($f['nature']?->id === $nature->id)>{{ $nature->libelle }}@if (in_array($nature->id, $f['natures_parrain'], true)) (proposée par le parrain)@endif</option>
-              @endforeach
-            </select>
+          {{-- Natures d'appui : plusieurs possibles ; celles du parrain d'abord (cochées au premier affichage) --}}
+          <div class="col-sm-8 col-lg-3">
+            @include('parrainage.selection._filtre-multiple', [
+              'nom' => 'natures',
+              'label' => 'Nature d’appui',
+              'options' => $natures->sortBy(fn ($n) => in_array($n->id, $f['natures_parrain'], true) ? 0 : 1)
+                  ->mapWithKeys(fn ($n) => [$n->id => $n->libelle . (in_array($n->id, $f['natures_parrain'], true) ? ' (proposée par le parrain)' : '')])->all(),
+              'valeurs' => $f['natures']->pluck('id')->all(),
+              'tous' => 'Toutes (aucun OEV exclu)',
+            ])
           </div>
 
           {{-- Zone d'intervention : choisie à l'extraction (toutes les régions par défaut) --}}
@@ -90,9 +92,16 @@
           </div>
 
           {{-- Nombre d'OEV demandé pour cet appui : les plus urgents parmi ceux qui correspondent aux filtres --}}
-          <div class="col-6 col-md-3 col-lg-2">
-            <label class="form-label fw-semibold" for="nombre_oev">Nombre d’OEV à appuyer</label>
+          {{-- Prérempli au premier affichage (10) ; choix rapides ou saisie libre, vide = tous --}}
+          <div class="col-md-6 col-lg-3">
+            <label class="form-label fw-semibold" for="nombre_oev">Nombre d’OEV</label>
             <input class="form-control form-control-sm" id="nombre_oev" name="nombre_oev" type="number" min="1" step="1" value="{{ $f['limite'] }}" placeholder="Tous">
+            <div class="d-flex flex-wrap gap-1 mt-1" role="group" aria-label="Choix rapide du nombre d’OEV">
+              @foreach ([10, 25, 50, 100, null] as $choix)
+                <button class="btn btn-sm py-0 px-2 {{ $f['limite'] === $choix ? 'btn-primary' : 'btn-outline-secondary' }}" type="button" data-nombre-oev="{{ $choix }}"
+                        @if ($f['limite'] === $choix) aria-pressed="true" @endif>{{ $choix ?? 'Tous' }}</button>
+              @endforeach
+            </div>
           </div>
 
           {{-- Autres critères à choix multiple : bloc pliable (déplié d'office si un critère est choisi) --}}
@@ -170,20 +179,23 @@
             <div class="col-12">
               <div class="border rounded-3 p-3">
                 <div class="form-check">
-                  <input class="form-check-input" type="checkbox" id="enregistrer_appuis" name="enregistrer_appuis" value="1" @checked(old('enregistrer_appuis')) @disabled(! $f['nature'])>
+                  <input class="form-check-input" type="checkbox" id="enregistrer_appuis" name="enregistrer_appuis" value="1" @checked(old('enregistrer_appuis')) @disabled($f['natures']->isEmpty())>
                   <label class="form-check-label fw-semibold" for="enregistrer_appuis">
                     Enregistrer ces {{ Montant::nombre($nombreListe) }} OEV comme appuis de {{ $parrain->nom }} au téléchargement
                   </label>
                 </div>
                 <p class="small text-muted mb-2 ms-4">
-                  @if ($f['nature'])
-                    Appui « {{ $f['nature']->libelle }} » {{ $f['annee'] }} : ces OEV ne seront plus proposés pour cette nature cette année, ni par un autre parrain, ni par l’État.
+                  {{-- Plusieurs natures : un appui par OEV et par nature --}}
+                  @if ($f['natures']->count() > 1)
+                    Un appui par OEV pour chacune des natures « {{ $f['natures']->pluck('libelle')->implode(' », « ') }} » {{ $f['annee'] }} : ces OEV ne seront plus proposés pour ces natures cette année, ni par un autre parrain, ni par l’État.
+                  @elseif ($f['natures']->isNotEmpty())
+                    Appui « {{ $f['natures']->first()->libelle }} » {{ $f['annee'] }} : ces OEV ne seront plus proposés pour cette nature cette année, ni par un autre parrain, ni par l’État.
                   @else
                     Choisissez d’abord la nature d’appui.
                   @endif
                 </p>
                 <div class="ms-4 col-sm-6 col-lg-3">
-                  <label class="form-label small" for="montant_appui">Montant par OEV (FCFA, facultatif)</label>
+                  <label class="form-label small" for="montant_appui">Montant par OEV{{ $f['natures']->count() > 1 ? ' et par nature' : '' }} (FCFA, facultatif)</label>
                   <input class="form-control form-control-sm" id="montant_appui" name="montant_appui" type="text" inputmode="numeric" value="{{ old('montant_appui') }}" placeholder="Vide : appui en nature">
                 </div>
               </div>
@@ -291,7 +303,15 @@
     formulaire.addEventListener('change', function (e) {
       var multi = e.target.closest('[data-multi]');
       if (multi) { multi.dataset.modifie = '1'; return; }
-      if (['annee', 'nature_id'].indexOf(e.target.name) !== -1) { clearTimeout(minuterie); appliquer(); }
+      if (e.target.name === 'annee') { clearTimeout(minuterie); appliquer(); }
+    });
+    // Nombre d'OEV : choix rapides (10, 25, 50, 100, Tous) appliqués aussitôt
+    formulaire.querySelectorAll('[data-nombre-oev]').forEach(function (bouton) {
+      bouton.addEventListener('click', function () {
+        formulaire.querySelector('#nombre_oev').value = bouton.dataset.nombreOev;
+        clearTimeout(minuterie);
+        appliquer();
+      });
     });
     formulaire.addEventListener('input', function (e) {
       if (['age_min', 'age_max', 'nombre_oev'].indexOf(e.target.name) === -1) { return; }

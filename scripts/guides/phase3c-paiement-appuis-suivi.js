@@ -36,10 +36,12 @@ const VP = { viewport: { width: 1280, height: 800 } };
   await page.goto(BASE + '/admin/parrainage/parrains/1');
   await capturer(page, 'dp-20-fiche-parrain', { sansDefilement: true, reperes: [{ sel: 'a:has-text("Liste d’OEV pour ce parrain")', n: 1 }] });
   await Promise.all([page.waitForNavigation(), page.click('a:has-text("Liste d’OEV pour ce parrain")')]);
-  // Nature proposée par le parrain (présélectionnée) ; la case d'enregistrement n'est active qu'avec une nature
-  if (!(await page.locator('#nature_id').inputValue())) {
-    // Filtre automatique : choisir la nature recharge l'aperçu
-    await Promise.all([page.waitForNavigation(), page.locator('#nature_id').selectOption({ index: 1 })]);
+  // Natures proposées par le parrain (cochées d'office) ; la case d'enregistrement n'est active qu'avec une nature
+  if (await page.locator('#enregistrer_appuis').isDisabled()) {
+    // Liste à cocher : la première nature, appliquée à la fermeture de la liste (recharge l'aperçu)
+    await page.locator('#m-natures').click();
+    await page.locator('input[name="natures[]"]').first().check();
+    await Promise.all([page.waitForNavigation(), page.locator('#m-natures').click()]);
   }
   await page.locator('#enregistrer_appuis').check();
   await page.fill('#montant_appui', '85000');
@@ -47,7 +49,7 @@ const VP = { viewport: { width: 1280, height: 800 } };
   await capturer(page, 'dp-21-liste-oev-parrain', {
     zone: '#formParrain',
     marge: 8,
-    reperes: [{ sel: '#nature_id', n: 1 }, { sel: 'label[for="enregistrer_appuis"]', n: 2 }, { sel: 'button[data-export-excel]', n: 3 }],
+    reperes: [{ sel: '#m-natures', n: 1 },{ sel: 'label[for="enregistrer_appuis"]', n: 2 }, { sel: 'button[data-export-excel]', n: 3 }],
   });
   await Promise.all([page.waitForEvent('download'), page.click('button[data-export-excel]')]);
   await page.goto(BASE + '/admin/parrainage/appuis');

@@ -292,6 +292,32 @@ class PilotageParrainageTest extends TestCase
         $this->actingAs($this->dr)->get(route('parrainage.liste-parrain.export', $parametres + ['nature_id' => $scolaire->id]))->assertSessionHasErrors('enregistrer_appuis');
     }
 
+    public function test_plusieurs_natures_excluent_les_oev_deja_appuyes_et_donnent_un_appui_par_nature(): void
+    {
+        $scolaire = NatureAppui::where('code', 'scolaire')->firstOrFail();
+        $sante = NatureAppui::where('code', 'sante')->firstOrFail();
+        $this->parrain->engagements()->create(['date_engagement' => '2026-09-01', 'natures_appui' => [$scolaire->id, $sante->id]]);
+        $libre = $this->oev($this->ouagadougou, ['nom' => 'LIBRE']);
+        $appuyeSante = $this->oev($this->ouagadougou, ['nom' => 'APPUYE_SANTE']);
+        AppuiPartenaire::create(['oev_id' => $appuyeSante->id, 'parrain_id' => $this->parrain->id, 'annee' => '2026-2027', 'nature_appui_id' => $sante->id]);
+
+        // Premier affichage : les deux natures du parrain cochées, 10 OEV au plus ; l'OEV appuyé pour l'une d'elles est exclu
+        $this->actingAs($this->dp)->get(route('parrainage.liste-parrain', ['parrain_id' => $this->parrain->id, 'annee' => '2026-2027']))
+            ->assertOk()
+            ->assertViewHas('f', fn ($f) => $f['limite'] === 10 && $f['natures']->pluck('id')->sort()->values()->all() === collect([$scolaire->id, $sante->id])->sort()->values()->all())
+            ->assertViewHas('apercu', fn ($apercu) => collect($apercu)->pluck('id')->all() === [$libre->id]);
+
+        // Une seule nature (scolaire) : l'OEV appuyé pour la santé redevient proposable
+        $this->get(route('parrainage.liste-parrain', ['parrain_id' => $this->parrain->id, 'filtre' => 1, 'annee' => '2026-2027', 'natures' => [$scolaire->id]]))
+            ->assertOk()->assertViewHas('nombreListe', 2);
+
+        // Enregistrement avec les deux natures : un appui par OEV et par nature
+        $this->get(route('parrainage.liste-parrain.export', ['parrain_id' => $this->parrain->id, 'format' => 'xlsx', 'filtre' => 1, 'annee' => '2026-2027',
+            'natures' => [$scolaire->id, $sante->id], 'enregistrer_appuis' => 1]))->assertOk();
+        $this->assertEqualsCanonicalizing([$scolaire->id, $sante->id], AppuiPartenaire::where('oev_id', $libre->id)->pluck('nature_appui_id')->all());
+        $this->assertSame(0, AppuiPartenaire::where('oev_id', $appuyeSante->id)->where('nature_appui_id', $scolaire->id)->count());
+    }
+
     public function test_le_nombre_d_oev_demande_limite_l_appui_aux_plus_urgents(): void
     {
         $scolaire = NatureAppui::where('code', 'scolaire')->firstOrFail();

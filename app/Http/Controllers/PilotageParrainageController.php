@@ -193,7 +193,7 @@ class PilotageParrainageController extends Controller
 
         $resume = collect([
             'annee' => $f['annee'],
-            'nature' => $f['nature']?->code,
+            'natures' => $f['natures']->pluck('code')->all(),
         ] + collect($f)->only(self::FILTRES_MULTIPLES)->all() + collect($f)->only(['age_min', 'age_max', 'limite'])->all())
             ->filter(fn ($v) => $v !== null && $v !== '' && $v !== [])->all();
 
@@ -207,14 +207,14 @@ class PilotageParrainageController extends Controller
         $entete = [
             'titre' => "OEV proposés à {$parrain->nom}",
             'lignes' => array_filter([
-                "OEV sans appui « " . ($f['nature']?->libelle ?? 'toutes natures') . " » pour {$f['annee']}",
+                "OEV sans appui « " . ($f['natures']->isNotEmpty() ? $f['natures']->pluck('libelle')->implode(' », « ') : 'toutes natures') . " » pour {$f['annee']}",
                 'Extraite le ' . now()->format('d/m/Y à H:i') . " par {$utilisateur->name}",
                 $identiteComplete ? 'Document confidentiel : identité complète des enfants.' : 'Liste anonymisée.',
             ]),
         ];
         $nom = 'oev-' . Str::slug($parrain->nom) . '-' . now()->format('Ymd-His') . '.' . $format;
         if ($appuis !== null) {
-            $entete['lignes'][] = "{$appuis} appui(s) « {$f['nature']->libelle} » {$f['annee']} enregistré(s) pour ces OEV.";
+            $entete['lignes'][] = "{$appuis} appui(s) « " . $f['natures']->pluck('libelle')->implode(' », « ') . " » {$f['annee']} enregistré(s) pour ces OEV.";
             session()->flash('success', "{$appuis} appui(s) de {$parrain->nom} enregistré(s) pour les OEV de la liste.");
         }
 
@@ -224,9 +224,10 @@ class PilotageParrainageController extends Controller
     }
 
     /**
-     * Appuis du parrain pour les OEV de la liste téléchargée (DP pour sa province, niveau central) : nature choisie
-     * obligatoire, montant par OEV facultatif. La liste exclut déjà les OEV appuyés pour cette nature cette année :
-     * pas de double appui. Tracé dans le journal.
+     * Appuis du parrain pour les OEV de la liste téléchargée (DP pour sa province, niveau central) : au moins une
+     * nature choisie, un appui par OEV et par nature ; montant par OEV facultatif. La liste exclut déjà les OEV appuyés
+     * pour l'une de ces natures cette année : pas de double appui. Tracé dans le journal.
+     * Renvoie le nombre d'appuis enregistrés.
      *
      * @param  \Illuminate\Support\Collection<int, int>  $ids
      */
@@ -235,8 +236,8 @@ class PilotageParrainageController extends Controller
         if (! $request->user()->can(Permissions::ENREGISTRER_APPUIS)) {
             return back()->withInput()->withErrors(['enregistrer_appuis' => 'Vous ne pouvez pas enregistrer d’appuis.']);
         }
-        if (! $f['nature']) {
-            return back()->withInput()->withErrors(['nature_id' => 'Choisissez la nature d’appui pour enregistrer les appuis.']);
+        if ($f['natures']->isEmpty()) {
+            return back()->withInput()->withErrors(['nature_id' => 'Choisissez au moins une nature d’appui pour enregistrer les appuis.']);
         }
         $montant = Montant::normaliserSaisie($request->input('montant_appui'));
         if ($montant !== null && (! is_numeric($montant) || (int) $montant < 0)) {
@@ -246,16 +247,19 @@ class PilotageParrainageController extends Controller
         $observation = 'Liste d’OEV remise au parrain le ' . now()->format('d/m/Y');
         DB::transaction(function () use ($ids, $parrain, $f, $montant, $observation, $request) {
             foreach ($ids as $oevId) {
-                AppuiPartenaire::create([
-                    'oev_id' => $oevId, 'parrain_id' => $parrain->id, 'annee' => $f['annee'], 'nature_appui_id' => $f['nature']->id,
-                    'montant' => $montant === null ? null : (int) $montant, 'observations' => $observation, 'created_by' => $request->user()->id,
-                ]);
+                foreach ($f['natures'] as $nature) {
+                    AppuiPartenaire::create([
+                        'oev_id' => $oevId, 'parrain_id' => $parrain->id, 'annee' => $f['annee'], 'nature_appui_id' => $nature->id,
+                        'montant' => $montant === null ? null : (int) $montant, 'observations' => $observation, 'created_by' => $request->user()->id,
+                    ]);
+                }
             }
         });
+        $nombre = $ids->count() * $f['natures']->count();
         JournalActivite::consigner('appui_partenaire.liste', $parrain, "Appuis de {$parrain->nom} enregistrés pour la liste d’OEV téléchargée",
-            ['nombre' => $ids->count(), 'nature' => $f['nature']->code, 'annee' => $f['annee'], 'montant' => $montant]);
+            ['nombre' => $nombre, 'oev' => $ids->count(), 'natures' => $f['natures']->pluck('code')->all(), 'annee' => $f['annee'], 'montant' => $montant]);
 
-        return $ids->count();
+        return $nombre;
     }
 
     /**
@@ -277,15 +281,23 @@ class PilotageParrainageController extends Controller
         };
     }
 
+    /** Nombre d'OEV proposé au premier affichage de la liste pour un parrain (les plus urgents), modifiable. */
+    public const NOMBRE_OEV_PAR_DEFAUT = 10;
+
     /**
      * Filtres de la liste pour un parrain. Au premier affichage (pas de « filtre » dans la requête),
-     * la liste est préfiltrée sur la première nature de ses engagements, dans toutes les régions.
+     * la liste est préfiltrée sur les natures de ses engagements, dans toutes les régions, et limitée
+     * aux NOMBRE_OEV_PAR_DEFAUT plus urgents.
+     * Natures d'appui : plusieurs possibles (natures[]) ; nature_id (une seule) reste accepté.
      */
     private function filtresListeParrain(Request $request, Parrain $parrain): array
     {
         $naturesParrain = $this->extractions->naturesParrain($parrain);
         $premierAffichage = ! $request->has('filtre');
-        $natureId = $premierAffichage ? ($naturesParrain[0] ?? null) : $request->integer('nature_id');
+        $naturesIds = $premierAffichage
+            ? $naturesParrain
+            : array_values(array_unique(array_filter(array_map('intval', (array) $request->input('natures', $request->filled('nature_id') ? [$request->input('nature_id')] : [])))));
+        $nombre = $request->input('nombre_oev', $premierAffichage ? self::NOMBRE_OEV_PAR_DEFAUT : null);
         $annee = (string) $request->input('annee', '');
         $plusieurs = fn (string $cle, array $liste) => array_values(array_unique(array_filter(
             array_map('strval', (array) $request->input($cle, [])),
@@ -294,7 +306,8 @@ class PilotageParrainageController extends Controller
 
         return [
             'annee' => preg_match('/^\d{4}-\d{4}$/', $annee) ? $annee : SessionParrainageController::anneeScolaireCourante(),
-            'nature' => $natureId ? NatureAppui::find($natureId) : null,
+            // OEV sans appui de l'une de ces natures pour l'année ; aucune = aucun OEV exclu
+            'natures' => $naturesIds ? NatureAppui::whereIn('id', $naturesIds)->orderBy('ordre')->get() : collect(),
             // Zone d'intervention : régions et provinces cochées ; aucune = toutes les régions
             'regions' => array_values(array_filter(array_map('intval', (array) $request->input('regions', [])))),
             'provinces' => array_values(array_filter(array_map('intval', (array) $request->input('provinces', [])))),
@@ -306,7 +319,7 @@ class PilotageParrainageController extends Controller
             'age_min' => is_numeric($request->input('age_min')) ? max(0, min(25, (int) $request->input('age_min'))) : null,
             'age_max' => is_numeric($request->input('age_max')) ? max(0, min(25, (int) $request->input('age_max'))) : null,
             // Nombre d'OEV demandé pour cet appui : les plus urgents (vide = tous ceux qui correspondent)
-            'limite' => is_numeric($request->input('nombre_oev')) && (int) $request->input('nombre_oev') > 0 ? min(100000, (int) $request->input('nombre_oev')) : null,
+            'limite' => is_numeric($nombre) && (int) $nombre > 0 ? min(100000, (int) $nombre) : null,
             'natures_parrain' => $naturesParrain,
         ];
     }

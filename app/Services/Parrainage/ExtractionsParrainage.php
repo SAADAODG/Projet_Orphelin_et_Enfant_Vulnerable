@@ -215,7 +215,7 @@ class ExtractionsParrainage
      * La liste n'est jamais chargée en entier : « nombre » est compté par la base et « oevs » est parcouru
      * par paquets, les plus urgents d'abord (tri par la base). Chaque OEV porte besoin_estime.
      *
-     * @param  array  $f  OEV sans appui de la nature choisie pour l'année : annee, nature, regions, provinces,
+     * @param  array  $f  OEV sans appui des natures choisies pour l'année : annee, natures (ou nature), regions, provinces,
      *                    sexe, statut, vulnerabilite, niveau_etude, handicap, age_min, age_max ; limite : nombre d'OEV
      *                    demandé pour l'appui (les plus urgents), null = tous
      * @return array{nombre: int, correspondants: int, oevs: LazyCollection<int, Oev>, apercu: callable(int): array<int, Oev>}
@@ -243,8 +243,11 @@ class ExtractionsParrainage
         // Liste figée (appuis enregistrés au téléchargement) : ces OEV exactement, sans réexclure ceux qui viennent d'être appuyés
         if (isset($f['ids'])) {
             $requete->whereIn('oevs.id', $f['ids']);
-        } elseif ($f['nature']) {
-            $this->exclureDejaAppuyes($requete, $f['annee'], $f['nature']);
+        } else {
+            // Plusieurs natures : exclu dès qu'il est appuyé pour l'une d'elles (« natures », ou « nature » seule)
+            foreach (collect($f['natures'] ?? array_filter([$f['nature'] ?? null])) as $nature) {
+                $this->exclureDejaAppuyes($requete, $f['annee'], $nature);
+            }
         }
         $ordonnee = $this->ordonner(clone $requete);
 

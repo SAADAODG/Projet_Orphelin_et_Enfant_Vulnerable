@@ -142,7 +142,7 @@ créée par erreur).
 
 Les appuis des parrains ne se saisissent plus un par un ni par import Excel : ils s'enregistrent
 avec la **liste d'OEV** remise au parrain. Sur sa fiche, cliquez sur **Liste d'OEV pour ce
-parrain**, choisissez l'année, la nature d'appui, la zone et le **nombre d'OEV** à appuyer (les
+parrain**, choisissez l'année, une ou plusieurs natures d'appui, la zone et le **nombre d'OEV** à appuyer (les
 plus urgents), cochez **Enregistrer ces N OEV comme appuis**, puis téléchargez la liste. La marche à suivre détaillée est dans le
 [guide du DP](01-guide-dp.md), § 5 ; le niveau central travaille sur tout le pays.
 
