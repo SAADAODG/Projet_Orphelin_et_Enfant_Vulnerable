@@ -129,8 +129,8 @@ class SessionParrainageTest extends TestCase
         $this->actingAs($this->central)->get(route('parrainage.sessions.edit', $session))->assertOk();
         $this->actingAs($this->central)->get(route('parrainage.sessions.show', $session))
             ->assertOk()
-            // La validation passe par la liste de l'onglet « Sélection »
-            ->assertSee('Sélectionner les OEV et valider la liste')
+            // La validation passe par la liste de l'onglet « Sélection », où mène la marche à suivre (un seul bouton)
+            ->assertSee('Prochaine étape : Sélection des OEV et liste définitive')->assertDontSee('Sélectionner les OEV et valider la liste')
             ->assertSee("1\u{00A0}000\u{00A0}000\u{00A0}FCFA", false);
         $this->actingAs($this->central)->post(route('parrainage.sessions.store'), $this->donnees(['enveloppe' => '0']))
             ->assertSessionHasErrors('enveloppe');

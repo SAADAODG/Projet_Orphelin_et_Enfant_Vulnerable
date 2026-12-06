@@ -71,7 +71,7 @@
   @if ($totaux->sans_etablissement)
     <div class="alert alert-warning small mt-3 mb-0">
       <i class="bi bi-building-exclamation me-1" aria-hidden="true"></i>
-      {{ Montant::nombre($totaux->sans_etablissement) }} OEV n’ont pas d’établissement (école ou centre de formation) sur leur fiche : ils ne peuvent pas être payés tant qu’il n’est pas renseigné.
+      {{ Montant::nombre($totaux->sans_etablissement) }} OEV sans établissement : impossible de les payer.
     </div>
   @endif
 
@@ -113,8 +113,7 @@
         </div>
       @endif
       {{-- Filtres appliqués automatiquement (listes aussitôt, recherche après une courte pause de frappe) --}}
-      <div class="col-auto small text-muted pb-1">
-        <i class="bi bi-lightning-charge me-1" aria-hidden="true"></i>Les filtres s’appliquent automatiquement.
+      <div class="col-auto pb-1">
         <noscript><button class="btn btn-outline-secondary btn-sm" type="submit"><i class="bi bi-funnel" aria-hidden="true"></i> Filtrer</button></noscript>
       </div>
     </div>
@@ -126,8 +125,7 @@
       @csrf
       <div class="panel-header">
         <div>
-          <h2 class="h5 mb-1 section-title"><i class="bi bi-building" aria-hidden="true"></i><span>Établissements</span></h2>
-          <p class="text-muted mb-0 small">Écoles et centres de formation fréquentés par les OEV retenus, avec leur banque et leur RIB. Le montant est la somme des montants retenus de leurs OEV.</p>
+          <h2 class="h5 mb-0 section-title"><i class="bi bi-building" aria-hidden="true"></i><span>Établissements</span></h2>
         </div>
       </div>
       @if ($etablissements->isEmpty())
@@ -244,8 +242,7 @@
     <section class="panel mt-3">
       <div class="panel-header">
         <div>
-          <h2 class="h5 mb-1 section-title"><i class="bi bi-map" aria-hidden="true"></i><span>Régions</span></h2>
-          <p class="text-muted mb-0 small">Nombre d’établissements et d’OEV de chaque région, montant à verser et fonds déjà reçus. « Toute la région a reçu » enregistre la réception pour tous ses établissements pas encore payés.</p>
+          <h2 class="h5 mb-0 section-title"><i class="bi bi-map" aria-hidden="true"></i><span>Régions</span></h2>
         </div>
       </div>
       @if ($parRegion->isEmpty())
@@ -347,7 +344,6 @@
             </div>
           </div>
 
-          <p class="small text-muted mb-2">Cochez les feuilles du fichier, puis les colonnes de chacune. Les colonnes marquées « toujours » portent les totaux.</p>
           <div class="row g-3">
             @foreach (ExportPaiementSession::FEUILLES as $feuille => $titre)
               <div class="col-lg-4">
@@ -372,7 +368,6 @@
           </div>
         </div>
         <div class="modal-footer">
-          <span class="small text-muted me-auto">Liste nominative : une feuille par région, rangée par province, établissement puis nom, avec le sous-total de chaque établissement.</span>
           <button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">Annuler</button>
           <button class="btn btn-success" type="submit" data-bouton-export><i class="bi bi-file-earmark-excel" aria-hidden="true"></i> Télécharger</button>
         </div>

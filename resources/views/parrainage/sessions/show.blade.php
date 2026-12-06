@@ -58,17 +58,12 @@
   @enderror
 
   {{-- Changement d'état : avancer (gestionnaires), revenir en arrière (administrateurs, motif obligatoire) --}}
-  @if (($gere && $suivant) || ($utilisateur->supervise() && $etatsAnterieurs))
+  {{-- La validation (liste définitive) se fait depuis l'onglet « Sélection », où mène la marche à suivre --}}
+  @if (($gere && $suivant && $suivant !== SessionParrainage::ETAT_VALIDEE) || ($utilisateur->supervise() && $etatsAnterieurs))
     <div class="panel mt-3">
       <div class="d-flex flex-wrap align-items-center gap-2">
-        <span class="text-muted small me-auto">
-          <i class="bi bi-signpost-2" aria-hidden="true"></i>
-          Cycle : {{ implode(' → ', SessionParrainage::ETATS) }}
-        </span>
-        @if ($gere && $suivant === SessionParrainage::ETAT_VALIDEE)
-          {{-- La validation arrête la liste définitive : elle se fait depuis l'onglet « Sélection » --}}
-          <a class="btn btn-primary btn-sm" href="{{ route('parrainage.sessions.selection', $session) }}"><i class="bi bi-funnel" aria-hidden="true"></i> Sélectionner les OEV et valider la liste</a>
-        @elseif ($gere && $suivant)
+        <span class="me-auto"></span>
+        @if ($gere && $suivant && $suivant !== SessionParrainage::ETAT_VALIDEE)
           <form method="POST" action="{{ route('parrainage.sessions.etat', $session) }}" data-confirm="{{ $actionsSuivant[$suivant][2] }}">
             @csrf
             <input type="hidden" name="etat" value="{{ $suivant }}">
@@ -184,10 +179,7 @@
             @unless ($session->parametresModifiables()) · liste définitive @endunless
           </p>
           @if ($retenus->isEmpty())
-            <p class="text-muted mb-0">
-              Aucun OEV retenu pour le moment.
-              @if ($gere && $session->parametresModifiables()) Cliquez sur « Ajouter des OEV » pour peupler la session. @endif
-            </p>
+            <p class="text-muted mb-0">Aucun OEV retenu pour le moment.</p>
           @else
             <div class="table-responsive">
               <table class="table align-middle mb-0 oev-liste">
@@ -264,7 +256,7 @@
       @if ($prorata)
         <div class="alert alert-info small">
           <i class="bi bi-lightbulb me-1" aria-hidden="true"></i>
-          Proposition calculée au prorata du nombre d’OEV intégrés par région. Corrigez les montants si besoin, puis enregistrez : rien n’est enregistré tant que vous n’avez pas validé.
+          Proposition calculée au prorata des OEV : corrigez si besoin, puis enregistrez.
         </div>
       @endif
       @error('quotas')<div class="alert alert-danger small">{{ $message }}</div>@enderror

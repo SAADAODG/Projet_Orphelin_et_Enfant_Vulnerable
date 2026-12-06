@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="{{ asset('assets/css/oev.css') }}">
 <style nonce="{{ $cspNonce }}">
   .sel-filtres { border: 1px solid var(--admin-border); border-radius: 14px; padding: 1rem; background: var(--admin-surface-soft); }
+  .sel-filtres.est-replie { padding-bottom: .4rem; }
   .sel-multi-menu { min-width: 100%; max-height: 18rem; overflow-y: auto; }
   .sel-multi-menu--large { min-width: 22rem; max-height: 24rem; }
   .sel-provinces { margin: .1rem 0 .35rem 1.5rem; }
@@ -169,7 +170,6 @@
       <div class="panel-header">
         <div>
           <h2 class="h5 mb-1">OEV retenus <span class="badge rounded-pill text-bg-light border ms-1">{{ $rechercheListe ? $retenus->total() . ' / ' : '' }}{{ $nbRetenus }}</span></h2>
-          <p class="text-muted mb-0 small">@if ($session->plafond_beneficiaire === null)Montant retenu : les frais réels (session sans plafond).@else Montant retenu : le plus petit des frais réels et du plafond ({{ Montant::fcfa($session->plafond_beneficiaire) }}) ; le plafond quand les frais ne sont pas renseignés.@endif</p>
         </div>
       </div>
       @if ($nbRetenus === 0)
@@ -177,7 +177,6 @@
           <div class="oev-vide-icone"><i class="bi bi-person-plus" aria-hidden="true"></i></div>
           <h3 class="h5">Aucun OEV retenu pour le moment</h3>
           @if ($modifiable)
-            <p class="text-muted">Peuplez la session : affichez les OEV, filtrez-les (scolarité, vulnérabilité, âge, localité…) puis ajoutez-les.</p>
             <a class="btn btn-primary" href="{{ route('parrainage.sessions.selection', ['session' => $session, 'onglet' => 'eligibles']) }}"><i class="bi bi-person-plus" aria-hidden="true"></i> Ajouter des OEV</a>
           @endif
         </div>
@@ -229,11 +228,12 @@
             @include('parrainage.selection._filtre-localites', ['localites' => $localites, 'regions' => $f['regions'], 'provinces' => $f['provinces']])
           </div>
         </div>
-        <div class="d-flex flex-wrap justify-content-end align-items-center gap-2 mt-2">
-          <span class="small text-muted me-auto"><i class="bi bi-lightning-charge me-1" aria-hidden="true"></i>Les filtres s’appliquent automatiquement.</span>
-          @if ($nbFiltres)<a class="btn btn-link btn-sm" href="{{ route('parrainage.sessions.selection', ['session' => $session, 'onglet' => 'eligibles']) }}">Réinitialiser</a>@endif
-          <noscript><button class="btn btn-primary btn-sm" type="submit">Filtrer</button></noscript>
-        </div>
+        @if ($nbFiltres)
+          <div class="d-flex justify-content-end mt-2">
+            <a class="btn btn-link btn-sm" href="{{ route('parrainage.sessions.selection', ['session' => $session, 'onglet' => 'eligibles']) }}">Réinitialiser</a>
+          </div>
+        @endif
+        <noscript><button class="btn btn-primary btn-sm mt-2" type="submit">Filtrer</button></noscript>
       </form>
 
       {{-- Estimation du coût : frais de scolarité cumulés + montants estimatifs pour les OEV sans frais connus --}}
@@ -242,10 +242,6 @@
           <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
             <div>
               <h2 class="h6 mb-1"><i class="bi bi-calculator me-1" aria-hidden="true"></i>Estimation du coût des {{ Montant::nombre($estimation['nombre']) }} OEV éligibles {{ $nbFiltres ? 'filtrés' : '' }}</h2>
-              <p class="text-muted small mb-0">
-                Scolarisés : frais de scolarité de la fiche. Non scolarisés d’âge scolaire ({{ SelectionParrainage::AGE_SCOLAIRE_MIN }} à {{ SelectionParrainage::AGE_SCOLAIRE_MAX }} ans) et OEV en formation : montant estimatif saisi ci-dessous.
-                @if ($session->plafond_beneficiaire === null)Montant pris en charge : les frais réels (session sans plafond).@else Montant pris en charge : frais plafonnés à {{ Montant::fcfa($session->plafond_beneficiaire) }}, le plafond quand les frais manquent.@endif
-              </p>
             </div>
           </div>
 
@@ -350,8 +346,7 @@
       @if ($eligibles->isEmpty())
         <div class="oev-vide">
           <div class="oev-vide-icone"><i class="bi bi-search" aria-hidden="true"></i></div>
-          <h3 class="h5">Aucun OEV ne correspond</h3>
-          <p class="text-muted mb-0">Seuls les OEV intégrés et non désactivés sont proposés ; ceux déjà choisis pour cette session figurent dans « Liste de la session ».</p>
+          <h3 class="h5 mb-0">Aucun OEV ne correspond</h3>
         </div>
       @else
         <form method="POST" action="{{ route('parrainage.sessions.selection.ajouter', $session) }}" id="formAjout">

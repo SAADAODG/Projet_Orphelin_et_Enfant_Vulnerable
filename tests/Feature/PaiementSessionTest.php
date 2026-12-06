@@ -91,7 +91,7 @@ class PaiementSessionTest extends TestCase
             ->assertSee('Centre Wend Kuni')
             // École sans RIB, OEV sans établissement
             ->assertSee('École lointaine')->assertSee('RIB manquant')->assertSee('Établissement non renseigné')
-            ->assertSee('1 OEV n’ont pas d’établissement', false)
+            ->assertSee('1 OEV sans établissement : impossible de les payer', false)
             ->assertSee("75\u{00A0}000\u{00A0}FCFA", false)
             ->assertViewHas('totaux', fn ($t) => (int) $t->montant === 170_000 && (int) $t->nombre_etablissements === 3 && (int) $t->rib_manquants === 1);
 
