@@ -28,8 +28,7 @@
   <section class="panel mt-3">
     <div class="panel-header">
       <div>
-        <h2 class="h5 mb-1">Liste des sessions <span class="badge rounded-pill text-bg-light border ms-1">{{ $sessions->total() }}</span></h2>
-        <p class="text-muted mb-0">Cliquez sur une session pour ouvrir sa fiche et la liste de ses OEV.</p>
+        <h2 class="h5 mb-0">Liste des sessions <span class="badge rounded-pill text-bg-light border ms-1">{{ $sessions->total() }}</span></h2>
       </div>
       <form class="d-flex flex-wrap gap-2" method="GET" action="{{ route('parrainage.sessions.index') }}">
         <label class="visually-hidden" for="filtre-annee">Filtrer par année</label>
@@ -62,45 +61,28 @@
       <table class="table align-middle mb-0 oev-liste">
         <thead>
           <tr>
-            <th scope="col">Année</th>
-            <th scope="col">N°</th>
+            <th scope="col">Session</th>
             <th scope="col">Description</th>
-            <th scope="col">Type d’appui</th>
             <th scope="col" class="text-end">Enveloppe</th>
             <th scope="col" class="text-end">OEV retenus</th>
             <th scope="col">État</th>
-            <th scope="col" class="text-end">Action</th>
+            <th scope="col"><span class="visually-hidden">Ouvrir</span></th>
           </tr>
         </thead>
         <tbody>
+          {{-- Toute la ligne ouvre la session ; la suppression se fait depuis sa fiche --}}
           @forelse ($sessions as $session)
             <tr data-href="{{ route('parrainage.sessions.show', $session) }}">
-              <td><span class="oev-code">{{ $session->annee }}</span></td>
-              <td class="fw-semibold">n°{{ $session->numero }}</td>
-              <td class="oev-nom">{{ $session->description }}</td>
-              <td>{{ $session->libelleTypeAppui() }}</td>
+              <td class="text-nowrap"><span class="oev-code">{{ $session->annee }}</span> <span class="fw-semibold ms-1">n°{{ $session->numero }}</span></td>
+              <td class="oev-nom">{{ $session->description }}<span class="d-block small text-muted fw-normal">{{ $session->libelleTypeAppui() }}</span></td>
               <td class="text-end text-nowrap">{{ $session->aUneEnveloppe() ? Montant::fcfa($session->enveloppe) : "—" }}</td>
-              <td class="text-end">
-                <a class="text-decoration-none" href="{{ route('parrainage.sessions.selection', ['session' => $session, 'onglet' => 'liste']) }}">{{ Montant::nombre($session->nb_retenus) }}</a>
-              </td>
+              <td class="text-end">{{ Montant::nombre($session->nb_retenus) }}</td>
               <td><span class="badge rounded-pill text-bg-{{ $session->couleurEtat() }}">{{ $session->libelleEtat() }}</span></td>
-              <td class="text-end">
-                <div class="d-inline-flex gap-1">
-                  <a class="btn btn-light btn-sm" href="{{ route('parrainage.sessions.show', $session) }}" aria-label="Ouvrir la session {{ $session->reference() }}" title="Ouvrir"><i class="bi bi-eye" aria-hidden="true"></i></a>
-                  @if ($session->parametresModifiables())
-                    @can('gérer sessions parrainage')
-                      <a class="btn btn-light btn-sm" href="{{ route('parrainage.sessions.selection', $session) }}" aria-label="Ajouter des OEV à la session {{ $session->reference() }}" title="Ajouter des OEV"><i class="bi bi-person-plus" aria-hidden="true"></i></a>
-                    @endcan
-                  @endif
-                  @if ($session->peutEtreSupprimeePar(auth()->user()))
-                    @include('parrainage.sessions._supprimer', ['session' => $session, 'compact' => true])
-                  @endif
-                </div>
-              </td>
+              <td class="text-end"><a class="oev-ouvrir" href="{{ route('parrainage.sessions.show', $session) }}" aria-label="Ouvrir la session {{ $session->reference() }}"><i class="bi bi-chevron-right" aria-hidden="true"></i></a></td>
             </tr>
           @empty
             <tr>
-              <td colspan="8" class="text-center text-muted py-4">Aucune session de parrainage.</td>
+              <td colspan="6" class="text-center text-muted py-4">Aucune session de parrainage.</td>
             </tr>
           @endforelse
         </tbody>

@@ -19,8 +19,10 @@
   .sel-filtres [data-localite] { padding: .25rem 2rem .25rem .5rem; font-size: .875rem; }
   .sel-filtres [data-localite] + .invalid-feedback { display: none; }
   .sel-frais { max-width: 9rem; }
-  .sel-table td, .sel-table th { white-space: nowrap; }
-  .sel-table td.sel-wrap { white-space: normal; min-width: 14rem; }
+  /* Pas de défilement horizontal : le texte passe à la ligne, seuls les montants restent sur une ligne */
+  .sel-table th { white-space: nowrap; }
+  .sel-table td.sel-wrap { min-width: 12rem; }
+  .sel-table tbody tr[data-case] { cursor: pointer; }
   .sel-table tr.sel-ineligible > td { background: var(--admin-surface-soft); }
   .sel-cout { border: 1px solid var(--admin-border); border-radius: 14px; padding: 1rem; background: var(--admin-surface); }
   .sel-cout table td, .sel-cout table th { white-space: nowrap; }
@@ -356,7 +358,7 @@
               <thead>
                 <tr>
                   @if ($modifiable)<th><input class="form-check-input" type="checkbox" data-tout-cocher aria-label="Tout cocher sur cette page" @checked(count($motifs) < count($eligibles->items()))></th>@endif
-                  <th>OEV</th><th>Statut</th><th class="sel-wrap">Vulnérabilités</th><th>Localité</th><th>Scolarité</th><th class="text-end">Montant prévu</th>
+                  <th>OEV</th><th>Localité</th><th>Scolarité</th><th class="text-end">Montant prévu</th>
                 </tr>
               </thead>
               <tbody>
@@ -370,7 +372,8 @@
                     $montantPrevu = BeneficiaireSession::montantPour($frais, $session->plafond_beneficiaire);
                     $motif = $motifs[$oev->id] ?? null;
                   @endphp
-                  <tr class="{{ $motif ? 'sel-ineligible' : '' }}">
+                  {{-- Éligible : un clic sur la ligne coche ou décoche l'OEV (le nom ouvre sa fiche dans un nouvel onglet) --}}
+                  <tr class="{{ $motif ? 'sel-ineligible' : '' }}" @if ($modifiable && ! $motif) data-case @endif>
                     @if ($modifiable)
                       <td>
                         @if ($motif)
@@ -382,6 +385,11 @@
                     @endif
                     <td class="sel-wrap">
                       @include('parrainage._oev', ['oev' => $oev, 'detail' => '· ' . $oev->age() . ' ans', 'nouvelOnglet' => true])
+                      {{-- Statut et vulnérabilités sous le nom (anciennes colonnes) --}}
+                      @php
+                        $profil = array_filter([$oev->libelle('statut', Oev::STATUTS), implode(', ', $oev->libelles('vulnerabilites', Oev::vulnerabilites()))]);
+                      @endphp
+                      <span class="d-block small text-muted fw-normal mt-1">{{ implode(' · ', $profil) }}</span>
                       @if ($motif)<span class="badge rounded-pill text-bg-secondary mt-1"><i class="bi bi-slash-circle me-1" aria-hidden="true"></i>Non éligible : {{ $motif }}</span>@endif
                       @if ($dejaVerse && ! $motif)<span class="badge rounded-pill text-bg-warning mt-1" title="Frais supérieurs au plafond d’une session précédente de l’année"><i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Complément : {{ Montant::fcfa($dejaVerse) }} déjà versés</span>@endif
                       @if ($dernierSuivi = $suivis[$oev->id] ?? null)
@@ -390,8 +398,6 @@
                         </span>
                       @endif
                     </td>
-                    <td><span class="oev-statut oev-statut--{{ $oev->statut }}">{{ $oev->libelle('statut', Oev::STATUTS) }}</span></td>
-                    <td class="sel-wrap small">{{ implode(', ', $oev->libelles('vulnerabilites', Oev::vulnerabilites())) ?: '—' }}</td>
                     <td class="small">{{ $oev->commune?->nom }} <span class="text-muted">· {{ $oev->province?->nom }}</span></td>
                     <td class="small">
                       @if ($oev->situation_scolaire === 'scolarise')
@@ -495,9 +501,25 @@
           maj();
         });
       });
+      // Un clic sur la ligne d'un éligible coche ou décoche sa case (les liens gardent leur action)
+      formulaire.querySelectorAll('tr[data-case]').forEach(function (ligne) {
+        ligne.addEventListener('click', function (e) {
+          if (e.target.closest('a, button, input, label')) { return; }
+          var c = ligne.querySelector('[data-case-oev]');
+          if (c) { c.checked = !c.checked; c.dispatchEvent(new Event('change', { bubbles: true })); }
+        });
+      });
       // Les éligibles de la page arrivent cochés : coût et bouton d'ajout à jour dès l'affichage
       maj();
     }
+
+    // Liste de la session : toute la ligne ouvre la fiche de l'OEV (frais, retrait et liens gardent leur action)
+    document.querySelectorAll('.sel-table tr[data-href]').forEach(function (ligne) {
+      ligne.addEventListener('click', function (e) {
+        if (e.target.closest('a, button, form, input')) { return; }
+        if (e.ctrlKey || e.metaKey) { window.open(ligne.dataset.href, '_blank'); } else { window.location = ligne.dataset.href; }
+      });
+    });
 
     // Rechargement automatique (filtres, montants estimatifs) : on retrouve la position et le champ en cours
     var CLE = 'selection-parrainage-retour';

@@ -186,7 +186,9 @@ d'appui. Une **session de rattrapage** se rattache à une session d'origine.
 **Modifier une session** (bouton *Modifier* de la session) : la description et l'enveloppe restent
 modifiables ; le plafond, les options et les quotas sont **figés** dès que la session est validée.
 
-**Supprimer une session** (bouton *Supprimer*) : possible tant qu'elle est *En cours* ou
+Dans la liste des sessions, cliquez sur une ligne pour ouvrir la session.
+
+**Supprimer une session** (bouton *Supprimer* de la session) : possible tant qu'elle est *En cours* ou
 *Validée* ; sa sélection et ses quotas sont supprimés avec elle (le journal d'audit les conserve).
 Au-delà, seul un administrateur peut la supprimer.
 
@@ -235,7 +237,8 @@ le plus souvent cette recherche.
 
 ![Estimation du coût](captures/dgfe-18-estimation.jpg)
 
-3. **Cochez** les OEV à retenir (repère 1) : ils sont cochés par défaut. Avec le filtre
+3. **Cochez** les OEV à retenir (repère 1) : ils sont cochés par défaut ; un clic sur la ligne
+   coche ou décoche l'OEV, son nom ouvre sa fiche dans un nouvel onglet. Avec le filtre
    *Éligibilité → Éligibles et non éligibles*, les autres affichent le **motif** de leur
    inéligibilité (ex. « Non scolarisé et hors de l'âge scolaire »).
    Le bas de l'écran indique le coût des OEV cochés et le reste de l'enveloppe. Cliquez sur

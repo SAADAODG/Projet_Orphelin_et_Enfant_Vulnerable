@@ -185,24 +185,20 @@
               <table class="table align-middle mb-0 oev-liste">
                 <thead>
                   <tr>
-                    <th scope="col">N°</th><th scope="col">OEV</th><th scope="col">Statut</th>
-                    <th scope="col">Localité</th><th scope="col">Appui</th><th scope="col" class="text-end">Frais</th><th scope="col" class="text-end">Montant retenu</th>
+                    <th scope="col">OEV</th><th scope="col">Localité</th><th scope="col" class="text-end">Montant retenu</th>
                     @if ($avecSuivi)<th scope="col">Suivi</th>@endif
                   </tr>
                 </thead>
                 <tbody>
+                  {{-- Toute la ligne ouvre la fiche de l'OEV --}}
                   @foreach ($retenus as $ligne)
-                    <tr>
-                      <td class="text-muted">{{ $retenus->firstItem() + $loop->index }}</td>
+                    <tr data-href="{{ route('oevs.show', $ligne->oev) }}">
                       <td>@include('parrainage._oev', ['oev' => $ligne->oev, 'detail' => '· ' . $ligne->oev->age() . ' ans'])</td>
-                      <td><span class="oev-statut oev-statut--{{ $ligne->oev->statut }}">{{ $ligne->oev->libelle('statut', App\Models\Oev::STATUTS) }}</span></td>
                       <td class="small">{{ $ligne->oev->commune?->nom }} <span class="text-muted">· {{ $ligne->region?->nom }}</span></td>
-                      <td class="small">{{ SessionParrainage::TYPES_APPUI[$ligne->type_appui] ?? $ligne->type_appui }}</td>
-                      <td class="text-end small text-nowrap">
-                        {{ $ligne->frais_reels === null ? 'Non renseignés' : Montant::fcfa($ligne->frais_reels) }}
-                        @if ($ligne->frais_estimes)<span class="d-block text-muted">estimés</span>@endif
+                      <td class="text-end fw-semibold text-nowrap">
+                        {{ Montant::fcfa($ligne->montant_retenu) }}
+                        @if ($ligne->frais_estimes)<span class="d-block small text-muted fw-normal">estimé</span>@endif
                       </td>
-                      <td class="text-end fw-semibold text-nowrap">{{ Montant::fcfa($ligne->montant_retenu) }}</td>
                       @if ($avecSuivi)
                         <td class="small">
                           @if ($ligne->suivi)
@@ -217,7 +213,7 @@
                 </tbody>
                 <tfoot>
                   <tr class="fw-semibold">
-                    <td colspan="6" class="text-end">Total</td>
+                    <td colspan="2" class="text-end">Total</td>
                     <td class="text-end text-nowrap">{{ Montant::fcfa((int) $totalRetenus->montant) }}</td>
                     @if ($avecSuivi)<td></td>@endif
                   </tr>
@@ -325,6 +321,14 @@
 
 @push('scripts')
 <script nonce="{{ $cspNonce }}">
+  // Lignes cliquables (OEV retenus) : ouvrent la fiche, les liens et boutons gardent leur action
+  document.querySelectorAll('.oev-liste tr[data-href]').forEach(function (ligne) {
+    ligne.addEventListener('click', function (e) {
+      if (e.target.closest('a, button, form, input')) { return; }
+      if (e.ctrlKey || e.metaKey) { window.open(ligne.dataset.href, '_blank'); } else { window.location = ligne.dataset.href; }
+    });
+  });
+
   // Total des quotas et reste à répartir, recalculés pendant la saisie
   document.addEventListener('DOMContentLoaded', function () {
     var formulaire = document.querySelector('[data-quotas]');
