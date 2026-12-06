@@ -1,6 +1,7 @@
 {{--
-  Champs d'un appui. Variables : $appui, $parrains, $natures, $oevChoisi
-  Si l'OEV a déjà un appui de même nature cette année (session « doublons »), l'agent confirme avec un motif.
+  Correction d'un appui. Variables : $appui (avec son OEV), $parrains, $natures
+  L'OEV appuyé ne change pas. Si l'OEV a déjà un autre appui de même nature cette année (session « doublons »),
+  l'agent confirme avec un motif.
 --}}
 @use('App\Support\Montant')
 @php
@@ -27,15 +28,11 @@
 @endif
 
 <div class="row g-3">
-  <div class="col-12" data-recherche-oev data-url="{{ route('parrainage.appuis.recherche-oev') }}">
-    <label class="form-label" for="recherche_oev">OEV appuyé <span class="text-danger">*</span></label>
-    <input type="hidden" name="oev_id" value="{{ old('oev_id', $appui->oev_id) }}" data-oev-id>
-    <input class="form-control @error('oev_id') is-invalid @enderror" id="recherche_oev" type="search" autocomplete="off"
-           placeholder="Tapez le code, le nom ou le prénom de l’enfant" value="{{ $oevChoisi ? $oevChoisi->reference() . ' — ' . $oevChoisi->nomComplet() : '' }}"
-           data-oev-saisie @disabled($appui->exists)>
+  <div class="col-12">
+    <label class="form-label" for="oev_appuye">OEV appuyé</label>
+    <input type="hidden" name="oev_id" value="{{ $appui->oev_id }}">
+    <input class="form-control @error('oev_id') is-invalid @enderror" id="oev_appuye" type="text" value="{{ $appui->oev->reference() }} — {{ $appui->oev->nomComplet() }}" disabled>
     @error('oev_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
-    {{-- Résultats : boutons ordinaires (pas de role="listbox", réservé à des éléments role="option") --}}
-    <div class="list-group mt-1" data-oev-resultats></div>
   </div>
 
   <div class="col-sm-6">
@@ -88,49 +85,3 @@
     @error('observations')<div class="invalid-feedback">{{ $message }}</div>@enderror
   </div>
 </div>
-
-@push('scripts')
-<script nonce="{{ $cspNonce }}">
-  document.addEventListener('DOMContentLoaded', function () {
-    // Recherche d'un OEV : propositions sous le champ, le choix remplit oev_id
-    var bloc = document.querySelector('[data-recherche-oev]');
-    if (!bloc) return;
-    var saisie = bloc.querySelector('[data-oev-saisie]');
-    var champId = bloc.querySelector('[data-oev-id]');
-    var resultats = bloc.querySelector('[data-oev-resultats]');
-    var minuteur;
-    saisie.addEventListener('input', function () {
-      champId.value = '';
-      clearTimeout(minuteur);
-      var terme = saisie.value.trim();
-      if (terme.length < 2) { resultats.replaceChildren(); return; }
-      minuteur = setTimeout(function () {
-        fetch(bloc.dataset.url + '?q=' + encodeURIComponent(terme), { headers: { 'Accept': 'application/json' } })
-          .then(function (reponse) { return reponse.ok ? reponse.json() : []; })
-          .then(function (oevs) {
-            resultats.replaceChildren();
-            if (!oevs.length) {
-              var vide = document.createElement('div');
-              vide.className = 'list-group-item text-muted small';
-              vide.textContent = 'Aucun OEV intégré et actif trouvé dans votre zone.';
-              resultats.append(vide);
-            }
-            oevs.forEach(function (oev) {
-              var bouton = document.createElement('button');
-              bouton.type = 'button';
-              bouton.className = 'list-group-item list-group-item-action';
-              bouton.setAttribute('role', 'option');
-              bouton.textContent = oev.libelle;
-              bouton.addEventListener('click', function () {
-                champId.value = oev.id;
-                saisie.value = oev.libelle;
-                resultats.replaceChildren();
-              });
-              resultats.append(bouton);
-            });
-          });
-      }, 250);
-    });
-  });
-</script>
-@endpush

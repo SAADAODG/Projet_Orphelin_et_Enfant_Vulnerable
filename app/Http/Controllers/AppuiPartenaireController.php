@@ -8,44 +8,24 @@ use App\Models\JournalActivite;
 use App\Models\NatureAppui;
 use App\Models\Oev;
 use App\Models\Parrain;
-use App\Models\User;
 use App\Services\Parrainage\ParrainageService;
-use App\Support\CelluleExcel;
 use App\Support\Montant;
-use App\Support\Permissions;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
-use PhpOffice\PhpSpreadsheet\IOFactory;
-use PhpOffice\PhpSpreadsheet\Spreadsheet;
-use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Module « Parrains », vue « Appuis enregistrés » : un parrain appuie un OEV pendant une année.
- * Le DP enregistre les appuis des OEV de sa province, le niveau central ceux de tout le pays ;
- * chacun ne voit que les appuis de sa zone. Un seul appui de même nature par an, sauf confirmation avec motif.
+ * Les appuis s'enregistrent depuis la fiche d'un parrain, au téléchargement de sa liste d'OEV
+ * (PilotageParrainageController) ; ici, on les consulte et on les corrige. Le DP voit et corrige les appuis
+ * des OEV de sa province, le niveau central ceux de tout le pays. Un seul appui de même nature par an,
+ * sauf confirmation avec motif.
  */
 class AppuiPartenaireController extends Controller
 {
     use CloisonneParZone;
-
-    /** Colonnes du modèle d'import, dans l'ordre. */
-    private const COLONNES_IMPORT = [
-        'code_oev' => 'Code OEV (ex : OEV-2026-0001)',
-        'parrain_id' => 'N° du parrain (feuille « Parrains »)',
-        'annee' => 'Année scolaire (ex : 2026-2027)',
-        'nature' => 'Code nature (feuille « Natures »)',
-        'montant' => 'Montant FCFA (vide si en nature)',
-        'date_debut' => 'Date de début (jj/mm/aaaa)',
-        'date_fin' => 'Date de fin (jj/mm/aaaa)',
-        'observations' => 'Observations',
-        'motif_doublon' => 'Motif si l’OEV a déjà un appui de même nature cette année',
-    ];
 
     public function __construct(private readonly ParrainageService $parrainage)
     {
@@ -79,36 +59,7 @@ class AppuiPartenaireController extends Controller
             'annees' => AppuiPartenaire::distinct()->orderByDesc('annee')->pluck('annee'),
             'natures' => NatureAppui::actives()->get(),
             'parrains' => Parrain::orderBy('nom')->pluck('nom', 'id'),
-            // Fenêtre « Nouvel appui » (?oev=… : OEV déjà choisi, ex. depuis sa fiche)
         ]);
-    }
-
-    /**
-     * Les appuis ne se saisissent plus un par un (ni par import Excel depuis l'écran) : ils s'enregistrent depuis la
-     * fiche d'un parrain, au téléchargement de sa liste d'OEV (case « Enregistrer comme appuis »).
-     */
-    public function create(Request $request): RedirectResponse
-    {
-        return redirect()->route('parrainage.parrains.index')
-            ->with('info', 'Les appuis s’enregistrent depuis la fiche d’un parrain : « Liste d’OEV pour ce parrain », case « Enregistrer comme appuis ».');
-    }
-
-    public function store(Request $request): RedirectResponse
-    {
-        $donnees = $this->valider($request);
-        if ($donnees instanceof RedirectResponse) {
-            return $donnees;
-        }
-
-        $appui = DB::transaction(function () use ($request, $donnees) {
-            $appui = AppuiPartenaire::create($donnees + ['created_by' => $request->user()->id, 'updated_by' => $request->user()->id]);
-            $this->tracer('appui_partenaire.creation', $appui, 'Enregistrement');
-
-            return $appui;
-        });
-
-        return redirect()->route('parrainage.appuis.index')
-            ->with('success', "Appui enregistré pour {$appui->oev->nomComplet()} ({$appui->oev->reference()}).");
     }
 
     public function edit(AppuiPartenaire $appui): View
@@ -136,183 +87,25 @@ class AppuiPartenaireController extends Controller
         return redirect()->route('parrainage.appuis.index')->with('success', 'Appui mis à jour.');
     }
 
-    /** Recherche d'un OEV intégré et actif de la zone de l'utilisateur, par code, nom ou prénom (liste du formulaire). */
-    public function rechercheOev(Request $request): JsonResponse
-    {
-        $terme = trim((string) $request->query('q', ''));
-        if (mb_strlen($terme) < 2) {
-            return response()->json([]);
-        }
-
-        // Chaque mot doit se retrouver dans le code, le nom ou le prénom (« ouedraogo awa »)
-        $requete = $this->oevsSaisissables()->with('commune');
-        foreach (preg_split('/\s+/', $terme) as $mot) {
-            $requete->where(fn ($q) => $q
-                ->whereLike('code', "%{$mot}%")
-                ->orWhereLike('nom', "%{$mot}%")
-                ->orWhereLike('prenom', "%{$mot}%"));
-        }
-
-        $oevs = $requete
-            ->orderBy('nom')
-            ->limit(15)
-            ->get();
-
-        return response()->json($oevs->map(fn (Oev $oev) => [
-            'id' => $oev->id,
-            'libelle' => $oev->reference() . ' — ' . $oev->nomComplet() . ($oev->commune ? " ({$oev->commune->nom})" : ''),
-        ]));
-    }
-
-    /** Modèle Excel : feuille « Appuis » à remplir, plus les référentiels (parrains, natures). */
-    public function modele(): StreamedResponse
-    {
-        $classeur = new Spreadsheet();
-        $feuille = $classeur->getActiveSheet()->setTitle('Appuis');
-        $feuille->fromArray([array_keys(self::COLONNES_IMPORT), array_values(self::COLONNES_IMPORT)]);
-        $feuille->getStyle('A1:I1')->getFont()->setBold(true);
-        $feuille->getStyle('A2:I2')->getFont()->setItalic(true)->getColor()->setRGB('6B7280');
-        foreach (range('A', 'I') as $colonne) {
-            $feuille->getColumnDimension($colonne)->setAutoSize(true);
-        }
-
-        $parrains = $classeur->createSheet()->setTitle('Parrains');
-        $parrains->fromArray([['N°', 'Nom', 'Type']]);
-        $parrains->fromArray(Parrain::actifs()->orderBy('nom')->get()->map(fn (Parrain $p) => [$p->id, $p->nom, $p->libelleType()])->all(), null, 'A2');
-
-        $natures = $classeur->createSheet()->setTitle('Natures');
-        $natures->fromArray([['Code', 'Libellé']]);
-        $natures->fromArray(NatureAppui::actives()->get()->map(fn (NatureAppui $n) => [$n->code, $n->libelle])->all(), null, 'A2');
-
-        foreach ([$parrains, $natures] as $referentiel) {
-            $referentiel->getStyle('A1:C1')->getFont()->setBold(true);
-            foreach (['A', 'B', 'C'] as $colonne) {
-                $referentiel->getColumnDimension($colonne)->setAutoSize(true);
-            }
-        }
-        $classeur->setActiveSheetIndex(0);
-
-        return response()->streamDownload(function () use ($classeur) {
-            (new Xlsx($classeur))->save('php://output');
-        }, 'modele-import-appuis.xlsx', ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
-    }
-
-    public function importForm(): View
-    {
-        return view('parrainage.appuis.import', ['rapport' => session('rapportImport')]);
-    }
-
     /**
-     * Import Excel : chaque ligne est contrôlée comme une saisie unitaire (OEV de la zone, appui de même nature déjà reçu…).
-     * Les lignes valides sont enregistrées, les autres listées dans le rapport avec leur motif de rejet.
-     */
-    public function import(Request $request): RedirectResponse
-    {
-        $request->validate(
-            ['fichier' => ['required', 'file', 'mimes:xlsx,xls', 'max:5120']],
-            ['fichier.required' => 'Choisissez le fichier Excel à importer.', 'fichier.mimes' => 'Le fichier doit être au format Excel (.xlsx ou .xls).'],
-        );
-
-        try {
-            $lignes = IOFactory::load($request->file('fichier')->getRealPath())->getSheet(0)->toArray(null, true, false, false);
-        } catch (\Throwable $e) {
-            return back()->withErrors(['fichier' => 'Le fichier n’a pas pu être lu : vérifiez qu’il s’agit bien du modèle Excel.']);
-        }
-
-        $colonnes = array_keys(self::COLONNES_IMPORT);
-        $importes = 0;
-        $rejets = [];
-
-        foreach (array_slice($lignes, 2, null, true) as $index => $cellules) {
-            $numero = $index + 1;
-            $ligne = array_combine($colonnes, array_pad(array_slice(array_map(fn ($v) => is_string($v) ? trim($v) : $v, $cellules), 0, count($colonnes)), count($colonnes), null));
-            if (collect($ligne)->filter(fn ($v) => $v !== null && $v !== '')->isEmpty()) {
-                continue;
-            }
-
-            $resultat = $this->importerLigne($request->user(), $ligne);
-            if ($resultat === true) {
-                $importes++;
-            } else {
-                $rejets[] = ['ligne' => $numero, 'code_oev' => (string) $ligne['code_oev'], 'motifs' => $resultat];
-            }
-        }
-
-        JournalActivite::consigner('appui_partenaire.import', null, "Import Excel des appuis : {$importes} ligne(s) importée(s), " . count($rejets) . ' rejetée(s)', [
-            'fichier' => $request->file('fichier')->getClientOriginalName(),
-            'importees' => $importes,
-            'rejetees' => count($rejets),
-        ]);
-
-        return redirect()->route('parrainage.appuis.import')
-            ->with('rapportImport', ['importes' => $importes, 'rejets' => $rejets])
-            ->with($importes ? 'success' : 'error', "{$importes} appui(s) importé(s), " . count($rejets) . ' ligne(s) rejetée(s).');
-    }
-
-    /** @return true|array<int, string> true si la ligne est enregistrée, sinon les motifs de rejet */
-    private function importerLigne(User $utilisateur, array $ligne): true|array
-    {
-        $oev = $ligne['code_oev'] ? $this->oevsSaisissables()->where('code', $ligne['code_oev'])->first() : null;
-        $nature = $ligne['nature'] ? NatureAppui::where('code', $ligne['nature'])->where('actif', true)->first() : null;
-
-        $donnees = [
-            'oev_id' => $oev?->id,
-            'parrain_id' => is_numeric($ligne['parrain_id']) ? (int) $ligne['parrain_id'] : $ligne['parrain_id'],
-            'annee' => (string) $ligne['annee'],
-            'nature_appui_id' => $nature?->id,
-            'montant' => Montant::normaliserSaisie(is_numeric($ligne['montant']) ? (string) (int) $ligne['montant'] : $ligne['montant']),
-            'date_debut' => CelluleExcel::date($ligne['date_debut']),
-            'date_fin' => CelluleExcel::date($ligne['date_fin']),
-            'observations' => $ligne['observations'] ?: null,
-        ];
-
-        $validateur = Validator::make($donnees, $this->regles(), [
-            'oev_id.required' => $ligne['code_oev']
-                ? "OEV « {$ligne['code_oev']} » introuvable, non intégré, désactivé ou hors de votre zone."
-                : 'Code OEV manquant.',
-            'nature_appui_id.required' => $ligne['nature'] ? "Nature « {$ligne['nature']} » inconnue." : 'Code nature manquant.',
-        ] + $this->messages());
-        if ($validateur->fails()) {
-            return $validateur->errors()->all();
-        }
-
-        $doublons = $this->parrainage->doublonsAppui($oev->id, $donnees['annee'], $nature);
-        $motif = trim((string) $ligne['motif_doublon']);
-        if ($doublons && $motif === '') {
-            return ['Appui de même nature déjà enregistré cette année (' . implode(' ; ', $doublons) . ') : indiquez un motif dans la colonne « motif_doublon » pour confirmer.'];
-        }
-
-        DB::transaction(function () use ($utilisateur, $donnees, $doublons, $motif) {
-            $appui = AppuiPartenaire::create($donnees + [
-                'motif_doublon' => $doublons ? $motif : null,
-                'created_by' => $utilisateur->id,
-                'updated_by' => $utilisateur->id,
-            ]);
-            $this->tracer('appui_partenaire.creation', $appui, 'Import', [], $utilisateur);
-        });
-
-        return true;
-    }
-
-    /**
-     * Validation d'une saisie unitaire. Si l'OEV a déjà un appui de même nature cette année,
+     * Validation d'une correction. Si l'OEV a déjà un autre appui de même nature cette année,
      * le formulaire revient avec un avertissement : l'agent confirme en indiquant un motif.
      *
      * @return array|RedirectResponse données à enregistrer, ou retour au formulaire pour confirmation
      */
-    private function valider(Request $request, ?AppuiPartenaire $appui = null): array|RedirectResponse
+    private function valider(Request $request, AppuiPartenaire $appui): array|RedirectResponse
     {
         $request->merge(['montant' => Montant::normaliserSaisie($request->input('montant'))]);
         $nature = NatureAppui::find($request->integer('nature_appui_id'));
 
         $regles = $this->regles($appui);
-        // L'OEV choisi doit être intégré et dans la zone de l'utilisateur
+        // L'OEV doit être intégré, actif et dans la zone de l'utilisateur
         $regles['oev_id'][] = Rule::in($this->oevsSaisissables()->whereKey($request->integer('oev_id'))->pluck('id'));
         $regles['motif_doublon'] = ['nullable', 'string', 'max:2000'];
 
         $donnees = $request->validate($regles, $this->messages());
 
-        $doublons = $this->parrainage->doublonsAppui($donnees['oev_id'], $donnees['annee'], $nature, $appui?->id);
+        $doublons = $this->parrainage->doublonsAppui($donnees['oev_id'], $donnees['annee'], $nature, $appui->id);
         $motif = trim((string) ($donnees['motif_doublon'] ?? ''));
 
         if ($doublons && (! $request->boolean('confirmer_doublon') || $motif === '')) {
@@ -326,14 +119,14 @@ class AppuiPartenaireController extends Controller
         ];
     }
 
-    private function regles(?AppuiPartenaire $appui = null): array
+    private function regles(AppuiPartenaire $appui): array
     {
         return [
             'oev_id' => ['required', 'integer'],
-            // Un parrain désactivé ne reçoit plus de nouvel appui (sauf l'appui déjà enregistré qu'on modifie)
+            // Un parrain désactivé ne reçoit plus d'appui (sauf celui de l'appui qu'on corrige)
             'parrain_id' => ['required', 'integer', Rule::exists('parrains', 'id')->where(fn ($q) => $q
                 ->where('actif', true)
-                ->when($appui, fn ($q) => $q->orWhere('id', $appui->parrain_id)))],
+                ->orWhere('id', $appui->parrain_id))],
             'annee' => ['required', 'regex:/^\d{4}-\d{4}$/', function (string $attribut, $valeur, \Closure $echec) { // NOSONAR : $attribut imposé par Laravel (règle de validation appelée avec ses 3 paramètres par position)
                 [$debut, $fin] = array_map('intval', explode('-', (string) $valeur) + [1 => 0]);
                 if ($fin !== $debut + 1) {
@@ -362,7 +155,7 @@ class AppuiPartenaireController extends Controller
         ];
     }
 
-    /** OEV pour lesquels l'utilisateur connecté peut enregistrer un appui : intégrés, non désactivés, dans sa zone. */
+    /** OEV pouvant recevoir un appui de l'utilisateur connecté : intégrés, non désactivés, dans sa zone. */
     private function oevsSaisissables()
     {
         return $this->cloisonner(Oev::beneficiaires());
@@ -378,17 +171,14 @@ class AppuiPartenaireController extends Controller
         return [
             'appui' => $appui,
             'parrains' => Parrain::query()
-                ->where(fn ($q) => $q->where('actif', true)->when($appui->parrain_id, fn ($q) => $q->orWhere('id', $appui->parrain_id)))
+                ->where(fn ($q) => $q->where('actif', true)->orWhere('id', $appui->parrain_id))
                 ->orderBy('nom')
                 ->get(),
             'natures' => NatureAppui::actives()->get(),
-            'oevChoisi' => old('oev_id')
-                ? Oev::find(old('oev_id'))
-                : $appui->oev,
         ];
     }
 
-    private function tracer(string $action, AppuiPartenaire $appui, string $origine, array $details = [], ?User $utilisateur = null): void
+    private function tracer(string $action, AppuiPartenaire $appui, string $origine, array $details = []): void
     {
         $appui->loadMissing(['oev', 'parrain', 'nature']);
         JournalActivite::consigner($action, $appui, sprintf(
@@ -399,6 +189,6 @@ class AppuiPartenaireController extends Controller
             $appui->oev->nomComplet(),
             $appui->oev->reference(),
             $appui->annee,
-        ), $details + array_filter(['motif_doublon' => $appui->motif_doublon]), $utilisateur);
+        ), $details + array_filter(['motif_doublon' => $appui->motif_doublon]));
     }
 }

@@ -17,8 +17,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use PhpOffice\PhpSpreadsheet\Spreadsheet;
-use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Tests\TestCase;
 
 class ParrainTest extends TestCase
@@ -85,10 +83,10 @@ class ParrainTest extends TestCase
         ];
     }
 
-    private function appui(Oev $oev, string $nature, string $annee = '2026-2027'): AppuiPartenaire
+    private function appui(Oev $oev, string $nature, string $annee = '2026-2027', ?Parrain $parrain = null): AppuiPartenaire
     {
         return AppuiPartenaire::create([
-            'oev_id' => $oev->id, 'parrain_id' => $this->parrain->id, 'annee' => $annee, 'nature_appui_id' => $this->nature($nature)->id,
+            'oev_id' => $oev->id, 'parrain_id' => ($parrain ?? $this->parrain)->id, 'annee' => $annee, 'nature_appui_id' => $this->nature($nature)->id,
         ]);
     }
 
@@ -130,9 +128,13 @@ class ParrainTest extends TestCase
         $this->assertFalse($this->parrain->refresh()->actif);
         $this->assertTrue(JournalActivite::de($this->parrain)->where('description', 'like', 'Désactivation%')->exists());
 
-        // Un parrain désactivé ne reçoit plus de nouvel appui
-        $this->actingAs($this->dp)->post(route('parrainage.appuis.store'), $this->donneesAppui($this->oev($this->ouagadougou)))
+        // Un parrain désactivé ne reçoit plus d'appui : un appui d'un autre parrain ne peut pas lui être réattribué
+        $autre = Parrain::create(['type' => 'ong', 'nom' => 'Autre ONG']);
+        $oev = $this->oev($this->ouagadougou);
+        $appuiAutre = $this->appui($oev, 'scolaire', '2026-2027', $autre);
+        $this->actingAs($this->dp)->put(route('parrainage.appuis.update', $appuiAutre), $this->donneesAppui($oev))
             ->assertSessionHasErrors('parrain_id');
+        $this->assertSame($autre->id, $appuiAutre->refresh()->parrain_id);
 
         // Sans appui ni contribution, la suppression est possible
         $vierge = Parrain::create(['type' => 'particulier', 'nom' => 'Particulier']);
@@ -168,54 +170,59 @@ class ParrainTest extends TestCase
         $this->actingAs($this->dp)->get(route('parrainage.parrains.engagements.convention', [$this->parrain, $protocole]))->assertOk();
     }
 
-    public function test_le_dp_enregistre_un_appui_pour_un_oev_integre_de_sa_province(): void
+    public function test_le_dp_corrige_un_appui_d_un_oev_integre_de_sa_province(): void
     {
         $oev = $this->oev($this->ouagadougou);
+        $appui = $this->appui($oev, 'sante');
 
-        $this->actingAs($this->dp)->post(route('parrainage.appuis.store'), $this->donneesAppui($oev))
+        $this->actingAs($this->dp)->put(route('parrainage.appuis.update', $appui), $this->donneesAppui($oev))
             ->assertRedirect(route('parrainage.appuis.index'))
             ->assertSessionHasNoErrors();
 
-        $appui = AppuiPartenaire::sole();
+        $appui->refresh();
         $this->assertSame(45_000, $appui->montant);
-        $this->assertSame($this->dp->id, $appui->created_by);
-        $this->assertTrue(JournalActivite::de($appui)->where('action', 'appui_partenaire.creation')->exists());
+        $this->assertSame($this->nature('scolaire')->id, $appui->nature_appui_id);
+        $this->assertSame($this->dp->id, $appui->updated_by);
+        $this->assertTrue(JournalActivite::de($appui)->where('action', 'appui_partenaire.modification')->exists());
 
-        // Hors de sa province, ou dossier non intégré : refusé
-        $this->actingAs($this->dp)->post(route('parrainage.appuis.store'), $this->donneesAppui($this->oev($this->ailleurs)))
+        // Rattacher l'appui à un OEV hors de sa province, ou dont le dossier n'est pas intégré : refusé
+        $this->actingAs($this->dp)->put(route('parrainage.appuis.update', $appui), $this->donneesAppui($this->oev($this->ailleurs)))
             ->assertSessionHasErrors('oev_id');
-        $this->actingAs($this->dp)->post(route('parrainage.appuis.store'), $this->donneesAppui($this->oev($this->ouagadougou, Oev::ETAT_VALIDE)))
+        $this->actingAs($this->dp)->put(route('parrainage.appuis.update', $appui), $this->donneesAppui($this->oev($this->ouagadougou, Oev::ETAT_VALIDE)))
             ->assertSessionHasErrors('oev_id');
-        $this->assertSame(1, AppuiPartenaire::count());
+        $this->assertSame($oev->id, $appui->refresh()->oev_id);
     }
 
     public function test_rg01_un_deuxieme_appui_de_meme_nature_exige_une_confirmation_avec_motif(): void
     {
         $oev = $this->oev($this->ouagadougou);
         $this->appui($oev, 'scolaire');
+        $second = $this->appui($oev, 'sante');
+        $route = route('parrainage.appuis.update', $second);
 
-        // Même nature, même année : avertissement, rien n'est enregistré
-        $this->actingAs($this->dp)->post(route('parrainage.appuis.store'), $this->donneesAppui($oev))
+        // Corrigé en même nature, même année : avertissement, rien n'est modifié
+        $this->actingAs($this->dp)->put($route, $this->donneesAppui($oev))
             ->assertRedirect()
             ->assertSessionHas('doublons');
-        $this->assertSame(1, AppuiPartenaire::count());
+        $this->assertSame($this->nature('sante')->id, $second->refresh()->nature_appui_id);
 
         // Confirmation sans motif : refusée
-        $this->actingAs($this->dp)->post(route('parrainage.appuis.store'), $this->donneesAppui($oev, ['confirmer_doublon' => '1']))
+        $this->actingAs($this->dp)->put($route, $this->donneesAppui($oev, ['confirmer_doublon' => '1']))
             ->assertSessionHasErrors('motif_doublon');
-        $this->assertSame(1, AppuiPartenaire::count());
+        $this->assertSame($this->nature('sante')->id, $second->refresh()->nature_appui_id);
 
         // Confirmation avec motif : enregistré et tracé
-        $this->actingAs($this->dp)->post(route('parrainage.appuis.store'), $this->donneesAppui($oev, ['confirmer_doublon' => '1', 'motif_doublon' => 'Complément des frais d’internat']))
+        $this->actingAs($this->dp)->put($route, $this->donneesAppui($oev, ['confirmer_doublon' => '1', 'motif_doublon' => 'Complément des frais d’internat']))
             ->assertSessionHasNoErrors();
-        $this->assertSame('Complément des frais d’internat', AppuiPartenaire::latest('id')->first()->motif_doublon);
+        $this->assertSame('Complément des frais d’internat', $second->refresh()->motif_doublon);
 
-        // Autre nature, ou autre année : aucun avertissement
-        $this->actingAs($this->dp)->post(route('parrainage.appuis.store'), $this->donneesAppui($oev, ['nature_appui_id' => $this->nature('sante')->id]))
+        // Autre nature, ou autre année : aucun avertissement (et plus de motif)
+        $this->actingAs($this->dp)->put($route, $this->donneesAppui($oev, ['nature_appui_id' => $this->nature('alimentaire')->id]))
             ->assertSessionMissing('doublons')->assertSessionHasNoErrors();
-        $this->actingAs($this->dp)->post(route('parrainage.appuis.store'), $this->donneesAppui($oev, ['annee' => '2027-2028']))
+        $this->assertNull($second->refresh()->motif_doublon);
+        $this->actingAs($this->dp)->put($route, $this->donneesAppui($oev, ['annee' => '2027-2028']))
             ->assertSessionMissing('doublons')->assertSessionHasNoErrors();
-        $this->assertSame(4, AppuiPartenaire::count());
+        $this->assertSame(2, AppuiPartenaire::count());
     }
 
     public function test_est_deja_appuye_ne_compte_que_la_meme_nature_la_meme_annee(): void
@@ -241,7 +248,7 @@ class ParrainTest extends TestCase
     {
         $proche = $this->oev($this->ouagadougou);
         $lointain = $this->oev($this->ailleurs);
-        $this->appui($proche, 'sante');
+        $appuiProche = $this->appui($proche, 'sante');
         $appuiLointain = $this->appui($lointain, 'sante');
 
         foreach ([$this->dp, $this->dr] as $agent) {
@@ -251,76 +258,26 @@ class ParrainTest extends TestCase
         $this->actingAs($this->central)->get(route('parrainage.appuis.index'))
             ->assertOk()->assertSee($proche->prenom)->assertSee($lointain->prenom);
 
-        // Le DP ne modifie pas un appui hors de sa zone ; le DR n'enregistre pas d'appui
+        // Le DP ne modifie pas un appui hors de sa zone ; le DR ne corrige pas d'appui
         $this->actingAs($this->dp)->get(route('parrainage.appuis.edit', $appuiLointain))->assertRedirect();
-        $this->actingAs($this->dr)->post(route('parrainage.appuis.store'), $this->donneesAppui($proche, ['nature_appui_id' => $this->nature('alimentaire')->id]))->assertRedirect();
-        $this->assertSame(2, AppuiPartenaire::count());
+        $this->actingAs($this->dp)->put(route('parrainage.appuis.update', $appuiLointain), $this->donneesAppui($lointain))->assertRedirect();
+        $this->actingAs($this->dr)->put(route('parrainage.appuis.update', $appuiProche), $this->donneesAppui($proche, ['nature_appui_id' => $this->nature('alimentaire')->id]))->assertRedirect();
+        $this->assertSame($this->nature('sante')->id, $appuiProche->refresh()->nature_appui_id);
+        $this->assertSame($this->nature('sante')->id, $appuiLointain->refresh()->nature_appui_id);
     }
 
-    public function test_la_recherche_d_oev_se_limite_aux_oev_integres_de_la_zone(): void
-    {
-        $proche = $this->oev($this->ouagadougou);
-        $this->oev($this->ailleurs);
-        $this->oev($this->ouagadougou, Oev::ETAT_SOUMIS);
-
-        $this->actingAs($this->dp)->getJson(route('parrainage.appuis.recherche-oev', ['q' => 'enfant']))
-            ->assertOk()
-            ->assertJsonCount(1)
-            ->assertJsonPath('0.id', $proche->id);
-    }
-
-    public function test_l_import_excel_enregistre_les_lignes_valides_et_liste_les_rejets(): void
-    {
-        $oev = $this->oev($this->ouagadougou);
-        $dejaAppuye = $this->oev($this->ouagadougou);
-        $this->appui($dejaAppuye, 'alimentaire');
-
-        $classeur = new Spreadsheet();
-        $classeur->getActiveSheet()->fromArray([
-            ['code_oev', 'parrain_id', 'annee', 'nature', 'montant', 'date_debut', 'date_fin', 'observations', 'motif_doublon'],
-            ['Code OEV', 'N° du parrain', 'Année', 'Nature', 'Montant', 'Début', 'Fin', 'Observations', 'Motif'],
-            [$oev->code, $this->parrain->id, '2026-2027', 'scolaire', 45000, '01/10/2026', '30/06/2027', 'Frais de scolarité', null],
-            ['OEV-9999-9999', $this->parrain->id, '2026-2027', 'scolaire', 10000, null, null, null, null],
-            [$dejaAppuye->code, $this->parrain->id, '2026-2027', 'alimentaire', null, null, null, null, null],
-            [$dejaAppuye->code, $this->parrain->id, '2026-2027', 'alimentaire', null, null, null, null, 'Période de soudure'],
-        ]);
-        $chemin = tempnam(sys_get_temp_dir(), 'import') . '.xlsx';
-        (new Xlsx($classeur))->save($chemin);
-
-        $this->actingAs($this->dp)->post(route('parrainage.appuis.import.store'), [
-            'fichier' => new UploadedFile($chemin, 'appuis.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true),
-        ])->assertRedirect(route('parrainage.appuis.import'));
-
-        $rapport = session('rapportImport');
-        $this->assertSame(2, $rapport['importes']);
-        $this->assertSame([4, 5], array_column($rapport['rejets'], 'ligne'));
-        $this->assertStringContainsString('OEV-9999-9999', $rapport['rejets'][0]['motifs'][0]);
-        $this->assertStringContainsString('motif_doublon', $rapport['rejets'][1]['motifs'][0]);
-
-        $importe = AppuiPartenaire::where('oev_id', $oev->id)->sole();
-        $this->assertSame(45_000, $importe->montant);
-        $this->assertSame('2026-10-01', $importe->date_debut->toDateString());
-        $this->assertSame('Période de soudure', AppuiPartenaire::where('oev_id', $dejaAppuye->id)->latest('id')->first()->motif_doublon);
-        $this->assertTrue(JournalActivite::where('action', 'appui_partenaire.import')->exists());
-
-        $this->actingAs($this->dp)->get(route('parrainage.appuis.import'))->assertOk()->assertSee('OEV-9999-9999');
-        @unlink($chemin);
-    }
-
-    public function test_les_ecrans_des_appuis_et_le_modele_excel(): void
+    public function test_les_ecrans_des_appuis(): void
     {
         $oev = $this->oev($this->ouagadougou);
         $appui = $this->appui($oev, 'scolaire');
 
-        // Plus de saisie d'appui un par un ni d'import depuis l'écran : les appuis viennent de la liste remise au parrain
-        $this->actingAs($this->dp)->get(route('parrainage.appuis.create', ['oev' => $oev->id]))->assertRedirect(route('parrainage.parrains.index'));
+        // Ni saisie d'appui un par un ni import : les appuis viennent de la liste remise au parrain
+        $this->assertFalse(\Illuminate\Support\Facades\Route::has('parrainage.appuis.create'));
+        $this->assertFalse(\Illuminate\Support\Facades\Route::has('parrainage.appuis.import'));
         $this->actingAs($this->dp)->get(route('parrainage.appuis.index'))
             ->assertOk()->assertDontSee('nouvelAppuiModal')->assertDontSee('Importer (Excel)')->assertSee('ONG Espoir')->assertSee($oev->code);
         $this->actingAs($this->central)->get(route('parrainage.parrains.index'))->assertOk()->assertSee('nouveauParrainModal');
         $this->actingAs($this->dp)->get(route('parrainage.appuis.edit', $appui))->assertOk()->assertSee($oev->code);
         $this->actingAs($this->dp)->get(route('parrainage.parrains.show', $this->parrain))->assertOk()->assertSee('2026-2027');
-
-        $reponse = $this->actingAs($this->dp)->get(route('parrainage.appuis.modele'));
-        $reponse->assertOk()->assertDownload('modele-import-appuis.xlsx');
     }
 }

@@ -1,5 +1,5 @@
 {{--
-  Formulaire de création dans une fenêtre modale (nouvelle session, nouveau parrain, nouvel appui).
+  Formulaire de création dans une fenêtre modale (nouvelle session, nouveau parrain).
   Variables :
     $id       identifiant de la modale (ex : nouvelleSessionModal)
     $titre    titre de la fenêtre ; $icone : icône Bootstrap Icons

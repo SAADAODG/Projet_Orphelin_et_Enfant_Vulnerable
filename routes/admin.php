@@ -188,14 +188,8 @@ Route::prefix('parrainage')->name('parrainage.')->group(function () {
             Route::get('/engagements/{engagement}/convention', [ParrainController::class, 'convention'])->name('engagements.convention');
         });
     });
-    // Appuis : le DP pour les OEV de sa province, le niveau central pour tout le pays
+    // Correction des appuis (enregistrés avec la liste d'OEV d'un parrain) : le DP pour sa province, le niveau central pour tout le pays
     Route::middleware('can:' . Permissions::ENREGISTRER_APPUIS)->group(function () {
-        Route::get('/appuis/create', [AppuiPartenaireController::class, 'create'])->name('appuis.create');
-        Route::post('/appuis', [AppuiPartenaireController::class, 'store'])->name('appuis.store');
-        Route::get('/appuis/recherche-oev', [AppuiPartenaireController::class, 'rechercheOev'])->name('appuis.recherche-oev');
-        Route::get('/appuis/modele', [AppuiPartenaireController::class, 'modele'])->name('appuis.modele');
-        Route::get('/appuis/import', [AppuiPartenaireController::class, 'importForm'])->name('appuis.import');
-        Route::post('/appuis/import', [AppuiPartenaireController::class, 'import'])->name('appuis.import.store');
         Route::get('/appuis/{appui}/edit', [AppuiPartenaireController::class, 'edit'])->name('appuis.edit');
         Route::put('/appuis/{appui}', [AppuiPartenaireController::class, 'update'])->name('appuis.update');
     });
