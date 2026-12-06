@@ -6,6 +6,15 @@
 
 @push('styles')
 <link rel="stylesheet" href="{{ asset('assets/css/oev.css') }}">
+<style nonce="{{ $cspNonce }}">
+  /* Cartes Session et Budget pliables (data-repliable, main.js) : pliées, seule la ligne de résumé reste */
+  .carte-repliable { height: auto; padding-top: .9rem; padding-bottom: .9rem; }
+  .carte-repliable-titre { width: 100%; margin: 0; padding: 0; background: none; border: 0; text-align: left; color: var(--admin-text); flex-wrap: wrap; }
+  .carte-repliable-titre:hover { color: var(--admin-primary); }
+  .carte-repliable-resume { font-size: .85rem; font-weight: 600; color: var(--admin-muted); }
+  .carte-repliable-chevron { transition: transform .2s ease; }
+  .carte-repliable.est-replie .carte-repliable-chevron { transform: rotate(-90deg); }
+</style>
 @endpush
 
 @php
@@ -103,11 +112,18 @@
   @include('parrainage.sessions._onglets', ['actif' => $vue])
 
   @if ($vue === 'informations')
-    <div class="row g-3 mt-1">
+    {{-- Session (avec ses options de sélection) et budget : deux cartes pliables, résumées sur une ligne une fois pliées --}}
+    <div class="row g-3 mt-1 align-items-start">
       <div class="col-12 col-xl-6">
-        <section class="oev-carte">
-          <h2 class="oev-carte-titre"><i class="bi bi-calendar2-range" aria-hidden="true"></i> Session</h2>
-          <div class="oev-infos">
+        <section class="oev-carte carte-repliable" data-repliable="session-carte-session" data-replie>
+          <h2 class="mb-0">
+            <button class="oev-carte-titre carte-repliable-titre" type="button" data-repliable-bouton aria-expanded="true">
+              <i class="bi bi-calendar2-range" aria-hidden="true"></i> Session
+              <span class="carte-repliable-resume">{{ $session->annee }} · n°{{ $session->numero }} · {{ $session->libelleTypeAppui() }}</span>
+              <span class="bi bi-chevron-down ms-auto carte-repliable-chevron" aria-hidden="true"></span>
+            </button>
+          </h2>
+          <div class="oev-infos mt-3" data-repliable-corps>
             {!! $info('Année scolaire', $session->annee) !!}
             {!! $info('Numéro', $session->numero) !!}
             {!! $info('Type d’appui', $session->libelleTypeAppui()) !!}
@@ -121,14 +137,23 @@
                 <span class="oev-info-valeur"><a href="{{ route('parrainage.sessions.show', $session->sessionOrigine) }}">{{ $session->sessionOrigine->reference() }}</a></span>
               </div>
             @endif
+            {{-- Options de sélection (ancienne carte séparée) --}}
+            {!! $info('Quotas par région', $ouiNon($session->quotas_actifs)) !!}
+            {!! $info('Exclure les OEV déjà appuyés par un partenaire', $ouiNon($session->exclure_deja_appuyes)) !!}
           </div>
         </section>
       </div>
 
       <div class="col-12 col-xl-6">
-        <section class="oev-carte">
-          <h2 class="oev-carte-titre"><i class="bi bi-wallet2" aria-hidden="true"></i> Budget</h2>
-          <div class="oev-infos">
+        <section class="oev-carte carte-repliable" data-repliable="session-carte-budget" data-replie>
+          <h2 class="mb-0">
+            <button class="oev-carte-titre carte-repliable-titre" type="button" data-repliable-bouton aria-expanded="true">
+              <i class="bi bi-wallet2" aria-hidden="true"></i> Budget
+              <span class="carte-repliable-resume">{{ $session->aUneEnveloppe() ? Montant::fcfa($session->enveloppe) : 'Enveloppe non renseignée' }} · {{ $session->libellePlafond() }}</span>
+              <span class="bi bi-chevron-down ms-auto carte-repliable-chevron" aria-hidden="true"></span>
+            </button>
+          </h2>
+          <div class="oev-infos mt-3" data-repliable-corps>
             {!! $info('Enveloppe budgétaire', $session->aUneEnveloppe() ? Montant::fcfa($session->enveloppe) : 'Non renseignée') !!}
             {!! $info('Plafond par bénéficiaire', $session->libellePlafond()) !!}
             @if ($session->quotas_actifs)
@@ -137,16 +162,6 @@
             @if ($session->sessionOrigine)
               {!! $info('Reste de la session d’origine', $resteOrigine === null ? 'Données non disponibles (module Sélection)' : Montant::fcfa($resteOrigine)) !!}
             @endif
-          </div>
-        </section>
-      </div>
-
-      <div class="col-12 col-xl-6">
-        <section class="oev-carte">
-          <h2 class="oev-carte-titre"><i class="bi bi-sliders" aria-hidden="true"></i> Options de sélection</h2>
-          <div class="oev-infos">
-            {!! $info('Quotas par région', $ouiNon($session->quotas_actifs)) !!}
-            {!! $info('Exclure les OEV déjà appuyés par un partenaire', $ouiNon($session->exclure_deja_appuyes)) !!}
           </div>
         </section>
       </div>
