@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="{{ asset('assets/css/oev.css') }}">
 <style nonce="{{ $cspNonce }}">
   /* Cartes Session et Budget pliables (data-repliable, main.js) : pliées, seule la ligne de résumé reste */
-  .carte-repliable { height: auto; padding-top: .9rem; padding-bottom: .9rem; }
+  .carte-repliable { padding-top: .9rem; padding-bottom: .9rem; }
   .carte-repliable-titre { width: 100%; margin: 0; padding: 0; background: none; border: 0; text-align: left; color: var(--admin-text); flex-wrap: wrap; }
   .carte-repliable-titre:hover { color: var(--admin-primary); }
   .carte-repliable-resume { font-size: .85rem; font-weight: 600; color: var(--admin-muted); }
@@ -113,7 +113,8 @@
 
   @if ($vue === 'informations')
     {{-- Session (avec ses options de sélection) et budget : deux cartes pliables, résumées sur une ligne une fois pliées --}}
-    <div class="row g-3 mt-1 align-items-start">
+    {{-- Les deux cartes se plient et se déplient ensemble, à la même hauteur (voir le script) --}}
+    <div class="row g-3 mt-1">
       <div class="col-12 col-xl-6">
         <section class="oev-carte carte-repliable" data-repliable="session-carte-session" data-replie>
           <h2 class="mb-0">
@@ -341,6 +342,26 @@
     ligne.addEventListener('click', function (e) {
       if (e.target.closest('a, button, form, input')) { return; }
       if (e.ctrlKey || e.metaKey) { window.open(ligne.dataset.href, '_blank'); } else { window.location = ligne.dataset.href; }
+    });
+  });
+
+  // Cartes Session et Budget : plier ou déplier l'une fait de même pour l'autre (hauteurs égales).
+  // main.js applique d'abord le clic à la carte cliquée ; on recopie ensuite son état sur l'autre et on le mémorise.
+  document.addEventListener('DOMContentLoaded', function () {
+    var cartes = document.querySelectorAll('.carte-repliable');
+    if (cartes.length !== 2) return;
+    var appliquer = function (carte, plie) {
+      carte.querySelector('[data-repliable-corps]').hidden = plie;
+      carte.querySelector('[data-repliable-bouton]').setAttribute('aria-expanded', plie ? 'false' : 'true');
+      carte.classList.toggle('est-replie', plie);
+      try { window.localStorage.setItem('oev.repli.' + carte.dataset.repliable, plie ? '1' : '0'); } catch (e) {}
+    };
+    // Au chargement : même état pour les deux (celui de la carte Session)
+    appliquer(cartes[1], cartes[0].querySelector('[data-repliable-corps]').hidden);
+    cartes.forEach(function (carte, i) {
+      carte.querySelector('[data-repliable-bouton]').addEventListener('click', function () {
+        appliquer(cartes[1 - i], carte.querySelector('[data-repliable-corps]').hidden);
+      });
     });
   });
 
