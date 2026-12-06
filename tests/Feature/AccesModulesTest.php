@@ -114,7 +114,8 @@ class AccesModulesTest extends TestCase
 
         $this->actingAs($this->central);
         $this->get(route('oevs.show', $soumis))->assertAccesRefuse();
-        $this->get(route('oevs.show', $valide))->assertOk();
+        // En haut du dossier, le drapeau de l'étape suivante du circuit
+        $this->get(route('oevs.show', $valide))->assertOk()->assertSee('Étape suivante : intégration par le niveau central');
         $this->get(route('oevs.integration', ['etat' => Oev::ETAT_VALIDE]))->assertSee($valide->numero_dossier)->assertDontSee($soumis->numero_dossier);
     }
 

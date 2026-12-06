@@ -87,6 +87,15 @@
                   },
           ],
   ];
+  // Drapeaux de l'en-tête : étape suivante du circuit, et pièces à fournir tant que le dossier est chez le DP ou le DR
+  $etapeSuivante = match ($etat) {
+      Oev::ETAT_BROUILLON, Oev::ETAT_NON_CONFORME => 'soumettre au DR',
+      Oev::ETAT_SOUMIS => 'vérification par le DR',
+      Oev::ETAT_COMPLEMENT => 'complément par le DR',
+      Oev::ETAT_VALIDE => 'intégration par le niveau central',
+      default => null,
+  };
+  $piecesAFournir = $etapeSuivante && $etat !== Oev::ETAT_VALIDE ? count(array_diff_key($piecesRequises, array_flip($oev->piecesFournies()))) : 0;
   // Pièces affichées : exigées, puis facultatives (demande manuscrite) ; pièces exigées encore manquantes
   $piecesAffichees = $oev->piecesAcceptees();
   $piecesManquantes = mb_strtolower(implode(', ', array_diff_key($piecesRequises, array_flip($oev->piecesFournies()))));
@@ -134,6 +143,12 @@
         <div class="oev-puces">
           <span class="oev-code {{ $oev->code ? '' : 'oev-code--dossier' }}" title="{{ $oev->code ? 'Code OEV' : 'Numéro de dossier' }}">{{ $oev->reference() }}</span>
           <span class="badge rounded-pill text-bg-{{ $oev->couleurEtat() }}">{{ $oev->libelleEtat() }}</span>
+          @if ($etapeSuivante)
+            <span class="badge rounded-pill text-bg-primary"><i class="bi bi-flag-fill me-1" aria-hidden="true"></i>Étape suivante : {{ $etapeSuivante }}</span>
+          @endif
+          @if ($piecesAFournir)
+            <span class="badge rounded-pill text-bg-warning"><i class="bi bi-flag me-1" aria-hidden="true"></i>{{ $piecesAFournir }} pièce(s) à fournir</span>
+          @endif
           <span class="oev-statut oev-statut--{{ $oev->statut }}">{{ $oev->libelle('statut', Oev::STATUTS) }}</span>
           <span class="oev-puce"><i class="bi {{ $oev->sexe === 'F' ? 'bi-gender-female' : 'bi-gender-male' }}" aria-hidden="true"></i>{{ $oev->libelle('sexe', Oev::SEXES) }}</span>
           <span class="oev-puce"><i class="bi bi-cake2" aria-hidden="true"></i>{{ $oev->age() }} ans</span>
