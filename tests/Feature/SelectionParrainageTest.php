@@ -200,8 +200,11 @@ class SelectionParrainageTest extends TestCase
         $this->assertSame('Non scolarisé et hors de l’âge scolaire (6 à 16 ans)', $motifs[$candidats->firstWhere('nom', 'NON_SCOLARISE')->id]);
         $this->assertCount(1, $motifs);
 
+        // Par défaut, seuls les éligibles sont affichés ; « Éligibles et non éligibles » montre aussi les autres, avec leur motif
         $this->actingAs($this->central)->get(route('parrainage.sessions.selection', $session))
-            ->assertOk()->assertDontSee('DEJA_RETENU')->assertSee('Non éligible : Non scolarisé et hors de l’âge scolaire')->assertSee('Tout ajouter (1)');
+            ->assertOk()->assertDontSee('DEJA_RETENU')->assertSee('ELIGIBLE')->assertDontSee('NON_SCOLARISE')->assertSee('Tout ajouter (1)');
+        $this->get(route('parrainage.sessions.selection', ['session' => $session, 'eligibilite' => 'tous']))
+            ->assertOk()->assertSee('NON_SCOLARISE')->assertSee('Non éligible : Non scolarisé et hors de l’âge scolaire')->assertSee('Tout ajouter (1)');
 
         // Un OEV déjà financé, coché quand même, n'est pas ajouté
         $this->post(route('parrainage.sessions.selection.ajouter', $session), ['oev_ids' => [$deja->id]]);

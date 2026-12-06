@@ -196,11 +196,11 @@
         <input type="hidden" name="onglet" value="eligibles">
         {{-- Filtres pliables (nombreux) : dépliés d'office quand un filtre est actif --}}
         <button class="bloc-repliable-titre px-0 pt-0" type="button" data-repliable-bouton aria-expanded="true">
-          <i class="bi bi-chevron-down" aria-hidden="true"></i> Filtres (recherche, scolarité, sexe, âge, statut, vulnérabilité, localité…)
+          <i class="bi bi-chevron-down" aria-hidden="true"></i> Filtres
           @if ($nbFiltres)<span class="badge rounded-pill text-bg-primary">{{ $nbFiltres }}</span>@endif
         </button>
         <div class="row g-2" data-repliable-corps>
-          <div class="col-sm-6 col-lg-2">{!! $select('eligibilite', 'Éligibilité', ['oui' => 'Éligibles uniquement', 'non' => 'Non éligibles uniquement'], $f['eligibilite']) !!}</div>
+          <div class="col-sm-6 col-lg-2">{!! $select('eligibilite', 'Éligibilité', ['non' => 'Non éligibles', 'tous' => 'Éligibles et non éligibles'], $f['eligibilite'] === 'oui' ? null : $f['eligibilite'], 'Éligibles') !!}</div>
           <div class="col-lg-4">
             <label class="form-label" for="s-q">Recherche</label>
             <input class="form-control form-control-sm" id="s-q" name="q" type="search" value="{{ $f['q'] }}" placeholder="Code OEV, nom, prénom, établissement…">
@@ -329,7 +329,7 @@
 
       <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
         <p class="mb-0">
-          <strong>{{ $eligibles->total() }}</strong> OEV{{ ($f['eligibilite'] ?? null) === 'non' ? ' non éligible(s)' : ', dont ' . $nbAjoutables . ' éligible(s)' }}, du besoin le plus urgent au moins urgent
+          <strong>{{ $eligibles->total() }}</strong> OEV{{ match ($f['eligibilite'] ?? null) { 'non' => ' non éligible(s)', 'tous' => ', dont ' . $nbAjoutables . ' éligible(s)', default => ' éligible(s)' } }}, du plus urgent au moins urgent
         </p>
         @if ($modifiable && $nbAjoutables)
           <form method="POST" action="{{ route('parrainage.sessions.selection.ajouter', $session) }}"

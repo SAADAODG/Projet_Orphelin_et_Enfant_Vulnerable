@@ -69,9 +69,10 @@ class SelectionParrainageController extends Controller
                 ->orderByDesc('score')->orderBy('id')
                 ->paginate(self::PAR_PAGE, ['*'], 'page_retenus')->withQueryString()
             : null;
-        // Tous les OEV intégrés de la zone sont listés ; les non éligibles le sont avec leur motif, sans pouvoir être ajoutés
+        // Par défaut, seuls les éligibles sont listés ; le filtre « Éligibilité » affiche aussi (ou seulement) les non
+        // éligibles, avec leur motif, sans pouvoir les ajouter
         $eligibles = $onglet === 'eligibles'
-            ? $this->selection->candidats($session, $filtres)
+            ? $this->selection->candidats($session, array_merge($filtres, ['eligibilite' => $filtres['eligibilite'] ?? 'oui']))
                 ->where(fn ($q) => $perimetre->appliquer($q))
                 ->with(['region', 'province', 'commune'])
                 ->paginate(self::PAR_PAGE)
@@ -282,7 +283,8 @@ class SelectionParrainageController extends Controller
             'scolarite' => $plusieurs('scolarite', SelectionParrainage::SITUATIONS),
             'niveau_etude' => $plusieurs('niveau_etude', Oev::NIVEAUX_ETUDE),
             'groupe_population' => $plusieurs('groupe_population', Oev::groupesPopulation()),
-            'eligibilite' => $choix('eligibilite', ['oui' => 1, 'non' => 1]),
+            // Vide : éligibles seulement ; « non » : non éligibles seulement ; « tous » : les deux
+            'eligibilite' => $choix('eligibilite', ['oui' => 1, 'non' => 1, 'tous' => 1]),
         ];
     }
 }

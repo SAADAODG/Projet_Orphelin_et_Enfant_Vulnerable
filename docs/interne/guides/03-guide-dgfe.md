@@ -235,8 +235,9 @@ le plus souvent cette recherche.
 
 ![Estimation du coût](captures/dgfe-18-estimation.jpg)
 
-3. **Cochez** les OEV à retenir (repère 1) : les OEV éligibles sont cochés par défaut, les autres
-   affichent le **motif** de leur inéligibilité (ex. « Non scolarisé et hors de l'âge scolaire »).
+3. **Cochez** les OEV à retenir (repère 1) : ils sont cochés par défaut. Avec le filtre
+   *Éligibilité → Éligibles et non éligibles*, les autres affichent le **motif** de leur
+   inéligibilité (ex. « Non scolarisé et hors de l'âge scolaire »).
    Le bas de l'écran indique le coût des OEV cochés et le reste de l'enveloppe. Cliquez sur
    **Ajouter à la session** (repère 2).
 
