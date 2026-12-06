@@ -243,33 +243,91 @@ class FichiersExtraction
         foreach ($feuilles as $definition) {
             // Nom d'onglet Excel : 31 caractères au plus, sans : \ / ? * [ ]
             $feuille = $classeur->createSheet()->setTitle(mb_substr(str_replace([':', '\\', '/', '?', '*', '[', ']'], ' ', $definition['titre']), 0, 31));
+            if (isset($definition['resume'])) {
+                $this->feuilleResume($feuille, $entete, $definition['resume']);
+                continue;
+            }
             $ligne = $this->ecrireEntete($feuille, $entete);
             $debut = $ligne;
             $cles = array_keys($definition['colonnes']);
             $derniere = Coordinate::stringFromColumnIndex(count($cles));
             $feuille->fromArray(array_values($definition['colonnes']), null, "A{$ligne}");
+            // Colonne où écrire le libellé d'un total : celle qui précède le premier montant ou nombre (lisible à côté du chiffre)
+            $colonneLibelle = max(0, (int) collect($cles)->search(fn ($c) => in_array($c, array_merge($definition['montants'] ?? [], $definition['nombres'] ?? []), true)) - 1);
             foreach ($definition['lignes'] as $l) {
                 $ligne++;
+                $niveau = $l['niveau'] ?? null;
+                // Bandeau de groupe (région, établissement) : une ligne pleine largeur
+                if ($niveau === 'groupe') {
+                    $feuille->setCellValue("A{$ligne}", $l['libelle']);
+                    $feuille->mergeCells("A{$ligne}:{$derniere}{$ligne}");
+                    $feuille->getStyle("A{$ligne}")->getFont()->setBold(true)->getColor()->setRGB('0B4A2A');
+                    $this->colorer($feuille, "A{$ligne}:{$derniere}{$ligne}", 'E3F1E8');
+                    continue;
+                }
                 $valeurs = array_map(fn ($cle) => $l[$cle] ?? null, $cles);
-                // Sous-total ou total : son libellé dans la première colonne, quelle qu'elle soit
-                if (($l['niveau'] ?? null) !== null) {
-                    $valeurs[0] = $l['libelle'] ?? $valeurs[0];
+                // Sous-total ou total : son libellé juste avant les chiffres
+                if ($niveau !== null) {
+                    $valeurs[$colonneLibelle] = $l['libelle'] ?? $valeurs[$colonneLibelle];
                 }
                 $feuille->fromArray($valeurs, null, "A{$ligne}", true);
-                if (($l['niveau'] ?? null) !== null) {
+                if ($niveau !== null) {
                     $feuille->getStyle("A{$ligne}:{$derniere}{$ligne}")->getFont()->setBold(true);
-                    $this->colorer($feuille, "A{$ligne}:{$derniere}{$ligne}", $l['niveau'] === 'total' ? 'D9EAD3' : 'F2F4F3');
+                    $this->colorer($feuille, "A{$ligne}:{$derniere}{$ligne}", $niveau === 'total' ? 'D9EAD3' : 'F2F4F3');
                 } elseif (isset($definition['alerte']) && ! empty($l[$definition['alerte']])) {
-                    $this->colorer($feuille, "A{$ligne}", 'FDE2E1', 'B42318');
+                    $this->colorer($feuille, "A{$ligne}:{$derniere}{$ligne}", 'FDE2E1', 'B42318');
                 }
             }
             $montants = array_map(fn ($cle) => Coordinate::stringFromColumnIndex(array_search($cle, $cles, true) + 1),
                 array_values(array_intersect($definition['montants'] ?? [], $cles)));
             $this->finaliserTableau($feuille, $debut, $ligne, $derniere, $montants);
+            $this->miseEnPage($feuille, $debut);
         }
         $classeur->setActiveSheetIndex(0);
 
         return $this->telecharger($classeur, $nomFichier);
+    }
+
+    /**
+     * Feuille « Résumé » : en-tête, chiffres clés, contenu du fichier et définitions.
+     *
+     * @param  array{chiffres: array<string, int|string>, contenu: array<string, string>, definitions: array<string, string>}  $resume
+     */
+    private function feuilleResume(Worksheet $feuille, array $entete, array $resume): void
+    {
+        $ligne = $this->ecrireEntete($feuille, $entete);
+        $bloc = function (string $titre, array $paires, bool $chiffres = false) use ($feuille, &$ligne) {
+            $feuille->setCellValue("A{$ligne}", $titre);
+            $feuille->getStyle("A{$ligne}")->getFont()->setBold(true)->setSize(12)->getColor()->setRGB(self::COULEUR_ENTETE);
+            $ligne++;
+            foreach ($paires as $libelle => $valeur) {
+                $feuille->setCellValue("A{$ligne}", $libelle);
+                $feuille->setCellValue("B{$ligne}", $valeur);
+                $feuille->getStyle("A{$ligne}")->getFont()->setBold(true);
+                if ($chiffres && is_int($valeur)) {
+                    $feuille->getStyle("B{$ligne}")->getNumberFormat()->setFormatCode(self::FORMAT_MONTANT);
+                    $feuille->getStyle("B{$ligne}")->getAlignment()->setHorizontal('left');
+                }
+                $feuille->getStyle("B{$ligne}")->getAlignment()->setWrapText(true)->setVertical('top');
+                $feuille->getStyle("A{$ligne}")->getAlignment()->setVertical('top');
+                $ligne++;
+            }
+            $ligne++;
+        };
+        $bloc('Chiffres clés', $resume['chiffres'], true);
+        $bloc('Contenu du fichier (un onglet par feuille)', $resume['contenu']);
+        $bloc('Pour lire le fichier', $resume['definitions']);
+        $feuille->getColumnDimension('A')->setWidth(34);
+        $feuille->getColumnDimension('B')->setWidth(90);
+        $feuille->getPageSetup()->setOrientation('portrait')->setFitToWidth(1)->setFitToHeight(0);
+    }
+
+    /** Impression : paysage, sur la largeur d'une page, en-tête du tableau répété sur chaque page. */
+    private function miseEnPage(Worksheet $feuille, int $ligneEntete): void
+    {
+        $feuille->getPageSetup()->setOrientation('landscape')->setFitToWidth(1)->setFitToHeight(0)
+            ->setRowsToRepeatAtTopByStartAndEnd($ligneEntete, $ligneEntete);
+        $feuille->getStyle("A{$ligneEntete}:" . $feuille->getHighestColumn() . $ligneEntete)->getAlignment()->setWrapText(true)->setVertical('center');
     }
 
     /** Titre et lignes d'en-tête ; renvoie le numéro de la ligne où commence le tableau. */

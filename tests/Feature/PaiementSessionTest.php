@@ -226,8 +226,13 @@ class PaiementSessionTest extends TestCase
         $reponse->assertOk();
         $classeur = $this->classeur($reponse);
 
-        // Feuilles : par établissement, par région, puis une feuille nominative par région
-        $this->assertEqualsCanonicalizing(['Par établissement', 'Par région', $ailleurs, $ici], $classeur->getSheetNames());
+        // Feuilles : résumé (toujours en premier), par établissement, par région, puis une feuille nominative par région
+        $this->assertSame('Résumé', $classeur->getSheetNames()[0]);
+        $this->assertEqualsCanonicalizing(['Résumé', 'Par établissement', 'Par région', $ailleurs, $ici], $classeur->getSheetNames());
+        $resume = collect($this->lignes($classeur, 'Résumé'))->flatten()->filter()->implode(' | ');
+        $this->assertStringContainsString('Montant total à verser (FCFA) | 170000', $resume);
+        $this->assertStringContainsString('Reste à verser (FCFA) | 110000', $resume);
+        $this->assertStringContainsString('Montant retenu', $resume);
 
         // Par établissement : colonnes choisies (+ obligatoires) dans l'ordre du catalogue, sous-totaux, statut de paiement
         $etab = $this->lignes($classeur, 'Par établissement');
@@ -237,8 +242,11 @@ class PaiementSessionTest extends TestCase
         $this->assertStringContainsString('BF042 01001 000123456789 45', $texte);
         $this->assertStringContainsString('RIB manquant', $texte);
         $this->assertStringContainsString('Reçu le 15/11/2026', $texte);
+        // Un bandeau par région, son total, puis le total général (libellé juste avant les chiffres)
+        $this->assertStringContainsString('Région ' . $ici . ' — ', $texte);
         $this->assertStringContainsString('Total région ' . $ici, $texte);
-        $this->assertSame(['Total général', null, null, null, 5, 170000, null], end($etab));
+        $this->assertStringNotContainsString('Total province', $texte);
+        $this->assertSame([null, null, null, 'Total général', 5, 170000, null], end($etab));
 
         // Par région : nombre d'OEV, reçu, reste
         $regions = $this->lignes($classeur, 'Par région');
@@ -247,8 +255,9 @@ class PaiementSessionTest extends TestCase
 
         // Nominatif de la région : rangé par établissement, sous-total par établissement
         $nominatif = collect($this->lignes($classeur, $ici))->flatten()->filter()->implode(' | ');
+        $this->assertStringContainsString('École Zinda · ', $nominatif);
         $this->assertStringContainsString('Total École Zinda (2 OEV)', $nominatif);
-        $this->assertStringContainsString('Total région (3 OEV)', $nominatif);
+        $this->assertStringContainsString('Total région ' . $ici . ' (3 OEV)', $nominatif);
         $this->assertTrue(JournalActivite::where('action', 'extraction.paiement')->exists());
 
         // Établissements à payer seulement, une région : le centre payé disparaît
@@ -262,6 +271,6 @@ class PaiementSessionTest extends TestCase
         // Aucune feuille : refusé ; le DR n'obtient que sa région
         $this->get(route('parrainage.sessions.paiements.export', ['session' => $this->session]))->assertSessionHasErrors('feuilles');
         $reponse = $this->actingAs($this->dr)->get(route('parrainage.sessions.paiements.export', ['session' => $this->session, 'feuilles' => ['nominatif']]));
-        $this->assertSame([$ici], $this->classeur($reponse)->getSheetNames());
+        $this->assertSame(['Résumé', $ici], $this->classeur($reponse)->getSheetNames());
     }
 }

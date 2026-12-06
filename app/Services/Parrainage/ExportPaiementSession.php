@@ -15,10 +15,12 @@ use Illuminate\Support\Collection;
 
 /**
  * Fichier Excel du paiement d'une session (onglet « Paiement ») : feuilles et colonnes choisies par
- * l'utilisateur, mêmes données que l'onglet (dont la réception des fonds).
- *  - « Par établissement » : sous-totaux par province et par région, total général ;
+ * l'utilisateur, mêmes données que l'onglet (dont la réception des fonds). Conçu pour être lu sans explication :
+ *  - « Résumé » (toujours en premier) : chiffres clés, contenu du fichier et définitions des montants ;
+ *  - « Par établissement » : un bandeau par région, ses établissements, le total de la région, puis le total général ;
  *  - « Par région » : établissements, OEV, à verser, reçu, reste ;
- *  - nominatif : une feuille par région, rangée par province, établissement puis nom, sous-total par établissement.
+ *  - nominatif : une feuille par région ; un bandeau par établissement (banque, RIB, nombre d'OEV, montant),
+ *    ses OEV numérotés, puis le total de l'établissement.
  */
 class ExportPaiementSession
 {
@@ -39,7 +41,7 @@ class ExportPaiementSession
             'nombre_oev' => 'Nombre d’OEV', 'montant' => 'À verser (FCFA)', 'montant_paye' => 'Reçu (FCFA)', 'reste' => 'Reste (FCFA)',
         ],
         'nominatif' => [
-            'province' => 'Province', 'etablissement' => 'Établissement', 'banque' => 'Banque', 'rib' => 'RIB',
+            'numero' => 'N°', 'province' => 'Province', 'etablissement' => 'Établissement', 'banque' => 'Banque', 'rib' => 'RIB',
             'code' => 'Code OEV', 'nom' => 'Nom', 'prenom' => 'Prénom(s)', 'sexe' => 'Sexe', 'date_naissance' => 'Date de naissance',
             'commune' => 'Commune de l’OEV', 'type_appui' => 'Type d’appui', 'classe' => 'Classe ou filière',
             'tuteur' => 'Parent / tuteur', 'telephone_tuteur' => 'Téléphone du tuteur',
@@ -51,16 +53,19 @@ class ExportPaiementSession
     public const OBLIGATOIRES = [
         'etablissements' => ['etablissement', 'nombre_oev', 'montant'],
         'regions' => ['region', 'montant'],
-        'nominatif' => ['nom', 'montant_retenu'],
+        'nominatif' => ['numero', 'nom', 'montant_retenu'],
     ];
 
     public const PAR_DEFAUT = [
         'etablissements' => ['region', 'province', 'etablissement', 'banque', 'rib', 'nombre_oev', 'montant', 'paiement'],
         'regions' => ['region', 'nombre_etablissements', 'nombre_oev', 'montant', 'montant_paye', 'reste'],
-        'nominatif' => ['etablissement', 'code', 'nom', 'prenom', 'sexe', 'classe', 'frais_reels', 'montant_retenu'],
+        'nominatif' => ['code', 'nom', 'prenom', 'sexe', 'classe', 'frais_reels', 'montant_retenu'],
     ];
 
     private const MONTANTS = ['montant', 'montant_paye', 'reste', 'frais_reels', 'montant_retenu'];
+
+    /** Colonnes de nombres : le libellé d'un total s'écrit juste avant la première d'entre elles (ou d'un montant). */
+    private const NOMBRES = ['nombre_oev', 'nombre_etablissements', 'etablissements_payes'];
 
     /** Libellé des bénéficiaires sans établissement (exclus du nombre d'établissements par région). */
     private const SANS_ETABLISSEMENT = 'Établissement non renseigné';
@@ -102,22 +107,59 @@ class ExportPaiementSession
             ->values();
 
         $feuilles = [];
+        $contenu = [];
         if (isset($colonnes['etablissements'])) {
-            $feuilles[] = ['titre' => 'Par établissement', 'colonnes' => $colonnes['etablissements'], 'montants' => self::MONTANTS,
+            $feuilles[] = ['titre' => 'Par établissement', 'colonnes' => $colonnes['etablissements'], 'montants' => self::MONTANTS, 'nombres' => self::NOMBRES,
                 'alerte' => 'rib_manquant', 'lignes' => $this->avecSousTotaux($etablissements)];
+            $contenu['Par établissement'] = 'Les établissements à payer, région par région : banque, RIB, nombre d’OEV, montant à verser et état du paiement. Total de chaque région, puis total général.';
         }
         if (isset($colonnes['regions'])) {
-            $feuilles[] = ['titre' => 'Par région', 'colonnes' => $colonnes['regions'], 'montants' => self::MONTANTS,
+            $feuilles[] = ['titre' => 'Par région', 'colonnes' => $colonnes['regions'], 'montants' => self::MONTANTS, 'nombres' => self::NOMBRES,
                 'lignes' => $this->lignesRegions($etablissements)];
+            $contenu['Par région'] = 'Une ligne par région : établissements, OEV, montant à verser, déjà reçu et reste à verser.';
         }
         if (isset($colonnes['nominatif'])) {
             foreach ($this->nominatif($session, $zone, $f, $regions, $provinces)->groupBy('region') as $region => $oevs) {
-                $feuilles[] = ['titre' => $region, 'colonnes' => $colonnes['nominatif'], 'montants' => self::MONTANTS,
-                    'lignes' => $this->avecSousTotauxNominatif($oevs)];
+                $feuilles[] = ['titre' => $region, 'colonnes' => $colonnes['nominatif'], 'montants' => self::MONTANTS, 'nombres' => self::NOMBRES,
+                    'lignes' => $this->avecSousTotauxNominatif($region, $oevs)];
             }
+            $contenu['Une feuille par région'] = 'La liste nominative des OEV de la région, établissement par établissement (bandeau vert : banque, RIB, nombre d’OEV, montant), avec le total de chaque établissement.';
         }
 
+        array_unshift($feuilles, ['titre' => 'Résumé', 'resume' => $this->resume($session, $etablissements, $contenu)]);
+
         return $feuilles;
+    }
+
+    /** Feuille « Résumé » : chiffres clés, contenu du fichier et définitions. */
+    private function resume(SessionParrainage $session, Collection $etablissements, array $contenu): array
+    {
+        $avecEtablissement = $etablissements->where('etablissement', '!=', self::SANS_ETABLISSEMENT);
+        $montant = (int) $etablissements->sum('montant');
+        $recu = (int) $etablissements->where('paye', true)->sum('montant');
+        $plafond = $session->plafond_beneficiaire === null ? 'sans plafond' : 'au plus ' . \App\Support\Montant::fcfa($session->plafond_beneficiaire) . ' par OEV';
+
+        return [
+            'chiffres' => array_filter([
+                'OEV à payer' => (int) $etablissements->sum('nombre_oev'),
+                'Établissements' => $avecEtablissement->count(),
+                'Montant total à verser (FCFA)' => $montant,
+                'Déjà reçu par les établissements (FCFA)' => $recu,
+                'Reste à verser (FCFA)' => $montant - $recu,
+                'Établissements sans RIB (à compléter)' => $avecEtablissement->where('rib_manquant', true)->count() ?: null,
+                'OEV sans établissement (ne peuvent pas être payés)' => (int) $etablissements->where('etablissement', self::SANS_ETABLISSEMENT)->sum('nombre_oev') ?: null,
+            ], fn ($v) => $v !== null),
+            'contenu' => $contenu,
+            'definitions' => [
+                'Montant retenu' => "Montant payé pour un OEV : ses frais réels de scolarité ou de formation, {$plafond} (plafond de la session).",
+                'Frais réels' => 'Frais demandés par l’établissement pour l’OEV.',
+                'Montant à verser' => 'Somme des montants retenus des OEV d’un établissement : c’est le montant à virer sur son compte.',
+                'Paiement' => '« Reçu le … » quand la réception des fonds a été confirmée ; sinon « À payer ».',
+                'RIB manquant (ligne rouge)' => 'L’établissement ne peut pas être payé tant que son RIB n’est pas renseigné (Listes validées, par le DR).',
+                'Chèque trésor' => 'Établissement sans compte bancaire : il est payé par chèque du Trésor.',
+                self::SANS_ETABLISSEMENT => 'OEV dont l’école ou le centre n’est pas encore connu : à compléter avant le paiement.',
+            ],
+        ];
     }
 
     private function ligneEtablissement(object $e, Collection $regions, Collection $provinces): array
@@ -139,8 +181,9 @@ class ExportPaiementSession
             'paye' => $e->paiement_id !== null,
             'paiement' => match (true) {
                 (bool) $e->paiement_id => 'Reçu le ' . Carbon::parse($e->recu_le)->format('d/m/Y'),
+                $e->etablissement_id && $rib === null => 'À payer (RIB manquant)',
                 (bool) $e->etablissement_id => 'À payer',
-                default => '',
+                default => 'Établissement à renseigner',
             },
             'reference' => $e->reference,
         ];
@@ -156,7 +199,7 @@ class ExportPaiementSession
         };
     }
 
-    /** Établissements avec un sous-total par province, par région, et le total général. */
+    /** Établissements région par région (bandeau, établissements, total de la région), puis le total général. */
     private function avecSousTotaux(Collection $etablissements): array
     {
         $total = fn (string $libelle, Collection $lignes, string $niveau) => [
@@ -165,15 +208,21 @@ class ExportPaiementSession
         ];
         $lignes = [];
         foreach ($etablissements->groupBy('region') as $region => $parRegion) {
-            foreach ($parRegion->groupBy('province') as $province => $parProvince) {
-                array_push($lignes, ...$parProvince->all());
-                $lignes[] = $total('Total province ' . ($province ?: 'non renseignée'), $parProvince, 'sous_total');
-            }
+            $lignes[] = ['niveau' => 'groupe', 'libelle' => "Région {$region} — " . self::nombreEtablissements($parRegion) . ', '
+                . $parRegion->sum('nombre_oev') . ' OEV, ' . \App\Support\Montant::fcfa($parRegion->sum('montant')) . ' à verser'];
+            array_push($lignes, ...$parRegion->all());
             $lignes[] = $total("Total région {$region}", $parRegion, 'sous_total');
         }
         $lignes[] = $total('Total général', $etablissements, 'total');
 
         return $lignes;
+    }
+
+    private static function nombreEtablissements(Collection $etablissements): string
+    {
+        $n = $etablissements->where('etablissement', '!=', self::SANS_ETABLISSEMENT)->count();
+
+        return $n ? $n . ' établissement' . ($n > 1 ? 's' : '') : 'aucun établissement renseigné';
     }
 
     private function lignesRegions(Collection $etablissements): array
@@ -247,17 +296,29 @@ class ExportPaiementSession
         ];
     }
 
-    /** OEV d'une région avec le sous-total de chaque établissement et le total de la région. */
-    private function avecSousTotauxNominatif(Collection $oevs): array
+    /**
+     * OEV d'une région, établissement par établissement : bandeau (établissement, province, banque, RIB, nombre d'OEV,
+     * montant), OEV numérotés, total de l'établissement ; puis le total de la région.
+     */
+    private function avecSousTotauxNominatif(string $region, Collection $oevs): array
     {
         $lignes = [];
         foreach ($oevs->groupBy(fn ($o) => $o['province'] . '|' . $o['etablissement']) as $parEtablissement) {
-            array_push($lignes, ...$parEtablissement->all());
-            $libelle = 'Total ' . $parEtablissement->first()['etablissement'] . ' (' . $parEtablissement->count() . ' OEV)';
+            $premier = $parEtablissement->first();
+            $lignes[] = ['niveau' => 'groupe', 'libelle' => implode(' · ', array_filter([
+                $premier['etablissement'],
+                $premier['province'] ? 'province ' . $premier['province'] : null,
+                $premier['banque'],
+                $premier['rib'] ? 'RIB ' . $premier['rib'] : null,
+            ])) . ' — ' . $parEtablissement->count() . ' OEV, ' . \App\Support\Montant::fcfa($parEtablissement->sum('montant_retenu')) . ' à verser'];
+            foreach ($parEtablissement->values() as $i => $oev) {
+                $lignes[] = ['numero' => $i + 1] + $oev;
+            }
+            $libelle = 'Total ' . $premier['etablissement'] . ' (' . $parEtablissement->count() . ' OEV)';
             $lignes[] = ['niveau' => 'sous_total', 'libelle' => $libelle,
                 'frais_reels' => $parEtablissement->sum('frais_reels'), 'montant_retenu' => $parEtablissement->sum('montant_retenu')];
         }
-        $libelle = 'Total région (' . $oevs->count() . ' OEV)';
+        $libelle = "Total région {$region} (" . $oevs->count() . ' OEV)';
         $lignes[] = ['niveau' => 'total', 'libelle' => $libelle,
             'frais_reels' => $oevs->sum('frais_reels'), 'montant_retenu' => $oevs->sum('montant_retenu')];
 
