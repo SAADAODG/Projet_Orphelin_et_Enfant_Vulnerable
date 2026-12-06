@@ -135,11 +135,11 @@ localité…).
 
 ### Filtrer
 
-1. Saisissez une **recherche libre** (code OEV, n° de dossier, nom, parent, tuteur…) et choisissez
-   l'ordre de tri.
+1. Saisissez une **recherche libre** (code OEV, n° de dossier, nom, parent, tuteur…) et cochez au
+   besoin un ou plusieurs **états du dossier**.
 2. Cliquez sur **Critères** (repère 1) pour afficher tous les filtres, regroupés en blocs :
    - **Localité** : région, province, commune ;
-   - **Dossier** : état du dossier, statut OEV, période (date d'intégration, de soumission…) ;
+   - **Dossier** : statut OEV, période (date d'intégration, de soumission…) ;
    - **Enfant** : sexe, âge minimum et maximum, groupe de population, acte de naissance, lieu de
      vie, vulnérabilité, handicap et type, maladie ;
    - **Parents, tuteur et ménage** : parents vivants, qui s'occupe de l'enfant, CNIB du tuteur,

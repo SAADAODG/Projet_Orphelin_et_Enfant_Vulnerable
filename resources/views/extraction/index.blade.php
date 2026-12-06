@@ -59,7 +59,7 @@
   </div>
 
   <form class="panel mt-3" method="GET" action="{{ route('extraction.index') }}" id="formFiltres">
-    {{-- Recherche, tri et actions --}}
+    {{-- Recherche, état du dossier et actions --}}
     <div class="row g-2 align-items-end">
       <div class="col-lg-5">
         <label class="form-label small fw-semibold mb-1" for="f-q">Recherche libre</label>
@@ -68,7 +68,7 @@
           <input class="form-control {{ $f['q'] ? 'is-filtre' : '' }}" id="f-q" name="q" type="search" value="{{ $f['q'] }}" placeholder="Code OEV, n° de dossier, nom, parent, tuteur, établissement, localité…">
         </div>
       </div>
-      <div class="col-sm-6 col-lg-3">@include('extraction._filtre', ['nom' => 'tri', 'label' => 'Trier par', 'options' => ExtractionController::TRIS, 'valeur' => $f['tri'] === 'recent' ? null : $f['tri'], 'tous' => ExtractionController::TRIS['recent']])</div>
+      <div class="col-sm-6 col-lg-3">@include('extraction._filtre-multiple', ['nom' => 'statut_dossier', 'label' => 'État du dossier', 'options' => Oev::ETATS, 'valeurs' => $f['statut_dossier']])</div>
       <div class="col-sm-6 col-lg-4">
         <div class="ext-actions justify-content-lg-end">
           <button class="btn btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#criteres" aria-expanded="{{ $nbFiltres ? 'true' : 'false' }}" aria-controls="criteres">
@@ -102,8 +102,7 @@
           <div class="ext-groupe">
             <div class="ext-groupe-titre"><i class="bi bi-folder2-open" aria-hidden="true"></i> Dossier</div>
             <div class="row g-2">
-              <div class="col-sm-6">@include('extraction._filtre-multiple', ['nom' => 'statut_dossier', 'label' => 'État du dossier', 'options' => Oev::ETATS, 'valeurs' => $f['statut_dossier']])</div>
-              <div class="col-sm-6">@include('extraction._filtre-multiple', ['nom' => 'statut', 'label' => 'Statut OEV', 'options' => Oev::STATUTS, 'valeurs' => $f['statut']])</div>
+              <div class="col-12">@include('extraction._filtre-multiple', ['nom' => 'statut', 'label' => 'Statut OEV', 'options' => Oev::STATUTS, 'valeurs' => $f['statut']])</div>
               <div class="col-sm-4">@include('extraction._filtre', ['nom' => 'date_champ', 'label' => 'Période sur', 'options' => ExtractionController::DATES, 'valeur' => $f['date_champ'] === 'integre_at' ? null : $f['date_champ'], 'tous' => ExtractionController::DATES['integre_at']])</div>
               <div class="col-6 col-sm-4">
                 <label class="form-label small fw-semibold mb-1" for="f-date_du">Du</label>
