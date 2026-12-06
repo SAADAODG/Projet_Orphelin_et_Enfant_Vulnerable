@@ -146,7 +146,10 @@ localité…).
      revenus, logement ;
    - **Scolarité et formation** : situation scolaire, niveau, classe, système éducatif,
      établissement, appréciation, performances, formation professionnelle.
-3. Cliquez sur **Appliquer les filtres** (repère 2). **Réinitialiser** efface tous les filtres.
+3. Les filtres s'appliquent automatiquement, sans bouton à cliquer. Dans une liste (par exemple
+   **Statut OEV**, repère 2), cochez une ou plusieurs valeurs : la recherche se relance à la
+   fermeture de la liste et retient les dossiers qui ont l'une ou l'autre des valeurs cochées.
+   **Réinitialiser** efface tous les filtres.
 
 ![Critères de filtrage](captures/commun-12-extraction-criteres.jpg)
 

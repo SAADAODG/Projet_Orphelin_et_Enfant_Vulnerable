@@ -17,6 +17,8 @@
   .ext-groupe [data-localite] { padding: .25rem 2rem .25rem .5rem; font-size: .875rem; border-radius: var(--bs-border-radius-sm); }
   .ext-groupe [data-localite] + .invalid-feedback { display: none; }
   .form-select.is-filtre, .form-control.is-filtre { border-color: var(--admin-primary); box-shadow: 0 0 0 2px color-mix(in srgb, var(--admin-primary) 15%, transparent); }
+  .ext-multi-menu { min-width: 100%; max-height: 18rem; overflow-y: auto; }
+  .ext-multi-menu .form-check-label { white-space: normal; }
   .ext-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
   .ext-stat { display: flex; align-items: center; gap: .75rem; padding: .85rem 1rem; border-radius: 14px; border: 1px solid var(--admin-border); background: var(--admin-surface); height: 100%; }
   .ext-stat i { font-size: 1.3rem; color: var(--admin-primary); }
@@ -72,7 +74,8 @@
           <button class="btn btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#criteres" aria-expanded="{{ $nbFiltres ? 'true' : 'false' }}" aria-controls="criteres">
             <i class="bi bi-sliders" aria-hidden="true"></i> Critères @if ($nbFiltres)<span class="badge rounded-pill text-bg-primary ms-1">{{ $nbFiltres }}</span>@endif
           </button>
-          <button class="btn btn-primary" type="submit"><i class="bi bi-funnel" aria-hidden="true"></i> Filtrer</button>
+          {{-- Filtres appliqués automatiquement (bouton gardé sans JavaScript) --}}
+          <noscript><button class="btn btn-primary" type="submit"><i class="bi bi-funnel" aria-hidden="true"></i> Filtrer</button></noscript>
           @if ($nbFiltres)
             <a class="btn btn-link px-1" href="{{ route('extraction.index') }}">Réinitialiser</a>
           @endif
@@ -99,8 +102,8 @@
           <div class="ext-groupe">
             <div class="ext-groupe-titre"><i class="bi bi-folder2-open" aria-hidden="true"></i> Dossier</div>
             <div class="row g-2">
-              <div class="col-sm-6">@include('extraction._filtre', ['nom' => 'statut_dossier', 'label' => 'État du dossier', 'options' => Oev::ETATS, 'valeur' => $f['statut_dossier']])</div>
-              <div class="col-sm-6">@include('extraction._filtre', ['nom' => 'statut', 'label' => 'Statut OEV', 'options' => Oev::STATUTS, 'valeur' => $f['statut']])</div>
+              <div class="col-sm-6">@include('extraction._filtre-multiple', ['nom' => 'statut_dossier', 'label' => 'État du dossier', 'options' => Oev::ETATS, 'valeurs' => $f['statut_dossier']])</div>
+              <div class="col-sm-6">@include('extraction._filtre-multiple', ['nom' => 'statut', 'label' => 'Statut OEV', 'options' => Oev::STATUTS, 'valeurs' => $f['statut']])</div>
               <div class="col-sm-4">@include('extraction._filtre', ['nom' => 'date_champ', 'label' => 'Période sur', 'options' => ExtractionController::DATES, 'valeur' => $f['date_champ'] === 'integre_at' ? null : $f['date_champ'], 'tous' => ExtractionController::DATES['integre_at']])</div>
               <div class="col-6 col-sm-4">
                 <label class="form-label small fw-semibold mb-1" for="f-date_du">Du</label>
@@ -118,7 +121,7 @@
           <div class="ext-groupe">
             <div class="ext-groupe-titre"><i class="bi bi-person" aria-hidden="true"></i> Enfant</div>
             <div class="row g-2">
-              <div class="col-sm-4">@include('extraction._filtre', ['nom' => 'sexe', 'label' => 'Sexe', 'options' => Oev::SEXES, 'valeur' => $f['sexe']])</div>
+              <div class="col-sm-4">@include('extraction._filtre-multiple', ['nom' => 'sexe', 'label' => 'Sexe', 'options' => Oev::SEXES, 'valeurs' => $f['sexe']])</div>
               <div class="col-6 col-sm-4">
                 <label class="form-label small fw-semibold mb-1" for="f-age_min">Âge minimum</label>
                 <input class="form-control form-control-sm {{ $f['age_min'] !== null ? 'is-filtre' : '' }}" id="f-age_min" name="age_min" type="number" min="0" max="25" value="{{ $f['age_min'] }}" placeholder="ans">
@@ -127,13 +130,13 @@
                 <label class="form-label small fw-semibold mb-1" for="f-age_max">Âge maximum</label>
                 <input class="form-control form-control-sm {{ $f['age_max'] !== null ? 'is-filtre' : '' }}" id="f-age_max" name="age_max" type="number" min="0" max="25" value="{{ $f['age_max'] }}" placeholder="ans">
               </div>
-              <div class="col-sm-6">@include('extraction._filtre', ['nom' => 'groupe_population', 'label' => 'Groupe de population', 'options' => Oev::groupesPopulation(), 'valeur' => $f['groupe_population']])</div>
-              <div class="col-sm-6">@include('extraction._filtre', ['nom' => 'a_acte_naissance', 'label' => 'Acte de naissance', 'options' => $ouiNon, 'valeur' => $f['a_acte_naissance']])</div>
-              <div class="col-sm-6">@include('extraction._filtre', ['nom' => 'lieu_de_vie', 'label' => 'Lieu de vie', 'options' => Oev::lieuxDeVie(), 'valeur' => $f['lieu_de_vie']])</div>
-              <div class="col-sm-6">@include('extraction._filtre', ['nom' => 'vulnerabilite', 'label' => 'Situation de vulnérabilité', 'options' => Oev::vulnerabilites(), 'valeur' => $f['vulnerabilite'], 'tous' => 'Toutes'])</div>
-              <div class="col-sm-4">@include('extraction._filtre', ['nom' => 'handicap', 'label' => 'Handicap', 'options' => $ouiNon, 'valeur' => $f['handicap']])</div>
-              <div class="col-sm-4">@include('extraction._filtre', ['nom' => 'type_handicap', 'label' => 'Type de handicap', 'options' => Oev::TYPES_HANDICAP, 'valeur' => $f['type_handicap']])</div>
-              <div class="col-sm-4">@include('extraction._filtre', ['nom' => 'maladie_chronique', 'label' => 'Maladie', 'options' => $ouiNon, 'valeur' => $f['maladie_chronique']])</div>
+              <div class="col-sm-6">@include('extraction._filtre-multiple', ['nom' => 'groupe_population', 'label' => 'Groupe de population', 'options' => Oev::groupesPopulation(), 'valeurs' => $f['groupe_population']])</div>
+              <div class="col-sm-6">@include('extraction._filtre-multiple', ['nom' => 'a_acte_naissance', 'label' => 'Acte de naissance', 'options' => $ouiNon, 'valeurs' => $f['a_acte_naissance']])</div>
+              <div class="col-sm-6">@include('extraction._filtre-multiple', ['nom' => 'lieu_de_vie', 'label' => 'Lieu de vie', 'options' => Oev::lieuxDeVie(), 'valeurs' => $f['lieu_de_vie']])</div>
+              <div class="col-sm-6">@include('extraction._filtre-multiple', ['nom' => 'vulnerabilite', 'label' => 'Situation de vulnérabilité', 'options' => Oev::vulnerabilites(), 'valeurs' => $f['vulnerabilite'], 'tous' => 'Toutes'])</div>
+              <div class="col-sm-4">@include('extraction._filtre-multiple', ['nom' => 'handicap', 'label' => 'Handicap', 'options' => $ouiNon, 'valeurs' => $f['handicap']])</div>
+              <div class="col-sm-4">@include('extraction._filtre-multiple', ['nom' => 'type_handicap', 'label' => 'Type de handicap', 'options' => Oev::TYPES_HANDICAP, 'valeurs' => $f['type_handicap']])</div>
+              <div class="col-sm-4">@include('extraction._filtre-multiple', ['nom' => 'maladie_chronique', 'label' => 'Maladie', 'options' => $ouiNon, 'valeurs' => $f['maladie_chronique']])</div>
             </div>
           </div>
         </div>
@@ -142,14 +145,14 @@
           <div class="ext-groupe">
             <div class="ext-groupe-titre"><i class="bi bi-people" aria-hidden="true"></i> Parents, tuteur et ménage</div>
             <div class="row g-2">
-              <div class="col-sm-6">@include('extraction._filtre', ['nom' => 'mere_vivante', 'label' => 'Mère vivante', 'options' => Oev::PARENT_VIVANT, 'valeur' => $f['mere_vivante']])</div>
-              <div class="col-sm-6">@include('extraction._filtre', ['nom' => 'pere_vivant', 'label' => 'Père vivant', 'options' => Oev::PARENT_VIVANT, 'valeur' => $f['pere_vivant']])</div>
-              <div class="col-sm-6">@include('extraction._filtre', ['nom' => 'tuteur_lien', 'label' => 'Qui s’occupe de l’enfant', 'options' => Oev::liensTuteur(), 'valeur' => $f['tuteur_lien']])</div>
-              <div class="col-sm-3">@include('extraction._filtre', ['nom' => 'tuteur_a_cnib', 'label' => 'Tuteur avec CNIB', 'options' => $ouiNon, 'valeur' => $f['tuteur_a_cnib']])</div>
-              <div class="col-sm-3">@include('extraction._filtre', ['nom' => 'tuteur_pret_continuer', 'label' => 'Prêt à continuer', 'options' => $ouiNon, 'valeur' => $f['tuteur_pret_continuer']])</div>
-              <div class="col-sm-4">@include('extraction._filtre', ['nom' => 'source_revenu', 'label' => 'Source de revenu', 'options' => Oev::SOURCES_REVENU, 'valeur' => $f['source_revenu'], 'tous' => 'Toutes'])</div>
-              <div class="col-sm-4">@include('extraction._filtre', ['nom' => 'niveau_revenu', 'label' => 'Niveau de revenu', 'options' => Oev::NIVEAUX, 'valeur' => $f['niveau_revenu']])</div>
-              <div class="col-sm-4">@include('extraction._filtre', ['nom' => 'logement', 'label' => 'Logement', 'options' => Oev::LOGEMENTS, 'valeur' => $f['logement']])</div>
+              <div class="col-sm-6">@include('extraction._filtre-multiple', ['nom' => 'mere_vivante', 'label' => 'Mère vivante', 'options' => Oev::PARENT_VIVANT, 'valeurs' => $f['mere_vivante']])</div>
+              <div class="col-sm-6">@include('extraction._filtre-multiple', ['nom' => 'pere_vivant', 'label' => 'Père vivant', 'options' => Oev::PARENT_VIVANT, 'valeurs' => $f['pere_vivant']])</div>
+              <div class="col-sm-6">@include('extraction._filtre-multiple', ['nom' => 'tuteur_lien', 'label' => 'Qui s’occupe de l’enfant', 'options' => Oev::liensTuteur(), 'valeurs' => $f['tuteur_lien']])</div>
+              <div class="col-sm-3">@include('extraction._filtre-multiple', ['nom' => 'tuteur_a_cnib', 'label' => 'Tuteur avec CNIB', 'options' => $ouiNon, 'valeurs' => $f['tuteur_a_cnib']])</div>
+              <div class="col-sm-3">@include('extraction._filtre-multiple', ['nom' => 'tuteur_pret_continuer', 'label' => 'Prêt à continuer', 'options' => $ouiNon, 'valeurs' => $f['tuteur_pret_continuer']])</div>
+              <div class="col-sm-4">@include('extraction._filtre-multiple', ['nom' => 'source_revenu', 'label' => 'Source de revenu', 'options' => Oev::SOURCES_REVENU, 'valeurs' => $f['source_revenu'], 'tous' => 'Toutes'])</div>
+              <div class="col-sm-4">@include('extraction._filtre-multiple', ['nom' => 'niveau_revenu', 'label' => 'Niveau de revenu', 'options' => Oev::NIVEAUX, 'valeurs' => $f['niveau_revenu']])</div>
+              <div class="col-sm-4">@include('extraction._filtre-multiple', ['nom' => 'logement', 'label' => 'Logement', 'options' => Oev::LOGEMENTS, 'valeurs' => $f['logement']])</div>
             </div>
           </div>
         </div>
@@ -158,22 +161,22 @@
           <div class="ext-groupe">
             <div class="ext-groupe-titre"><i class="bi bi-mortarboard" aria-hidden="true"></i> Scolarité et formation</div>
             <div class="row g-2">
-              <div class="col-sm-6 col-lg-4">@include('extraction._filtre', ['nom' => 'situation_scolaire', 'label' => 'Situation scolaire', 'options' => Oev::SITUATIONS_SCOLAIRES, 'valeur' => $f['situation_scolaire'], 'tous' => 'Toutes'])</div>
-              <div class="col-sm-6 col-lg-4">@include('extraction._filtre', ['nom' => 'niveau_etude', 'label' => 'Niveau d’étude', 'options' => Oev::NIVEAUX_ETUDE, 'valeur' => $f['niveau_etude']])</div>
-              <div class="col-sm-6 col-lg-4">@include('extraction._filtre', ['nom' => 'classe', 'label' => 'Classe actuelle', 'options' => Oev::toutesLesClasses(), 'valeur' => $f['classe'], 'tous' => 'Toutes'])</div>
-              <div class="col-sm-6 col-lg-4">@include('extraction._filtre', ['nom' => 'systeme_educatif', 'label' => 'Système éducatif', 'options' => Oev::SYSTEMES_EDUCATIFS, 'valeur' => $f['systeme_educatif']])</div>
-              <div class="col-sm-6 col-lg-4">@include('extraction._filtre', ['nom' => 'type_etablissement', 'label' => 'Établissement', 'options' => Oev::TYPES_ETABLISSEMENT, 'valeur' => $f['type_etablissement']])</div>
-              <div class="col-sm-6 col-lg-4">@include('extraction._filtre', ['nom' => 'appreciation', 'label' => 'Appréciation (année précédente)', 'options' => Oev::APPRECIATIONS, 'valeur' => $f['appreciation'], 'tous' => 'Toutes'])</div>
-              <div class="col-sm-6 col-lg-4">@include('extraction._filtre', ['nom' => 'performance_scolaire', 'label' => 'Performances', 'options' => Oev::PERFORMANCES_SCOLAIRES, 'valeur' => $f['performance_scolaire'], 'tous' => 'Toutes'])</div>
-              <div class="col-sm-6 col-lg-4">@include('extraction._filtre', ['nom' => 'formation_professionnelle', 'label' => 'Formation professionnelle', 'options' => $ouiNon, 'valeur' => $f['formation_professionnelle']])</div>
+              <div class="col-sm-6 col-lg-4">@include('extraction._filtre-multiple', ['nom' => 'situation_scolaire', 'label' => 'Situation scolaire', 'options' => Oev::SITUATIONS_SCOLAIRES, 'valeurs' => $f['situation_scolaire'], 'tous' => 'Toutes'])</div>
+              <div class="col-sm-6 col-lg-4">@include('extraction._filtre-multiple', ['nom' => 'niveau_etude', 'label' => 'Niveau d’étude', 'options' => Oev::NIVEAUX_ETUDE, 'valeurs' => $f['niveau_etude']])</div>
+              <div class="col-sm-6 col-lg-4">@include('extraction._filtre-multiple', ['nom' => 'classe', 'label' => 'Classe actuelle', 'options' => Oev::toutesLesClasses(), 'valeurs' => $f['classe'], 'tous' => 'Toutes'])</div>
+              <div class="col-sm-6 col-lg-4">@include('extraction._filtre-multiple', ['nom' => 'systeme_educatif', 'label' => 'Système éducatif', 'options' => Oev::SYSTEMES_EDUCATIFS, 'valeurs' => $f['systeme_educatif']])</div>
+              <div class="col-sm-6 col-lg-4">@include('extraction._filtre-multiple', ['nom' => 'type_etablissement', 'label' => 'Établissement', 'options' => Oev::TYPES_ETABLISSEMENT, 'valeurs' => $f['type_etablissement']])</div>
+              <div class="col-sm-6 col-lg-4">@include('extraction._filtre-multiple', ['nom' => 'appreciation', 'label' => 'Appréciation (année précédente)', 'options' => Oev::APPRECIATIONS, 'valeurs' => $f['appreciation'], 'tous' => 'Toutes'])</div>
+              <div class="col-sm-6 col-lg-4">@include('extraction._filtre-multiple', ['nom' => 'performance_scolaire', 'label' => 'Performances', 'options' => Oev::PERFORMANCES_SCOLAIRES, 'valeurs' => $f['performance_scolaire'], 'tous' => 'Toutes'])</div>
+              <div class="col-sm-6 col-lg-4">@include('extraction._filtre-multiple', ['nom' => 'formation_professionnelle', 'label' => 'Formation professionnelle', 'options' => $ouiNon, 'valeurs' => $f['formation_professionnelle']])</div>
             </div>
           </div>
         </div>
       </div>
 
       <div class="ext-actions justify-content-end mt-3">
+        <span class="small text-muted me-auto"><i class="bi bi-lightning-charge me-1" aria-hidden="true"></i>Les filtres s’appliquent automatiquement ; dans une liste, cochez une ou plusieurs valeurs.</span>
         @if ($nbFiltres)<a class="btn btn-link" href="{{ route('extraction.index') }}">Réinitialiser les filtres</a>@endif
-        <button class="btn btn-primary" type="submit"><i class="bi bi-funnel" aria-hidden="true"></i> Appliquer les filtres</button>
       </div>
     </div>
   </form>
@@ -199,8 +202,9 @@
       <div class="table-responsive">
         <table class="table align-middle mb-0 oev-liste">
           <thead>
+            {{-- Colonnes regroupées (référence et âge sous le nom, état sous le statut) : pas de défilement horizontal --}}
             <tr>
-              <th>Référence</th><th>Enfant</th><th>Âge</th><th>Statut OEV</th><th>État du dossier</th>
+              <th>Enfant</th><th>Statut et dossier</th>
               <th class="d-none d-lg-table-cell">Localité</th><th class="d-none d-xl-table-cell">Scolarité</th>
               <th class="text-end"><span class="visually-hidden">Ouvrir</span></th>
             </tr>
@@ -208,17 +212,20 @@
           <tbody>
             @foreach ($oevs as $oev)
               <tr data-href="{{ route('oevs.show', $oev) }}">
-                <td><a class="oev-code {{ $oev->code ? '' : 'oev-code--dossier' }} text-decoration-none" href="{{ route('oevs.show', $oev) }}">{{ $oev->reference() }}</a></td>
                 <td>
                   <div class="d-flex align-items-center gap-2">
                     <span class="oev-avatar oev-avatar--{{ $oev->sexe }}" aria-hidden="true">{{ $oev->initiales() }}</span>
-                    <span><span class="oev-nom d-block">{{ $oev->nom }}</span><span class="small text-muted">{{ $oev->prenom }}</span></span>
+                    <span>
+                      <span class="oev-nom d-block">{{ $oev->nom }} <span class="fw-normal">{{ $oev->prenom }}</span></span>
+                      <span class="small text-muted"><a class="oev-code {{ $oev->code ? '' : 'oev-code--dossier' }} text-decoration-none me-1" href="{{ route('oevs.show', $oev) }}">{{ $oev->reference() }}</a>· {{ $oev->age() }} ans</span>
+                    </span>
                   </div>
                 </td>
-                <td class="text-nowrap">{{ $oev->age() }} ans</td>
-                <td><span class="oev-statut oev-statut--{{ $oev->statut }}">{{ $oev->libelle('statut', Oev::STATUTS) }}</span></td>
-                <td><span class="badge rounded-pill text-bg-{{ $oev->couleurEtat() }}">{{ $oev->libelleEtat() }}</span></td>
-                <td class="d-none d-lg-table-cell small text-nowrap" title="{{ $oev->localiteComplete() }}">{{ $oev->commune?->nom }} <span class="text-muted">· {{ $oev->province?->nom }}</span></td>
+                <td>
+                  <span class="oev-statut oev-statut--{{ $oev->statut }}">{{ $oev->libelle('statut', Oev::STATUTS) }}</span>
+                  <span class="d-block mt-1"><span class="badge rounded-pill text-bg-{{ $oev->couleurEtat() }}">{{ $oev->libelleEtat() }}</span></span>
+                </td>
+                <td class="d-none d-lg-table-cell small" title="{{ $oev->localiteComplete() }}">{{ $oev->commune?->nom }} <span class="text-muted">· {{ $oev->province?->nom }}</span></td>
                 <td class="d-none d-xl-table-cell small">
                   {{ $oev->situation_scolaire ? $oev->libelle('situation_scolaire', Oev::SITUATIONS_SCOLAIRES) : '—' }}
                   @if ($oev->classe)<span class="text-muted">· {{ Oev::toutesLesClasses()[$oev->classe] ?? $oev->classe }}</span>@endif
@@ -344,9 +351,49 @@
     formulaire.addEventListener('change', maj);
     maj();
   })();
-  // URL plus lisible : les filtres laissés vides ne sont pas envoyés
-  document.getElementById('formFiltres').addEventListener('submit', function () {
-    this.querySelectorAll('input, select').forEach(function (champ) { if (!champ.value) { champ.disabled = true; } });
-  });
+  // Filtres appliqués automatiquement : listes simples aussitôt, listes à cocher à leur fermeture,
+  // saisies (recherche, âges, dates) après une courte pause. La position de la page est retrouvée au rechargement.
+  (function () {
+    var filtres = document.getElementById('formFiltres');
+    var CLE = 'extraction-retour';
+    try {
+      var retour = JSON.parse(sessionStorage.getItem(CLE) || 'null');
+      sessionStorage.removeItem(CLE);
+      if (retour) {
+        window.scrollTo(0, retour.y || 0);
+        var champ = retour.champ && document.getElementById(retour.champ);
+        if (champ) {
+          champ.focus({ preventScroll: true });
+          if (champ.setSelectionRange && champ.type === 'search') { champ.setSelectionRange(champ.value.length, champ.value.length); }
+        }
+      }
+    } catch (e) {}
+    var minuterie;
+    var appliquer = function (declencheur) {
+      clearTimeout(minuterie);
+      try { sessionStorage.setItem(CLE, JSON.stringify({ y: window.scrollY, champ: declencheur && declencheur.id })); } catch (e) {}
+      filtres.requestSubmit ? filtres.requestSubmit() : filtres.submit();
+    };
+    filtres.addEventListener('change', function (e) {
+      var multi = e.target.closest('[data-multi]');
+      if (multi) { multi.dataset.modifie = '1'; return; }
+      if (e.target.tagName === 'SELECT') { appliquer(e.target); }
+      else if (e.target.type === 'date') { appliquer(e.target); }
+    });
+    filtres.addEventListener('input', function (e) {
+      if (!e.target.matches('input[type="search"], input[type="number"]')) { return; }
+      clearTimeout(minuterie);
+      minuterie = setTimeout(function () { appliquer(e.target); }, 700);
+    });
+    filtres.querySelectorAll('[data-multi]').forEach(function (liste) {
+      liste.addEventListener('hidden.bs.dropdown', function () {
+        if (liste.dataset.modifie) { appliquer(liste.querySelector('[data-bs-toggle]')); }
+      });
+    });
+    // URL plus lisible : les filtres laissés vides ne sont pas envoyés
+    filtres.addEventListener('submit', function () {
+      this.querySelectorAll('input, select').forEach(function (champ) { if (!champ.value) { champ.disabled = true; } });
+    });
+  })();
 </script>
 @endpush

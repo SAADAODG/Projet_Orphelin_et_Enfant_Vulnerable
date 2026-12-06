@@ -25,7 +25,7 @@ async function etape(nom, fn) {
     await page.goto(BASE + '/admin/filtrage-extraction');
     await page.click('button:has-text("Critères")');
     await page.waitForTimeout(500);
-    await capturer(page, 'commun-12-extraction-criteres', { sansDefilement: true, reperes: [{ sel: 'button:has-text("Critères")', n: 1 }, { sel: 'button:has-text("Appliquer les filtres")', n: 2 }] });
+    await capturer(page, 'commun-12-extraction-criteres', { sansDefilement: true, reperes: [{ sel: 'button:has-text("Critères")', n: 1 }, { sel: '#f-statut', n: 2 }] });
     await page.locator(':is(a,button):has-text("Extraire")').first().click();
     await page.locator('.modal.show').waitFor();
     await page.waitForTimeout(400);

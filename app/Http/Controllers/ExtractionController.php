@@ -37,7 +37,7 @@ class ExtractionController extends Controller
     {
     }
 
-    /** Filtres à choix unique : champ => liste des valeurs autorisées. */
+    /** Filtres à choix multiple (« l'une ou l'autre » des valeurs cochées) : champ => liste des valeurs autorisées. */
     private static function listes(): array
     {
         return [
@@ -62,7 +62,7 @@ class ExtractionController extends Controller
         ];
     }
 
-    /** Filtres Oui / Non. */
+    /** Filtres Oui / Non (cases à cocher : Oui et Non cochés ensemble = pas de filtre). */
     private const OUI_NON = ['a_acte_naissance', 'handicap', 'maladie_chronique', 'formation_professionnelle', 'tuteur_a_cnib', 'tuteur_pret_continuer'];
 
     /** Dates sur lesquelles on peut filtrer une période. */
@@ -99,7 +99,7 @@ class ExtractionController extends Controller
             'oevs' => $oevs,
             'synthese' => $synthese,
             'filtres' => $filtres,
-            'nbFiltres' => count(array_filter($filtres, fn ($v, $cle) => ! in_array($cle, ['tri', 'date_champ'], true) && $v !== null && $v !== '', ARRAY_FILTER_USE_BOTH)),
+            'nbFiltres' => count(array_filter($filtres, fn ($v, $cle) => ! in_array($cle, ['tri', 'date_champ'], true) && $v !== null && $v !== '' && $v !== [], ARRAY_FILTER_USE_BOTH)),
             'listes' => self::listes(),
             'localites' => Perimetre::pour($request->user())->filtrerArborescence(Region::arborescence()),
             'groupesColonnes' => $this->groupesColonnes(),
@@ -134,7 +134,7 @@ class ExtractionController extends Controller
 
         $utilisateur = $request->user();
         JournalActivite::consigner('extraction.oev', null, "Extraction de {$total} dossier(s) OEV ({$donnees['format']})", [
-            'filtres' => array_filter($filtres, fn ($v) => $v !== null && $v !== ''),
+            'filtres' => array_filter($filtres, fn ($v) => $v !== null && $v !== '' && $v !== []),
             'colonnes' => array_keys($colonnes),
             'lignes' => $total,
             'format' => $donnees['format'],
@@ -192,7 +192,10 @@ class ExtractionController extends Controller
         return array_filter($groupes + ['Autres' => $autres]);
     }
 
-    /** Filtres de la requête, limités aux valeurs connues (toute autre valeur est ignorée). */
+    /**
+     * Filtres de la requête, limités aux valeurs connues (toute autre valeur est ignorée).
+     * Les filtres à liste acceptent plusieurs valeurs (champ[]) ; une valeur seule (champ=…) reste acceptée.
+     */
     private function lireFiltres(Request $request): array
     {
         $filtres = ['q' => trim((string) $request->query('q')) ?: null];
@@ -201,10 +204,10 @@ class ExtractionController extends Controller
         }
         $listes = self::listes() + ['vulnerabilite' => Oev::vulnerabilites(), 'type_handicap' => Oev::TYPES_HANDICAP];
         foreach ($listes as $cle => $liste) {
-            $filtres[$cle] = self::valeurConnue($request, $cle, $liste);
+            $filtres[$cle] = self::valeursConnues($request, $cle, $liste);
         }
         foreach (self::OUI_NON as $cle) {
-            $filtres[$cle] = in_array($request->query($cle), ['0', '1'], true) ? $request->query($cle) : null;
+            $filtres[$cle] = self::valeursConnues($request, $cle, ['1' => 'Oui', '0' => 'Non']);
         }
         $filtres['age_min'] = self::entier($request, 'age_min');
         $filtres['age_max'] = self::entier($request, 'age_max');
@@ -222,6 +225,15 @@ class ExtractionController extends Controller
         $valeur = (string) $request->query($cle);
 
         return array_key_exists($valeur, $liste) ? $valeur : $defaut;
+    }
+
+    /** Valeurs cochées qui font partie de la liste (les autres sont ignorées), sans doublon. */
+    private static function valeursConnues(Request $request, string $cle, array $liste): array
+    {
+        return array_values(array_unique(array_filter(
+            array_map('strval', array_filter((array) $request->query($cle), 'is_scalar')),
+            fn (string $valeur) => array_key_exists($valeur, $liste),
+        )));
     }
 
     private static function entier(Request $request, string $cle): ?int
@@ -245,15 +257,21 @@ class ExtractionController extends Controller
             $requete->when($f[$cle], fn ($q, $id) => $q->where($cle, $id));
         }
         foreach (array_keys(self::listes()) as $cle) {
-            $requete->when($f[$cle], fn ($q, $valeur) => $q->where($cle, $valeur));
+            $requete->when($f[$cle], fn ($q, $valeurs) => $q->whereIn($cle, $valeurs));
         }
+        // Oui / Non : un seul coché filtre ; les deux cochés = tous
         foreach (self::OUI_NON as $cle) {
-            $requete->when($f[$cle] !== null, fn ($q) => $q->where($cle, $f[$cle] === '1'));
+            $requete->when(count($f[$cle]) === 1, fn ($q) => $q->where($cle, $f[$cle][0] === '1'));
         }
-        // Listes enregistrées en JSON (["orphelin","precarite"]) : on cherche la valeur entre guillemets,
-        // dans la colonne lue comme texte (PostgreSQL refuse LIKE sur une colonne json)
-        $requete->when($f['vulnerabilite'], fn ($q, $v) => $q->whereRaw('CAST(vulnerabilites AS TEXT) LIKE ?', ['%"' . $v . '"%']));
-        $requete->when($f['type_handicap'], fn ($q, $v) => $q->whereRaw('CAST(types_handicap AS TEXT) LIKE ?', ['%"' . $v . '"%']));
+        // Listes enregistrées en JSON (["orphelin","precarite"]) : on cherche chaque valeur entre guillemets,
+        // dans la colonne lue comme texte (PostgreSQL refuse LIKE sur une colonne json) ; l'une ou l'autre suffit
+        foreach (['vulnerabilite' => 'vulnerabilites', 'type_handicap' => 'types_handicap'] as $cle => $colonne) {
+            $requete->when($f[$cle], fn ($q, $valeurs) => $q->where(function ($q) use ($valeurs, $colonne) {
+                foreach ($valeurs as $valeur) {
+                    $q->orWhereRaw("CAST({$colonne} AS TEXT) LIKE ?", ['%"' . $valeur . '"%']);
+                }
+            }));
+        }
 
         // Âge en années révolues
         $requete->when($f['age_min'] !== null, fn ($q) => $q->whereDate('date_naissance', '<=', now()->subYears($f['age_min'])));

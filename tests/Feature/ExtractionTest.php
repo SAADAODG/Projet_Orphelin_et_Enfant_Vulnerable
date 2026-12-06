@@ -96,6 +96,29 @@ class ExtractionTest extends TestCase
         $this->get(route('extraction.index', ['sexe' => 'X']))->assertOk()->assertSee('GARCON')->assertSee('PETITE');
     }
 
+    public function test_plusieurs_valeurs_cochees_d_un_filtre_s_additionnent(): void
+    {
+        $this->enfant(['nom' => 'ORPH_PERE']);
+        $this->enfant(['nom' => 'ORPH_MERE', 'statut' => 'orphelin_mere', 'vulnerabilites' => ['precarite']]);
+        $this->enfant(['nom' => 'ORPH_DOUBLE', 'statut' => 'orphelin_double', 'vulnerabilites' => ['handicap']]);
+        $this->actingAs($this->central);
+
+        // Liste : l'une ou l'autre des valeurs cochées ; valeur inconnue ignorée
+        $this->get(route('extraction.index', ['statut' => ['orphelin_pere', 'orphelin_mere', 'inconnu']]))
+            ->assertOk()->assertSee('ORPH_PERE')->assertSee('ORPH_MERE')->assertDontSee('ORPH_DOUBLE')->assertSee('2 choisis');
+        // Vulnérabilités (liste JSON) : l'une ou l'autre
+        $this->get(route('extraction.index', ['vulnerabilite' => ['precarite', 'handicap']]))
+            ->assertSee('ORPH_MERE')->assertSee('ORPH_DOUBLE')->assertDontSee('ORPH_PERE');
+        // Oui et Non cochés ensemble : pas de filtre
+        $this->get(route('extraction.index', ['handicap' => ['0', '1']]))->assertSee('ORPH_PERE')->assertSee('ORPH_DOUBLE');
+
+        // L'export reprend les mêmes filtres
+        $contenu = $this->classeur($this->get(route('extraction.export', ['statut' => ['orphelin_mere', 'orphelin_double'], 'format' => 'xlsx', 'colonnes' => ['Nom']])));
+        $this->assertStringContainsString('ORPH_MERE', $contenu);
+        $this->assertStringContainsString('ORPH_DOUBLE', $contenu);
+        $this->assertStringNotContainsString('ORPH_PERE', $contenu);
+    }
+
     public function test_la_liste_des_oev_se_filtre_par_region_et_province(): void
     {
         $this->enfant(['nom' => 'OUAGA']);
