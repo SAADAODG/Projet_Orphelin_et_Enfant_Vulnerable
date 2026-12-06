@@ -11,7 +11,8 @@
 <link rel="stylesheet" href="{{ asset('assets/css/oev.css') }}">
 <style nonce="{{ $cspNonce }}">
   .sel-filtres { border: 1px solid var(--admin-border); border-radius: 14px; padding: 1rem; background: var(--admin-surface-soft); }
-  .sel-filtres.est-replie { padding-bottom: .4rem; }
+  .sel-filtres.est-replie { padding-top: .6rem; padding-bottom: .6rem; }
+  .sel-filtres > [data-repliable-corps] { margin-top: .75rem; padding: 0; }
   .sel-multi-menu { min-width: 100%; max-height: 18rem; overflow-y: auto; }
   .sel-multi-menu--large { min-width: 22rem; max-height: 24rem; }
   .sel-provinces { margin: .1rem 0 .35rem 1.5rem; }
@@ -195,11 +196,18 @@
       <form class="sel-filtres bloc-repliable" method="GET" action="{{ route('parrainage.sessions.selection', $session) }}" id="formFiltresSelection"
             data-repliable="selection-filtres" @if (! $nbFiltres) data-replie @endif>
         <input type="hidden" name="onglet" value="eligibles">
-        {{-- Filtres pliables (nombreux) : dépliés d'office quand un filtre est actif --}}
-        <button class="bloc-repliable-titre px-0 pt-0" type="button" data-repliable-bouton aria-expanded="true">
-          <i class="bi bi-chevron-down" aria-hidden="true"></i> Filtres
-          @if ($nbFiltres)<span class="badge rounded-pill text-bg-primary">{{ $nbFiltres }}</span>@endif
-        </button>
+        {{-- Filtres pliables (nombreux) : dépliés d'office quand un filtre est actif. Le bouton « Appliquer » reste
+             sur la ligne du titre, plié ou déplié (le bloc plié ne prend qu'une ligne). --}}
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <button class="bloc-repliable-titre px-0 py-0 w-auto me-auto" type="button" data-repliable-bouton aria-expanded="true">
+            <i class="bi bi-chevron-down" aria-hidden="true"></i> Filtres
+            @if ($nbFiltres)<span class="badge rounded-pill text-bg-primary">{{ $nbFiltres }}</span>@endif
+          </button>
+          @if ($nbFiltres)
+            <a class="btn btn-link btn-sm" href="{{ route('parrainage.sessions.selection', ['session' => $session, 'onglet' => 'eligibles']) }}">Réinitialiser</a>
+          @endif
+          <button class="btn btn-outline-primary btn-sm btn-appliquer" type="submit" data-appliquer><i class="bi bi-funnel" aria-hidden="true"></i> Appliquer les filtres</button>
+        </div>
         <div class="row g-2" data-repliable-corps>
           <div class="col-sm-6 col-lg-2">{!! $select('eligibilite', 'Éligibilité', ['non' => 'Non éligibles', 'tous' => 'Éligibles et non éligibles'], $f['eligibilite'] === 'oui' ? null : $f['eligibilite'], 'Éligibles') !!}</div>
           <div class="col-lg-4">
@@ -229,12 +237,6 @@
           <div class="col-sm-6 col-lg-4">
             @include('parrainage.selection._filtre-localites', ['localites' => $localites, 'regions' => $f['regions'], 'provinces' => $f['provinces']])
           </div>
-        </div>
-        <div class="d-flex flex-wrap justify-content-end align-items-center gap-2 mt-2">
-          @if ($nbFiltres)
-            <a class="btn btn-link btn-sm" href="{{ route('parrainage.sessions.selection', ['session' => $session, 'onglet' => 'eligibles']) }}">Réinitialiser</a>
-          @endif
-          <button class="btn btn-outline-primary btn-sm btn-appliquer" type="submit" data-appliquer><i class="bi bi-funnel" aria-hidden="true"></i> Appliquer les filtres</button>
         </div>
       </form>
 
@@ -393,7 +395,7 @@
                       @if ($motif)<span class="badge rounded-pill text-bg-secondary mt-1"><i class="bi bi-slash-circle me-1" aria-hidden="true"></i>Non éligible : {{ $motif }}</span>@endif
                       @if ($dejaVerse && ! $motif)<span class="badge rounded-pill text-bg-warning mt-1" title="Frais supérieurs au plafond d’une session précédente de l’année"><i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Complément : {{ Montant::fcfa($dejaVerse) }} déjà versés</span>@endif
                       @if ($dernierSuivi = $suivis[$oev->id] ?? null)
-                        <span class="d-block small mt-1 {{ $dernierSuivi->a_reconduire ? 'text-success' : 'text-danger' }}" title="{{ $dernierSuivi->observation }}">
+                        <span class="d-block small mt-1 text-{{ $dernierSuivi->couleur() }}" title="{{ $dernierSuivi->observation }}">
                           <i class="bi bi-journal-check" aria-hidden="true"></i> Déjà parrainé : {{ $dernierSuivi->resume() }}
                         </span>
                       @endif
