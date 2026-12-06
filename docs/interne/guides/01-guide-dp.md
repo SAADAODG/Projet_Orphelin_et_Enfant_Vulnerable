@@ -10,8 +10,8 @@ Profil : **DP** – direction provinciale. Version 1.1 – 5 décembre 2026
 ## Votre rôle
 
 Vous **constituez le dossier** de chaque enfant identifié dans votre province, puis vous le
-**soumettez au DR** pour vérification. Vous suivez ensuite les enfants intégrés : listes d'OEV
-proposées aux parrains, suivi de fin d'année, signalement des enfants qui doivent sortir du
+**soumettez au DR** pour vérification. Vous suivez ensuite les enfants intégrés : remise des
+appuis des parrains, suivi de fin d'année, signalement des enfants qui doivent sortir du
 programme.
 
 Vous ne voyez que les dossiers et les OEV de **votre province**.
@@ -37,7 +37,7 @@ Vous ne voyez que les dossiers et les OEV de **votre province**.
 | Soumettre un dossier au DR, supprimer un dossier en constitution | Constituer dossier enfant | 3 |
 | Corriger un dossier non conforme | Constituer dossier enfant | 4 |
 | Consulter les dossiers intégrés de votre province | Constituer dossier enfant → Dossiers intégrés | 4 bis |
-| Préparer la liste d'OEV d'un parrain et l'enregistrer comme appuis ; consulter et modifier les appuis | Parrains → fiche du parrain | 5 |
+| Vérifier que les enfants ont reçu les appuis des parrains et enregistrer votre constat | Suivi des appuis | 5 |
 | Consulter les OEV retenus de votre province dans les listes validées ; confirmer la réception des fonds par vos établissements | Listes validées | 6 |
 | Renseigner le suivi de fin d'année des parrainés | Suivi des parrainés | 7 |
 | Signaler un OEV à désactiver | Liste des OEV → OEV sortants | 8 |
@@ -268,58 +268,33 @@ de votre province devenus OEV, avec leur code. Ils ne sont plus modifiables par 
 
 ![Dossiers intégrés](captures/dp-17-dossiers-integres.jpg)
 
-## 5. Proposer des OEV à un parrain
+## 5. Suivre les appuis des parrains
 
-Quand un parrain ou un partenaire veut appuyer des enfants de votre province (kits scolaires,
-vélos, frais de formation…), vous lui remettez une **liste d'OEV**. Cette liste vaut **appui** :
-enregistrée au téléchargement, elle évite qu'un même enfant soit proposé deux fois pour le même
-appui, et alimente le pilotage.
+Quand un parrain ou un partenaire appuie des enfants (kits scolaires, vélos, frais de
+formation…), c'est la **DGFE** qui prépare la liste d'OEV qu'elle lui remet et qui enregistre ces
+appuis. Votre rôle est de **vérifier sur le terrain que chaque enfant de votre province a bien
+reçu son appui**.
 
-Le parrain doit déjà exister dans le répertoire, tenu par le niveau central. S'il manque,
-demandez sa création à la DGFE.
+Menu **Suivi des appuis** : les appuis des OEV de votre province, ceux **à vérifier** en premier.
+Les cartes du haut comptent les appuis **à vérifier**, **reçus**, **reçus en partie** et **non
+reçus** ; un clic sur une carte affiche la liste correspondante. La recherche par enfant et les
+filtres (année, nature, parrain) restent disponibles.
 
-1. Menu **Parrains** → **Répertoire des parrains** → ouvrez la fiche du parrain. La **Marche à
-   suivre** rappelle les étapes et coche celles qui sont faites. Cliquez sur **Liste d'OEV pour
-   ce parrain** (repère 1).
+Pour enregistrer votre constat :
 
-![Fiche d'un parrain](captures/dp-20-fiche-parrain.jpg)
+1. Cliquez sur **Constater** sur la ligne de l'appui.
+2. Dans la fenêtre, indiquez si l'enfant a **reçu** l'appui, l'a **reçu en partie** ou ne l'a
+   **pas reçu**, et la **date** du constat (pas dans le futur).
+3. Ajoutez une **observation** : elle est obligatoire si l'appui n'a pas été reçu en entier
+   (ex. « fournitures remises, frais de scolarité non payés à l'école »).
+4. Cliquez sur **Enregistrer le constat**.
 
-2. Pour chaque appui, choisissez l'**année scolaire**, une ou plusieurs **natures d'appui**
-   (repère 1 ; celles du parrain sont cochées d'office), la zone et le **nombre d'OEV** : 10 au
-   départ, à changer d'un clic (10, 25, 50, 100, **Tous**) ou par saisie. Les OEV **déjà appuyés
-   pour l'une de ces natures cette année** sont exclus. Affinez au besoin avec les **Autres critères**
-   (sexe, statut, vulnérabilité, niveau d'étude, handicap, âge) : ce bloc se déplie en cliquant
-   sur son titre, qui indique le nombre de critères choisis. L'aperçu se met à jour
-   **automatiquement** à chaque filtre.
-   Les enfants sont classés du besoin le plus urgent au moins urgent (score de besoin) ; avec un
-   nombre d'OEV, seuls les plus urgents sont retenus.
-3. Au besoin, dépliez **Données à extraire** (le titre indique le nombre de données cochées) et
-   ajustez-les. Par défaut, la liste est anonymisée (initiales, âge, profil) ; les données
-   d'identité et du tuteur sont réservées au niveau central. Les blocs pliés ou dépliés le restent
-   à votre prochaine visite.
-4. Cochez **Enregistrer ces N OEV comme appuis** (repère 2) et, si vous le connaissez, le
-   **montant par OEV** (vide : appui en nature). Avec plusieurs natures, chaque OEV reçoit un
-   appui par nature.
-5. Téléchargez la liste en **Excel** (repère 3) ou en **PDF**.
+La colonne **Remise à l'enfant** affiche ensuite le constat, sa date, son auteur et
+l'observation. En cas d'erreur, **Modifier** rouvre la fenêtre. Chaque constat est tracé dans le
+journal d'audit. Le DR de votre région voit et peut compléter les mêmes constats.
 
-![Liste d'OEV pour un parrain](captures/dp-21-liste-oev-parrain.jpg)
-
-Le fichier reprend exactement les OEV enregistrés comme appuis. Ces enfants ne seront plus
-proposés pour cette nature cette année, ni à un autre parrain ni dans une session de l'État.
-Chaque extraction est tracée dans le journal d'audit.
-
-> Sans la case cochée, la liste est une simple proposition : rien n'est enregistré et les mêmes
-> enfants pourront être proposés à un autre parrain.
-
-### Consulter et modifier les appuis
-
-L'onglet **Appuis enregistrés** du menu *Parrains* liste les appuis de votre province, avec une
-recherche par enfant et des filtres par année, nature et parrain. Le crayon d'une ligne permet de
-corriger le parrain, la nature, le montant, la période ou les observations. L'enfant appuyé ne
-peut pas être changé, et un appui ne peut pas être supprimé : en cas d'erreur, indiquez-la dans
-les observations et prévenez le niveau central.
-
-![Appuis enregistrés](captures/dp-23-appuis.jpg)
+> Vous ne créez ni ne corrigez les appuis eux-mêmes (parrain, nature, montant) : en cas d'erreur,
+> signalez-la à la DGFE, de préférence dans l'observation de votre constat.
 
 ## 6. Listes validées
 
@@ -390,8 +365,8 @@ désactiver.
 Les sessions de parrainage (sélection des OEV, budget) sont gérées par le niveau central : vous en
 voyez ce qui concerne votre province dans les **Listes validées** (§ 6).
 
-- **Parrains** : répertoire des parrains et de leurs protocoles d'entente (tenu par le niveau central),
-  liste d'OEV pour un parrain et appuis enregistrés (voir § 5).
+- **Parrains** : répertoire des parrains et de leurs protocoles d'entente (tenu par le niveau
+  central) ; **Ses appuis**, sur la fiche d'un parrain, mène à leur suivi (voir § 5).
 - **Pilotage** : montant engagé, couverture, profil des OEV appuyés (âge, cycle, vulnérabilités),
   partenaires et résultats scolaires, pour votre province seulement (sans l'enveloppe ni le budget
   des sessions). Le tableau est filtrable par année scolaire, session, type d'appui et sexe.
@@ -413,6 +388,6 @@ est dans **Brouillons à terminer**, jusqu'à la dernière étape validée par *
 **J'ai perdu les pièces jointes en reprenant un brouillon.** C'est normal : un brouillon ne garde
 que la saisie. Joignez à nouveau les pièces à l'étape 5.
 
-**Un enfant de ma province n'apparaît pas dans la liste d'un parrain.** Seuls les OEV **intégrés
-et actifs**, sous l'âge limite, sont proposés, et pas ceux déjà appuyés pour la même nature cette
-année. Vérifiez aussi les filtres (zone, âge, nature).
+**Un enfant n'a pas reçu l'appui annoncé par un parrain.** Enregistrez le constat **Non reçu**
+avec une observation (ce qui manque, ce que dit la famille ou l'école). La DGFE le voit dans la
+liste des appuis et relance le parrain.

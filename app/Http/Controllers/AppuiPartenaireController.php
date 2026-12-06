@@ -18,17 +18,44 @@ use Illuminate\View\View;
 
 /**
  * Module « Parrains », vue « Appuis enregistrés » : un parrain appuie un OEV pendant une année.
- * Les appuis s'enregistrent depuis la fiche d'un parrain, au téléchargement de sa liste d'OEV
- * (PilotageParrainageController) ; ici, on les consulte et on les corrige. Le DP voit et corrige les appuis
- * des OEV de sa province, le niveau central ceux de tout le pays. Un seul appui de même nature par an,
- * sauf confirmation avec motif.
+ * Les appuis s'enregistrent depuis la fiche d'un parrain, au téléchargement de sa liste d'OEV, par la DGFE
+ * seule (PilotageParrainageController) ; ici, la DGFE les consulte et les corrige (un seul appui de même
+ * nature par an, sauf confirmation avec motif). Le DP (sa province) et le DR (sa région) en assurent le suivi :
+ * ils constatent que l'enfant a reçu l'appui (reçu, en partie, non reçu).
  */
 class AppuiPartenaireController extends Controller
 {
     use CloisonneParZone;
 
+    /** Filtre du suivi : appuis sans constat, ou d'un constat donné. */
+    public const FILTRES_CONSTAT = ['a_verifier' => 'À vérifier'] + AppuiPartenaire::CONSTATS;
+
     public function __construct(private readonly ParrainageService $parrainage)
     {
+    }
+
+    /** Constat de remise par le DP ou le DR de la zone : l'enfant a-t-il reçu l'appui du parrain ? */
+    public function constat(Request $request, AppuiPartenaire $appui): RedirectResponse
+    {
+        $this->verifierAcces($appui);
+        $donnees = $request->validate([
+            'constat' => ['required', Rule::in(array_keys(AppuiPartenaire::CONSTATS))],
+            'constate_le' => ['required', 'date', 'before_or_equal:today'],
+            'constat_observation' => ['nullable', 'required_unless:constat,' . AppuiPartenaire::RECU, 'string', 'max:2000'],
+        ], [
+            'constat.required' => 'Indiquez si l’enfant a reçu l’appui.',
+            'constate_le.required' => 'Indiquez la date du constat.',
+            'constate_le.before_or_equal' => 'La date du constat ne peut pas être dans le futur.',
+            'constat_observation.required_unless' => 'Expliquez ce qui n’a pas été reçu.',
+        ]);
+
+        // Sans observation, l'ancienne est effacée (elle décrivait le constat précédent)
+        $appui->update($donnees + ['constat_observation' => null, 'constate_par' => $request->user()->id]);
+        $this->tracer('appui_partenaire.constat', $appui, 'Constat « ' . AppuiPartenaire::CONSTATS[$donnees['constat']] . ' »', [
+            'constat' => $donnees['constat'], 'constate_le' => $donnees['constate_le'],
+        ]);
+
+        return back()->with('success', "Constat enregistré pour {$appui->oev->nomComplet()} : " . mb_strtolower(AppuiPartenaire::CONSTATS[$donnees['constat']]) . '.');
     }
 
     public function index(Request $request): View
@@ -38,9 +65,11 @@ class AppuiPartenaireController extends Controller
             'annee' => (string) $request->query('annee', ''),
             'nature' => $request->integer('nature') ?: null,
             'parrain' => $request->integer('parrain') ?: null,
+            // Suivi : à vérifier (pas encore de constat), ou un constat donné
+            'constat' => array_key_exists((string) $request->query('constat'), self::FILTRES_CONSTAT) ? (string) $request->query('constat') : null,
         ];
 
-        $appuis = AppuiPartenaire::with(['oev.commune', 'parrain', 'nature'])
+        $base = fn () => AppuiPartenaire::query()
             ->tap(fn ($q) => $this->cloisonner($q, 'oev'))
             ->when($filtres['q'] !== '', fn ($q) => $q->whereHas('oev', fn ($q) => $q->where(fn ($q) => $q
                 ->whereLike('code', "%{$filtres['q']}%")
@@ -48,7 +77,15 @@ class AppuiPartenaireController extends Controller
                 ->orWhereLike('prenom', "%{$filtres['q']}%"))))
             ->when($filtres['annee'] !== '', fn ($q) => $q->where('annee', $filtres['annee']))
             ->when($filtres['nature'], fn ($q) => $q->where('nature_appui_id', $filtres['nature']))
-            ->when($filtres['parrain'], fn ($q) => $q->where('parrain_id', $filtres['parrain']))
+            ->when($filtres['parrain'], fn ($q) => $q->where('parrain_id', $filtres['parrain']));
+        $parConstat = $base()->toBase()->selectRaw('constat, count(*) as total')->groupBy('constat')->pluck('total', 'constat');
+
+        $appuis = $base()
+            ->with(['oev.commune', 'parrain', 'nature', 'constatePar'])
+            ->when($filtres['constat'] === 'a_verifier', fn ($q) => $q->whereNull('constat'))
+            ->when($filtres['constat'] && $filtres['constat'] !== 'a_verifier', fn ($q) => $q->where('constat', $filtres['constat']))
+            // Les appuis à vérifier d'abord
+            ->orderByRaw('case when constat is null then 0 else 1 end')
             ->latest()
             ->paginate(20)
             ->withQueryString();
@@ -56,6 +93,11 @@ class AppuiPartenaireController extends Controller
         return view('parrainage.appuis.index', [
             'appuis' => $appuis,
             'filtres' => $filtres,
+            'compteurs' => collect(AppuiPartenaire::CONSTATS)->map(fn ($libelle, $code) => (int) ($parConstat[$code] ?? 0))->all() + [
+                'total' => (int) $parConstat->sum(),
+                // Sans constat : le reste
+                'a_verifier' => (int) $parConstat->sum() - (int) $parConstat->only(array_keys(AppuiPartenaire::CONSTATS))->sum(),
+            ],
             'annees' => AppuiPartenaire::distinct()->orderByDesc('annee')->pluck('annee'),
             'natures' => NatureAppui::actives()->get(),
             'parrains' => Parrain::orderBy('nom')->pluck('nom', 'id'),

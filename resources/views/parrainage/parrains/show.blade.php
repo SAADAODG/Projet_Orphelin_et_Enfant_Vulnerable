@@ -10,6 +10,8 @@
 @php
   $info = fn (string $label, $valeur) => '<div class="oev-info"><span class="oev-info-label">' . e($label) . '</span><span class="oev-info-valeur' . (($valeur === null || $valeur === '') ? ' is-vide' : '') . '">' . e(($valeur === null || $valeur === '') ? 'Non renseigné' : $valeur) . '</span></div>';
   $gere = auth()->user()->can('gérer parrains');
+  // Liste d'OEV d'un parrain : préparée par la DGFE seule (les DP et DR suivent la remise des appuis)
+  $prepareListes = $gere && auth()->user()->can(\App\Support\Permissions::ENREGISTRER_APPUIS);
 @endphp
 
 @section('content')
@@ -29,7 +31,9 @@
     <div class="heading-actions">
       <a class="btn btn-outline-secondary btn-sm" href="{{ route('parrainage.parrains.index') }}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Répertoire</a>
       <a class="btn btn-outline-secondary btn-sm" href="{{ route('parrainage.appuis.index', ['parrain' => $parrain->id]) }}"><i class="bi bi-gift" aria-hidden="true"></i> Ses appuis</a>
-      <a class="btn btn-outline-primary btn-sm" href="{{ route('parrainage.liste-parrain', ['parrain_id' => $parrain->id]) }}"><i class="bi bi-person-heart" aria-hidden="true"></i> Liste d’OEV pour ce parrain</a>
+      @if ($prepareListes)
+        <a class="btn btn-outline-primary btn-sm" href="{{ route('parrainage.liste-parrain', ['parrain_id' => $parrain->id]) }}"><i class="bi bi-person-heart" aria-hidden="true"></i> Liste d’OEV pour ce parrain</a>
+      @endif
       @if ($gere)
         <a class="btn btn-outline-primary btn-sm" href="{{ route('parrainage.parrains.edit', $parrain) }}"><i class="bi bi-pencil" aria-hidden="true"></i> Modifier</a>
         @if ($parrain->estSupprimable())
@@ -54,7 +58,7 @@
         ['fait' => $nbAppuis > 0, 'titre' => 'Liste d’OEV à lui proposer', 'texte' => $nbAppuis
                 ? "{$nbAppuis} appui(s) enregistré(s) à partir des listes remises."
                 : 'À chaque appui : nature, nombre d’OEV et critères ; la liste téléchargée est enregistrée comme appuis du parrain.',
-            'lien' => [route('parrainage.liste-parrain', ['parrain_id' => $parrain->id]), 'Préparer la liste']],
+            'lien' => $prepareListes ? [route('parrainage.liste-parrain', ['parrain_id' => $parrain->id]), 'Préparer la liste'] : null],
     ];
   @endphp
   <section class="panel mt-3" aria-labelledby="titre-etapes-parrain">

@@ -70,6 +70,9 @@ class AppServiceProvider extends ServiceProvider
         // Sessions de parrainage : niveau central seulement (voir Permissions::CONSULTER_SESSIONS)
         Gate::define(Permissions::CONSULTER_SESSIONS, fn (User $utilisateur) => $utilisateur->can(Permissions::VOIR_PARRAINAGE)
             && $utilisateur->niveau() === User::NIVEAU_CENTRAL);
+        // Constat de remise des appuis des parrains : DR et DP, dans leur zone (voir Permissions::CONSTATER_APPUIS)
+        Gate::define(Permissions::CONSTATER_APPUIS, fn (User $utilisateur) => $utilisateur->can(Permissions::VOIR_PARRAINAGE)
+            && in_array($utilisateur->niveau(), [User::NIVEAU_REGION, User::NIVEAU_PROVINCE], true));
 
         config(['permission.events_enabled' => true]);
         Event::listen(Login::class, [JournalAudit::class, 'connexion']);

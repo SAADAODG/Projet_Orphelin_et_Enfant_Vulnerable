@@ -132,7 +132,7 @@ class ParrainTest extends TestCase
         $autre = Parrain::create(['type' => 'ong', 'nom' => 'Autre ONG']);
         $oev = $this->oev($this->ouagadougou);
         $appuiAutre = $this->appui($oev, 'scolaire', '2026-2027', $autre);
-        $this->actingAs($this->dp)->put(route('parrainage.appuis.update', $appuiAutre), $this->donneesAppui($oev))
+        $this->actingAs($this->central)->put(route('parrainage.appuis.update', $appuiAutre), $this->donneesAppui($oev))
             ->assertSessionHasErrors('parrain_id');
         $this->assertSame($autre->id, $appuiAutre->refresh()->parrain_id);
 
@@ -170,27 +170,68 @@ class ParrainTest extends TestCase
         $this->actingAs($this->dp)->get(route('parrainage.parrains.engagements.convention', [$this->parrain, $protocole]))->assertOk();
     }
 
-    public function test_le_dp_corrige_un_appui_d_un_oev_integre_de_sa_province(): void
+    public function test_la_dgfe_corrige_un_appui_d_un_oev_integre(): void
     {
         $oev = $this->oev($this->ouagadougou);
         $appui = $this->appui($oev, 'sante');
 
-        $this->actingAs($this->dp)->put(route('parrainage.appuis.update', $appui), $this->donneesAppui($oev))
+        $this->actingAs($this->central)->put(route('parrainage.appuis.update', $appui), $this->donneesAppui($oev))
             ->assertRedirect(route('parrainage.appuis.index'))
             ->assertSessionHasNoErrors();
 
         $appui->refresh();
         $this->assertSame(45_000, $appui->montant);
         $this->assertSame($this->nature('scolaire')->id, $appui->nature_appui_id);
-        $this->assertSame($this->dp->id, $appui->updated_by);
+        $this->assertSame($this->central->id, $appui->updated_by);
         $this->assertTrue(JournalActivite::de($appui)->where('action', 'appui_partenaire.modification')->exists());
 
-        // Rattacher l'appui à un OEV hors de sa province, ou dont le dossier n'est pas intégré : refusé
-        $this->actingAs($this->dp)->put(route('parrainage.appuis.update', $appui), $this->donneesAppui($this->oev($this->ailleurs)))
-            ->assertSessionHasErrors('oev_id');
-        $this->actingAs($this->dp)->put(route('parrainage.appuis.update', $appui), $this->donneesAppui($this->oev($this->ouagadougou, Oev::ETAT_VALIDE)))
+        // Rattacher l'appui à un OEV dont le dossier n'est pas intégré : refusé
+        $this->actingAs($this->central)->put(route('parrainage.appuis.update', $appui), $this->donneesAppui($this->oev($this->ouagadougou, Oev::ETAT_VALIDE)))
             ->assertSessionHasErrors('oev_id');
         $this->assertSame($oev->id, $appui->refresh()->oev_id);
+    }
+
+    public function test_le_dp_et_le_dr_constatent_la_remise_d_un_appui_de_leur_zone(): void
+    {
+        $oev = $this->oev($this->ouagadougou);
+        $appui = $this->appui($oev, 'scolaire');
+        $lointain = $this->appui($this->oev($this->ailleurs), 'scolaire');
+        $route = route('parrainage.appuis.constat', $appui);
+
+        // À vérifier tant que rien n'est constaté ; bouton « Constater » et entrée de menu propre
+        $this->actingAs($this->dp)->get(route('parrainage.appuis.index'))->assertOk()
+            ->assertSee('Suivi des appuis des parrains')->assertSee('Constater')->assertSee('modaleConstat')
+            ->assertViewHas('compteurs', fn ($c) => $c['a_verifier'] === 1 && $c['total'] === 1);
+
+        // Non reçu ou reçu en partie : observation obligatoire ; pas de date future
+        $this->post($route, ['constat' => AppuiPartenaire::NON_RECU, 'constate_le' => now()->toDateString()])
+            ->assertSessionHasErrors('constat_observation');
+        $this->post($route, ['constat' => AppuiPartenaire::RECU, 'constate_le' => now()->addDay()->toDateString()])
+            ->assertSessionHasErrors('constate_le');
+        $this->assertNull($appui->refresh()->constat);
+
+        $this->post($route, ['constat' => AppuiPartenaire::RECU_EN_PARTIE, 'constate_le' => now()->toDateString(), 'constat_observation' => 'Fournitures remises, frais non payés'])
+            ->assertSessionHasNoErrors();
+        $appui->refresh();
+        $this->assertSame(AppuiPartenaire::RECU_EN_PARTIE, $appui->constat);
+        $this->assertSame($this->dp->id, $appui->constate_par);
+        $this->assertTrue(JournalActivite::de($appui)->where('action', 'appui_partenaire.constat')->exists());
+
+        // Le DR corrige le constat ; filtre « Reçu »
+        $this->actingAs($this->dr)->post($route, ['constat' => AppuiPartenaire::RECU, 'constate_le' => now()->toDateString()])->assertSessionHasNoErrors();
+        $this->assertSame(AppuiPartenaire::RECU, $appui->refresh()->constat);
+        $this->assertNull($appui->constat_observation);
+        $this->get(route('parrainage.appuis.index', ['constat' => AppuiPartenaire::RECU]))->assertOk()
+            ->assertSee($oev->prenom)->assertViewHas('compteurs', fn ($c) => $c[AppuiPartenaire::RECU] === 1 && $c['a_verifier'] === 0);
+
+        // Hors de sa zone, ou au niveau central (qui enregistre les appuis) : refusé
+        $this->actingAs($this->dp)->post(route('parrainage.appuis.constat', $lointain), ['constat' => AppuiPartenaire::RECU, 'constate_le' => now()->toDateString()])
+            ->assertAccesRefuse();
+        $this->actingAs($this->central)->post($route, ['constat' => AppuiPartenaire::NON_RECU, 'constate_le' => now()->toDateString(), 'constat_observation' => 'x'])
+            ->assertAccesRefuse();
+        $this->assertNull($lointain->refresh()->constat);
+        $this->assertSame(AppuiPartenaire::RECU, $appui->refresh()->constat);
+        $this->actingAs($this->central)->get(route('parrainage.appuis.index'))->assertOk()->assertDontSee('modaleConstat');
     }
 
     public function test_rg01_un_deuxieme_appui_de_meme_nature_exige_une_confirmation_avec_motif(): void
@@ -201,26 +242,26 @@ class ParrainTest extends TestCase
         $route = route('parrainage.appuis.update', $second);
 
         // Corrigé en même nature, même année : avertissement, rien n'est modifié
-        $this->actingAs($this->dp)->put($route, $this->donneesAppui($oev))
+        $this->actingAs($this->central)->put($route, $this->donneesAppui($oev))
             ->assertRedirect()
             ->assertSessionHas('doublons');
         $this->assertSame($this->nature('sante')->id, $second->refresh()->nature_appui_id);
 
         // Confirmation sans motif : refusée
-        $this->actingAs($this->dp)->put($route, $this->donneesAppui($oev, ['confirmer_doublon' => '1']))
+        $this->actingAs($this->central)->put($route, $this->donneesAppui($oev, ['confirmer_doublon' => '1']))
             ->assertSessionHasErrors('motif_doublon');
         $this->assertSame($this->nature('sante')->id, $second->refresh()->nature_appui_id);
 
         // Confirmation avec motif : enregistré et tracé
-        $this->actingAs($this->dp)->put($route, $this->donneesAppui($oev, ['confirmer_doublon' => '1', 'motif_doublon' => 'Complément des frais d’internat']))
+        $this->actingAs($this->central)->put($route, $this->donneesAppui($oev, ['confirmer_doublon' => '1', 'motif_doublon' => 'Complément des frais d’internat']))
             ->assertSessionHasNoErrors();
         $this->assertSame('Complément des frais d’internat', $second->refresh()->motif_doublon);
 
         // Autre nature, ou autre année : aucun avertissement (et plus de motif)
-        $this->actingAs($this->dp)->put($route, $this->donneesAppui($oev, ['nature_appui_id' => $this->nature('alimentaire')->id]))
+        $this->actingAs($this->central)->put($route, $this->donneesAppui($oev, ['nature_appui_id' => $this->nature('alimentaire')->id]))
             ->assertSessionMissing('doublons')->assertSessionHasNoErrors();
         $this->assertNull($second->refresh()->motif_doublon);
-        $this->actingAs($this->dp)->put($route, $this->donneesAppui($oev, ['annee' => '2027-2028']))
+        $this->actingAs($this->central)->put($route, $this->donneesAppui($oev, ['annee' => '2027-2028']))
             ->assertSessionMissing('doublons')->assertSessionHasNoErrors();
         $this->assertSame(2, AppuiPartenaire::count());
     }
@@ -258,7 +299,8 @@ class ParrainTest extends TestCase
         $this->actingAs($this->central)->get(route('parrainage.appuis.index'))
             ->assertOk()->assertSee($proche->prenom)->assertSee($lointain->prenom);
 
-        // Le DP ne modifie pas un appui hors de sa zone ; le DR ne corrige pas d'appui
+        // Le DP et le DR ne corrigent pas d'appui (la DGFE seule), même dans leur zone
+        $this->actingAs($this->dp)->get(route('parrainage.appuis.edit', $appuiProche))->assertAccesRefuse();
         $this->actingAs($this->dp)->get(route('parrainage.appuis.edit', $appuiLointain))->assertRedirect();
         $this->actingAs($this->dp)->put(route('parrainage.appuis.update', $appuiLointain), $this->donneesAppui($lointain))->assertRedirect();
         $this->actingAs($this->dr)->put(route('parrainage.appuis.update', $appuiProche), $this->donneesAppui($proche, ['nature_appui_id' => $this->nature('alimentaire')->id]))->assertRedirect();
@@ -277,7 +319,7 @@ class ParrainTest extends TestCase
         $this->actingAs($this->dp)->get(route('parrainage.appuis.index'))
             ->assertOk()->assertDontSee('nouvelAppuiModal')->assertDontSee('Importer (Excel)')->assertSee('ONG Espoir')->assertSee($oev->code);
         $this->actingAs($this->central)->get(route('parrainage.parrains.index'))->assertOk()->assertSee('nouveauParrainModal');
-        $this->actingAs($this->dp)->get(route('parrainage.appuis.edit', $appui))->assertOk()->assertSee($oev->code);
+        $this->actingAs($this->central)->get(route('parrainage.appuis.edit', $appui))->assertOk()->assertSee($oev->code);
         $this->actingAs($this->dp)->get(route('parrainage.parrains.show', $this->parrain))->assertOk()->assertSee('2026-2027');
     }
 }

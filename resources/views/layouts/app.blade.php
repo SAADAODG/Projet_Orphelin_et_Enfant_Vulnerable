@@ -129,11 +129,19 @@
             <span class="nav-text">Sessions</span>
           </a>
           @endcan
-          @php($ecranParrains = request()->routeIs('parrainage.parrains.*', 'parrainage.appuis.*', 'parrainage.liste-parrain*'))
+          {{-- DR / DP : les appuis ont leur propre entrée (suivi de la remise aux enfants) --}}
+          @php($suitAppuis = auth()->user()->can(App\Support\Permissions::CONSTATER_APPUIS))
+          @php($ecranParrains = request()->routeIs('parrainage.parrains.*', 'parrainage.liste-parrain*') || (! $suitAppuis && request()->routeIs('parrainage.appuis.*')))
           <a class="nav-link {{ $ecranParrains ? 'active' : '' }}" href="{{ route('parrainage.parrains.index') }}" @if ($ecranParrains) aria-current="page" @endif>
             <span class="nav-icon"><i class="bi bi-people" aria-hidden="true"></i></span>
             <span class="nav-text">Parrains</span>
           </a>
+          @if ($suitAppuis)
+          <a class="nav-link {{ request()->routeIs('parrainage.appuis.*') ? 'active' : '' }}" href="{{ route('parrainage.appuis.index') }}" @if (request()->routeIs('parrainage.appuis.*')) aria-current="page" @endif>
+            <span class="nav-icon"><i class="bi bi-clipboard2-check" aria-hidden="true"></i></span>
+            <span class="nav-text">Suivi des appuis</span>
+          </a>
+          @endif
           @canany(['valider dossiers', 'constituer dossiers'])
           {{-- DR / DP : OEV retenus des listes validées de leur zone, établissements et RIB à compléter --}}
           @php($ecranListes = request()->routeIs('parrainage.listes-validees*') || (request()->routeIs('parrainage.sessions.paiements*') && auth()->user()->cannot(App\Support\Permissions::CONSULTER_SESSIONS)))

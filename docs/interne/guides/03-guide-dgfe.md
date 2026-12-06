@@ -28,7 +28,7 @@ Le **responsable DGFE** dispose en plus de la consultation des comptes utilisate
 |---|---|---|
 | Intégrer un ou plusieurs OEV, demander un complément, rejeter | Intégration des OEV | 1 |
 | Créer, modifier, désactiver ou supprimer un parrain ; charger ses protocoles d'entente | Parrains → Répertoire | 2 |
-| Proposer une liste d'OEV à un parrain et l'enregistrer comme appuis ; consulter et modifier les appuis | Parrains → fiche du parrain, Appuis enregistrés | 2 |
+| Proposer une liste d'OEV à un parrain et l'enregistrer comme appuis (DGFE seule) ; consulter et corriger les appuis, suivre les constats de remise des DP et DR | Parrains → fiche du parrain, Appuis enregistrés | 2 |
 | Créer, modifier ou supprimer une session ; session de rattrapage | Sessions | 3.1 |
 | Répartir les quotas régionaux | Sessions → Quotas | 3.2 |
 | Sélectionner les OEV, ajuster les frais, retirer un OEV, valider la liste définitive | Sessions → Sélection des OEV | 3.3 |
@@ -140,19 +140,40 @@ créée par erreur).
 
 ### Liste d'OEV pour un parrain et appuis
 
-Les appuis des parrains ne se saisissent plus un par un ni par import Excel : ils s'enregistrent
-avec la **liste d'OEV** remise au parrain. Sur sa fiche, cliquez sur **Liste d'OEV pour ce
-parrain**, choisissez l'année, une ou plusieurs natures d'appui, la zone et le **nombre d'OEV** à appuyer (les
-plus urgents), cochez **Enregistrer ces N OEV comme appuis**, puis téléchargez la liste. La marche à suivre détaillée est dans le
-[guide du DP](01-guide-dp.md), § 5 ; le niveau central travaille sur tout le pays.
+Quand un parrain veut appuyer des enfants (kits scolaires, vélos, frais de formation…), la DGFE
+**seule** lui prépare une **liste d'OEV**. Cette liste vaut **appui** : enregistrée au
+téléchargement, elle évite qu'un même enfant soit proposé deux fois pour le même appui, et
+alimente le pilotage. Les appuis ne se saisissent pas un par un ni par import Excel.
 
-Contrairement au DP, vous pouvez inclure les **données d'identité** des enfants (code, nom, date de
-naissance) et du **tuteur**. Cochez-les seulement si une convention avec le parrain le prévoit :
-une confirmation est demandée et l'extraction est tracée dans le journal comme « identité
-complète ».
+1. Sur la fiche du parrain, cliquez sur **Liste d'OEV pour ce parrain** (ou sur l'étape « Liste
+   d'OEV à lui proposer » de la marche à suivre).
+2. Choisissez l'**année scolaire**, une ou plusieurs **natures d'appui** (celles du parrain sont
+   cochées d'office), la **zone** (régions, provinces ; aucune cochée : tout le pays) et le
+   **nombre d'OEV** : 10 au départ, à changer d'un clic (10, 25, 50, 100, **Tous**) ou par
+   saisie. Les OEV **déjà appuyés pour l'une de ces natures cette année** sont exclus. Affinez au
+   besoin avec les **Autres critères** (sexe, statut, vulnérabilité, niveau d'étude, handicap,
+   âge). L'aperçu se met à jour automatiquement ; les enfants sont classés du besoin le plus
+   urgent au moins urgent (score de besoin).
+3. Au besoin, dépliez **Données à extraire**. Par défaut, la liste est anonymisée (initiales,
+   âge, profil). Vous pouvez inclure les **données d'identité** des enfants (code, nom, date de
+   naissance) et du **tuteur** seulement si une convention avec le parrain le prévoit : une
+   confirmation est demandée et l'extraction est tracée dans le journal comme « identité
+   complète ».
+4. Cochez **Enregistrer ces N OEV comme appuis** et, si vous le connaissez, le **montant par
+   OEV** (vide : appui en nature). Avec plusieurs natures, chaque OEV reçoit un appui par nature.
+5. Téléchargez la liste en **Excel** ou en **PDF**.
+
+> Sans la case cochée, la liste est une simple proposition : rien n'est enregistré et les mêmes
+> enfants pourront être proposés à un autre parrain.
 
 L'onglet **Appuis enregistrés** liste les appuis de tout le pays ; le crayon d'une ligne en
 corrige le parrain, la nature, le montant, la période ou les observations.
+
+**Suivi de la remise.** Les DP et les DR vérifient ensuite, chacun dans sa zone, que les enfants
+ont bien reçu l'appui (menu *Suivi des appuis*) : leur constat (**Reçu**, **Reçu en partie**,
+**Non reçu**, avec la date, l'auteur et une observation) s'affiche dans la colonne **Remise à
+l'enfant**. Les cartes du haut comptent les appuis à vérifier, reçus, reçus en partie et non
+reçus ; un clic affiche la liste correspondante. Relancez le parrain pour les appuis **non reçus**.
 
 ## 3. Sessions de parrainage
 
@@ -281,7 +302,7 @@ disponible **par région**.
 
 > Un OEV **sans établissement** sur sa fiche ne peut pas être payé : le bandeau jaune en indique
 > le nombre. Les DR complètent l'établissement des OEV retenus, le RIB ou le chèque trésor dans
-> leurs **Listes validées** (voir le [guide du DR](02-guide-dr.md), § 6). Un RIB déjà enregistré
+> leurs **Listes validées**. Un RIB déjà enregistré
 > se corrige dans *Paramètres → Écoles et centres* (administrateur).
 
 Lorsque les fonds sont parvenus à un établissement :
@@ -320,7 +341,7 @@ confirmez : elle passe en **lecture seule**. Seul un administrateur peut ramener
 ### 3.7 Suivi de fin d'année et pilotage
 
 - **Suivi des parrainés** : résultat de l'année et recommandation de chaque OEV retenu, renseignés
-  par les DP et par vous (voir le [guide du DP](01-guide-dp.md), § 6).
+  par les DP et par vous.
 - **Pilotage** : pour une année scolaire (choisie dans une liste) et, au choix, une session, un
   type d'appui, un sexe, une région : enveloppe, montant engagé et taux de consommation ;
   **couverture** (OEV éligibles, bénéficiaires de l'État, appuyés par un partenaire) ; **profil

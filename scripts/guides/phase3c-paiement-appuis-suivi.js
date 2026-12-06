@@ -1,5 +1,5 @@
-// Phase 3c : réception des fonds (DGFE), liste d'OEV pour un parrain enregistrée comme appuis et suivi de fin
-// d'année (DP), listes validées et consultations (DR).
+// Phase 3c : réception des fonds et liste d'OEV pour un parrain enregistrée comme appuis (DGFE), constat de
+// remise des appuis et suivi de fin d'année (DP), listes validées et consultations (DR).
 const { navigateur, connecter, BASE } = require('./commun');
 const { capturer, confirmer } = require('./capture');
 
@@ -28,13 +28,10 @@ const VP = { viewport: { width: 1280, height: 800 } };
   await page.locator('#exportPaiementModal').waitFor({ state: 'visible' });
   await page.waitForTimeout(400);
   await capturer(page, 'dgfe-26-export-paiement', { zone: '#exportPaiementModal .modal-content' });
-  await context.close();
 
-  // ---------- DP : liste d'OEV pour un parrain, enregistrée comme appuis ----------
+  // ---------- DGFE : liste d'OEV pour un parrain, enregistrée comme appuis (la DGFE seule) ----------
   // (la saisie unitaire et l'import Excel d'appuis ont été retirés : la liste remise au parrain vaut appui)
-  ({ context, page } = await connecter(browser, 'dp', VP));
   await page.goto(BASE + '/admin/parrainage/parrains/1');
-  await capturer(page, 'dp-20-fiche-parrain', { sansDefilement: true, reperes: [{ sel: 'a:has-text("Liste d’OEV pour ce parrain")', n: 1 }] });
   await Promise.all([page.waitForNavigation(), page.click('a:has-text("Liste d’OEV pour ce parrain")')]);
   // Natures proposées par le parrain (cochées d'office) ; la case d'enregistrement n'est active qu'avec une nature
   if (await page.locator('#enregistrer_appuis').isDisabled()) {
@@ -46,14 +43,26 @@ const VP = { viewport: { width: 1280, height: 800 } };
   await page.locator('#enregistrer_appuis').check();
   await page.fill('#montant_appui', '85000');
   // Formulaire entier (de la nature d'appui aux boutons de téléchargement) : plus haut que la fenêtre
-  await capturer(page, 'dp-21-liste-oev-parrain', {
+  await capturer(page, 'dgfe-40-liste-oev-parrain', {
     zone: '#formParrain',
     marge: 8,
     reperes: [{ sel: '#m-natures', n: 1 },{ sel: 'label[for="enregistrer_appuis"]', n: 2 }, { sel: 'button[data-export-excel]', n: 3 }],
   });
   await Promise.all([page.waitForEvent('download'), page.click('button[data-export-excel]')]);
+  await context.close();
+
+  // ---------- DP : suivi des appuis, constat de remise à l'enfant ----------
+  ({ context, page } = await connecter(browser, 'dp', VP));
   await page.goto(BASE + '/admin/parrainage/appuis');
-  await capturer(page, 'dp-23-appuis', { sansDefilement: true });
+  await capturer(page, 'dp-20-suivi-appuis', { sansDefilement: true, reperes: [{ sel: 'section[aria-label="Suivi de la remise des appuis"]', n: 1 }, { sel: 'button[data-bs-target="#modaleConstat"]', n: 2 }] });
+  await page.locator('button[data-bs-target="#modaleConstat"]').first().click();
+  await page.locator('#modaleConstat.show').waitFor({ state: 'visible' });
+  await page.waitForTimeout(400);
+  await page.locator('label[for="constat-partiel"]').click();
+  await page.fill('#constat_observation', 'Kit scolaire remis le 2 octobre ; uniforme pas encore reçu.');
+  await capturer(page, 'dp-21-constat-appui', { zone: '#modaleConstat .modal-content', reperes: [{ sel: 'label[for="constat-partiel"]', n: 1 }, { sel: '#constat_observation', n: 2 }] });
+  await Promise.all([page.waitForNavigation(), page.locator('#modaleConstat button[type=submit]').click()]);
+  await capturer(page, 'dp-23-constat-enregistre', { sansDefilement: true });
 
   // ---------- DP : suivi de fin d'année ----------
   await page.goto(BASE + '/admin/parrainage/suivis');

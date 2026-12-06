@@ -40,7 +40,8 @@ class RolePermissionSeeder extends Seeder
             // Plaintes et avis des usagers : niveau central
             P::VOIR_PLAINTES,
             // Parrainage : sessions et répertoire des parrains gérés par le niveau central, consultés par tous ;
-            // appuis des partenaires enregistrés par le DP (sa province) et le niveau central
+            // appuis des parrains enregistrés par la DGFE (liste d'OEV remise au parrain) ; le DP et le DR en
+            // constatent la remise dans leur zone (Permissions::CONSTATER_APPUIS, sans permission enregistrée)
             P::VOIR_PARRAINAGE,
             P::GERER_SESSIONS_PARRAINAGE,
             P::GERER_PARRAINS,
@@ -95,7 +96,6 @@ class RolePermissionSeeder extends Seeder
                 P::VOIR_OEV,
                 P::CONSTITUER_DOSSIERS,
                 P::VOIR_PARRAINAGE,
-                P::ENREGISTRER_APPUIS,
                 P::SUIVRE_PARRAINAGES,
             ],
         ];

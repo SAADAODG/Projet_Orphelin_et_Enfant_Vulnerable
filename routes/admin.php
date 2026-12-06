@@ -192,19 +192,22 @@ Route::prefix('parrainage')->name('parrainage.')->group(function () {
             Route::get('/engagements/{engagement}/convention', [ParrainController::class, 'convention'])->name('engagements.convention');
         });
     });
-    // Correction des appuis (enregistrés avec la liste d'OEV d'un parrain) : le DP pour sa province, le niveau central pour tout le pays
-    Route::middleware('can:' . Permissions::ENREGISTRER_APPUIS)->group(function () {
+    // Appuis des parrains : la DGFE seule prépare les listes d'OEV des parrains, enregistre et corrige les appuis
+    Route::middleware(['can:' . Permissions::ENREGISTRER_APPUIS, 'can:' . Permissions::GERER_PARRAINS])->group(function () {
         Route::get('/appuis/{appui}/edit', [AppuiPartenaireController::class, 'edit'])->name('appuis.edit');
         Route::put('/appuis/{appui}', [AppuiPartenaireController::class, 'update'])->name('appuis.update');
+        // Parrains > « Liste d'OEV pour un parrain » (anciennement dans Pilotage > Extractions)
+        Route::get('/parrains-liste-oev', [PilotageParrainageController::class, 'extractions'])->name('liste-parrain');
+        Route::get('/parrains-liste-oev/export', [PilotageParrainageController::class, 'listeParrain'])->name('liste-parrain.export');
     });
+    // Suivi des appuis : le DP et le DR constatent, dans leur zone, que l'enfant a bien reçu l'appui du parrain
+    Route::post('/appuis/{appui}/constat', [AppuiPartenaireController::class, 'constat'])
+        ->middleware('can:' . Permissions::CONSTATER_APPUIS)->name('appuis.constat');
     Route::middleware('can:' . Permissions::VOIR_PARRAINAGE)->group(function () {
         Route::get('/appuis', [AppuiPartenaireController::class, 'index'])->name('appuis.index');
         // Pilotage : tableau de bord, dans la zone de l'utilisateur (droits fins contrôlés dans le contrôleur)
         Route::get('/pilotage', [PilotageParrainageController::class, 'tableauDeBord'])->name('pilotage.index');
         Route::get('/pilotage/extractions/paiement', [PilotageParrainageController::class, 'paiement'])->name('pilotage.paiement');
-        // Parrains > « Liste d'OEV pour un parrain » (anciennement dans Pilotage > Extractions)
-        Route::get('/parrains-liste-oev', [PilotageParrainageController::class, 'extractions'])->name('liste-parrain');
-        Route::get('/parrains-liste-oev/export', [PilotageParrainageController::class, 'listeParrain'])->name('liste-parrain.export');
         // Anciennes adresses (favoris) : vers la nouvelle page, filtres conservés
         Route::get('/pilotage/extractions', fn (\Illuminate\Http\Request $request) => redirect()->route('parrainage.liste-parrain', $request->query()));
         Route::get('/suivis', [SuiviParrainageController::class, 'index'])->name('suivis.index');

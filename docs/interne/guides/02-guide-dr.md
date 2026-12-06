@@ -27,7 +27,8 @@ partir de leur soumission.
 | Suivre votre activité | Tableau de bord | 1 |
 | Vérifier un dossier : conforme, non conforme, rejet | Validation des dossiers | 2 et 3 |
 | Traiter un complément demandé par le niveau central | Validation des dossiers | 4 |
-| Consulter les sessions, la sélection et les paiements de votre région | Sessions | 5 |
+| Consulter les paiements des établissements de votre région | Listes validées → Paiement des établissements | 5 |
+| Vérifier que les enfants ont reçu les appuis des parrains et enregistrer votre constat | Suivi des appuis | 5 |
 | Consulter parrains, suivi des parrainés et pilotage de votre région | Parrains, Suivi des parrainés, Pilotage | 5 |
 | Compléter l'établissement des OEV retenus, le RIB ou le chèque trésor | Listes validées | 6 |
 | Demander la désactivation d'un OEV | Liste des OEV → fiche | 7 |
@@ -123,9 +124,14 @@ ouvrez pas la fiche. Vous en voyez ce qui concerne votre région dans les **List
 
 ![Paiements de la région](captures/dr-10-paiements-region.jpg)
 
-- **Parrains** : consultation du répertoire des parrains, de leurs protocoles d'entente et des appuis
-  enregistrés dans votre région ; liste d'OEV pour un parrain depuis sa fiche (voir le
-  [guide du DP](01-guide-dp.md), § 5).
+- **Parrains** : consultation du répertoire des parrains et de leurs protocoles d'entente. Les
+  listes d'OEV remises aux parrains sont préparées par la DGFE, qui enregistre les appuis.
+- **Suivi des appuis** : les appuis des parrains aux OEV de votre région, ceux **à vérifier** en
+  premier, avec des cartes (à vérifier, reçus, reçus en partie, non reçus) qui filtrent la liste.
+  Assurez-vous que chaque enfant a bien reçu son appui : **Constater** sur la ligne, choisissez
+  **Reçu**, **Reçu en partie** ou **Non reçu**, la date du constat et, si l'appui n'a pas été reçu
+  en entier, une observation obligatoire. Les DP de votre région font les mêmes constats ; vous
+  pouvez les compléter ou les corriger (**Modifier**). Chaque constat est tracé dans le journal.
 - **Suivi des parrainés** : résultats de fin d'année et recommandations saisis par les DP de votre
   région ; utile pour relancer une province en retard (« À renseigner »).
 - **Pilotage** : tableau de bord du parrainage de votre région (montant engagé, couverture, profil

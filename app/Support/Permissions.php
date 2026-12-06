@@ -41,6 +41,12 @@ final class Permissions
      */
     public const CONSULTER_SESSIONS = 'consulter sessions parrainage';
 
+    /**
+     * Règle d'accès (Gate) : suivi des appuis des parrains par le DP (sa province) et le DR (sa région), qui
+     * constatent que l'enfant a reçu l'appui. Les appuis eux-mêmes sont enregistrés par la DGFE seule.
+     */
+    public const CONSTATER_APPUIS = 'constater appuis';
+
     // Suivi de fin d'année des parrainés : le DP (sa province) et le niveau central
     public const SUIVRE_PARRAINAGES = 'suivre parrainages';
 

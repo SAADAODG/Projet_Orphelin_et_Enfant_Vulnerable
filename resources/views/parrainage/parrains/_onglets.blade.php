@@ -1,4 +1,6 @@
-{{-- Vues du sous-onglet « Parrains » : répertoire / appuis enregistrés (la liste d'OEV s'ouvre depuis la fiche d'un parrain) --}}
+{{-- Vues du sous-onglet « Parrains » : répertoire / appuis enregistrés (la liste d'OEV s'ouvre depuis la fiche d'un parrain).
+     DR et DP : pas d'onglets, le suivi des appuis a sa propre entrée dans le menu. --}}
+@cannot(App\Support\Permissions::CONSTATER_APPUIS)
 @php
   $ongletParrains = request()->routeIs('parrainage.appuis.*') ? 'appuis' : 'repertoire';
   $ongletsParrains = [
@@ -13,3 +15,4 @@
     </a>
   @endforeach
 </nav>
+@endcannot

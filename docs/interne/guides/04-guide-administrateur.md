@@ -83,9 +83,9 @@ Menu **Gestion role et permission**. Les rôles prévus :
 
 | Rôle | Périmètre | Principales permissions |
 |---|---|---|
-| DP | Sa province | Constituer les dossiers, enregistrer les appuis (liste d'OEV d'un parrain), suivre les parrainés |
-| DR | Sa région | Valider les dossiers (conformité), compléter les listes validées, demander les désactivations |
-| agent DGFE | Tout le pays | Intégrer les OEV, plaintes, parrains, sessions, appuis, suivis |
+| DP | Sa province | Constituer les dossiers, constater la remise des appuis des parrains, suivre les parrainés |
+| DR | Sa région | Valider les dossiers (conformité), compléter les listes validées, constater la remise des appuis, demander les désactivations |
+| agent DGFE | Tout le pays | Intégrer les OEV, plaintes, parrains, sessions, appuis (liste d'OEV d'un parrain), suivis |
 | responsable DGFE | Tout le pays | Comme l'agent DGFE, plus la consultation des utilisateurs |
 | administrateur, superAdmin | Tout le pays | Toutes les permissions |
 

@@ -191,7 +191,7 @@ class DesactivationOevTest extends TestCase
         ];
         // Un appui existant ne peut plus être corrigé pour cet OEV
         $existant = AppuiPartenaire::create($appui + ['nature_appui_id' => NatureAppui::where('code', 'alimentaire')->value('id')]);
-        $this->actingAs($this->dp)->put(route('parrainage.appuis.update', $existant), $appui)->assertSessionHasErrors('oev_id');
+        $this->actingAs($this->central)->put(route('parrainage.appuis.update', $existant), $appui)->assertSessionHasErrors('oev_id');
         $session = new SessionParrainage(['enveloppe' => 1000]);
         $this->assertSame([], $this->app->make(SourceSelection::class)->eligiblesParRegion($session));
 
@@ -203,7 +203,7 @@ class DesactivationOevTest extends TestCase
             ->assertSessionHasNoErrors();
 
         $this->assertNull($this->oev->refresh()->desactivation_etat);
-        $this->actingAs($this->dp)->put(route('parrainage.appuis.update', $existant), $appui)->assertSessionHasNoErrors();
+        $this->actingAs($this->central)->put(route('parrainage.appuis.update', $existant), $appui)->assertSessionHasNoErrors();
         $this->assertSame($appui['nature_appui_id'], $existant->refresh()->nature_appui_id);
     }
 }
