@@ -194,7 +194,14 @@
                     </form>
                   @endif
                   @if ($corrige)
-                    <a class="btn btn-light btn-sm text-nowrap" href="{{ route('parrainage.appuis.edit', $appui) }}" title="Corriger l’appui enregistré (parrain, nature, montant, période) en cas d’erreur de saisie"><i class="bi bi-pencil-square" aria-hidden="true"></i> Corriger l’appui</a>
+                    <button class="btn btn-light btn-sm text-nowrap" type="button" data-bs-toggle="modal" data-bs-target="#modaleCorrection"
+                            title="Corriger l’appui enregistré (parrain, nature, montant, période) en cas d’erreur de saisie"
+                            data-action="{{ route('parrainage.appuis.update', $appui) }}" data-oev-id="{{ $appui->oev_id }}"
+                            data-oev="{{ $appui->oev->reference() }} — {{ $appui->oev->nomComplet() }}" data-parrain="{{ $appui->parrain_id }}"
+                            data-annee="{{ $appui->annee }}" data-nature="{{ $appui->nature_appui_id }}"
+                            data-montant="{{ $appui->montant === null ? '' : Montant::nombre($appui->montant) }}"
+                            data-debut="{{ $appui->date_debut?->toDateString() }}" data-fin="{{ $appui->date_fin?->toDateString() }}"
+                            data-observations="{{ $appui->observations }}"><i class="bi bi-pencil-square" aria-hidden="true"></i> Corriger l’appui</button>
                   @endif
                 </td>
               @endif
@@ -260,7 +267,132 @@
     </div>
   </div>
 @endif
+
+@if ($corrige)
+  {{-- Correction d'un appui (DGFE) : fenêtre commune, remplie par le bouton de la ligne ; rouverte en cas d'erreur ou
+       de doublon à confirmer (un seul appui de même nature par an, sauf confirmation avec motif) --}}
+  @php
+    $actionCorrection = old('action_correction');
+    $doublons = $actionCorrection ? session('doublons', []) : [];
+    $erreursCorrection = $actionCorrection ? $errors : new \Illuminate\Support\ViewErrorBag;
+  @endphp
+  <div class="modal fade" id="modaleCorrection" tabindex="-1" aria-labelledby="titreCorrection" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <form class="modal-content" method="POST" action="{{ $actionCorrection ?? '' }}" data-formulaire-correction>
+        @csrf
+        @method('PUT')
+        <input type="hidden" name="action_correction" value="{{ $actionCorrection }}" data-champ="action">
+        <input type="hidden" name="oev_id" value="{{ old('oev_id') }}" data-champ="oev_id">
+        <div class="modal-header">
+          <div>
+            <h2 class="modal-title h5" id="titreCorrection"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i> Corriger l’appui</h2>
+            <p class="small text-muted mb-0" data-champ="oev">{{ old('oev_libelle') }}</p>
+            <input type="hidden" name="oev_libelle" value="{{ old('oev_libelle') }}" data-champ="oev_libelle">
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+        </div>
+        <div class="modal-body">
+          @if ($doublons)
+            <div class="alert alert-warning" role="alert">
+              <p class="fw-semibold mb-1"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i> Cet OEV a déjà un appui de même nature pour cette année :</p>
+              <ul class="mb-2">@foreach ($doublons as $doublon)<li>{{ $doublon }}</li>@endforeach</ul>
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="corr-confirmer" name="confirmer_doublon" value="1" @checked(old('confirmer_doublon')) required>
+                <label class="form-check-label" for="corr-confirmer">Je confirme l’enregistrement de ce deuxième appui</label>
+              </div>
+              <label class="form-label fw-semibold mt-2" for="corr-motif">Motif <span class="text-danger">*</span></label>
+              <textarea class="form-control" id="corr-motif" name="motif_doublon" rows="2" maxlength="2000" required>{{ old('motif_doublon') }}</textarea>
+            </div>
+          @endif
+          <div class="row g-3">
+            <div class="col-sm-6">
+              <label class="form-label" for="corr-parrain">Parrain <span class="text-danger">*</span></label>
+              <select class="form-select" id="corr-parrain" name="parrain_id" required data-champ="parrain">
+                <option value="">Choisir…</option>
+                @foreach ($parrainsCorrection as $parrain)
+                  <option value="{{ $parrain->id }}" @selected((string) old('parrain_id') === (string) $parrain->id)>{{ $parrain->nom }}@unless ($parrain->actif) (inactif)@endunless</option>
+                @endforeach
+              </select>
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label" for="corr-annee">Année scolaire <span class="text-danger">*</span></label>
+              <input class="form-control" id="corr-annee" name="annee" type="text" maxlength="9" pattern="\d{4}-\d{4}" value="{{ old('annee') }}" placeholder="2026-2027" required data-champ="annee">
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label" for="corr-nature">Nature de l’appui <span class="text-danger">*</span></label>
+              <select class="form-select" id="corr-nature" name="nature_appui_id" required data-champ="nature">
+                <option value="">Choisir…</option>
+                @foreach ($natures as $nature)
+                  <option value="{{ $nature->id }}" @selected((string) old('nature_appui_id') === (string) $nature->id)>{{ $nature->libelle }}</option>
+                @endforeach
+              </select>
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label" for="corr-montant">Montant (FCFA)</label>
+              <input class="form-control" id="corr-montant" name="montant" type="text" inputmode="numeric" value="{{ old('montant') }}" placeholder="Vide pour un appui en nature" data-champ="montant">
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label" for="corr-debut">Date de début</label>
+              <input class="form-control" id="corr-debut" name="date_debut" type="date" value="{{ old('date_debut') }}" data-champ="debut">
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label" for="corr-fin">Date de fin</label>
+              <input class="form-control" id="corr-fin" name="date_fin" type="date" value="{{ old('date_fin') }}" data-champ="fin">
+            </div>
+            <div class="col-12">
+              <label class="form-label" for="corr-observations">Observations</label>
+              <textarea class="form-control" id="corr-observations" name="observations" rows="2" maxlength="2000" data-champ="observations">{{ old('observations') }}</textarea>
+            </div>
+          </div>
+          @if ($erreursCorrection->any())
+            <div class="alert alert-danger small mt-3 mb-0">{{ implode(' ', $erreursCorrection->all()) }}</div>
+          @endif
+          <p class="small text-muted mt-3 mb-0">L’OEV appuyé ne change pas ; un appui ne se supprime pas (signalez une erreur dans les observations).</p>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">Annuler</button>
+          <button class="btn btn-primary" type="submit"><i class="bi bi-check-lg" aria-hidden="true"></i> Enregistrer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+@endif
 @endsection
+
+@if ($corrige)
+@push('scripts')
+<script nonce="{{ $cspNonce }}">
+  document.addEventListener('DOMContentLoaded', function () {
+    var modale = document.getElementById('modaleCorrection');
+    if (!modale) { return; }
+    var formulaire = modale.querySelector('[data-formulaire-correction]');
+    var champ = function (nom) { return formulaire.querySelector('[data-champ="' + nom + '"]'); };
+    // Fenêtre ouverte depuis une ligne : champs remplis avec l'appui de la ligne
+    modale.addEventListener('show.bs.modal', function (e) {
+      var b = e.relatedTarget;
+      if (!b) { return; }
+      formulaire.action = b.dataset.action;
+      champ('action').value = b.dataset.action;
+      champ('oev_id').value = b.dataset.oevId;
+      champ('oev').textContent = b.dataset.oev;
+      champ('oev_libelle').value = b.dataset.oev;
+      champ('parrain').value = b.dataset.parrain;
+      champ('annee').value = b.dataset.annee;
+      champ('nature').value = b.dataset.nature;
+      champ('montant').value = b.dataset.montant || '';
+      champ('debut').value = b.dataset.debut || '';
+      champ('fin').value = b.dataset.fin || '';
+      champ('observations').value = b.dataset.observations || '';
+      // Avertissement de doublon d'une correction précédente : sans objet pour cette ligne
+      var alerte = modale.querySelector('.alert-warning');
+      if (alerte && b.dataset.action !== '{{ $actionCorrection ?? '' }}') { alerte.remove(); }
+    });
+    // Erreur de saisie ou doublon à confirmer : la fenêtre se rouvre avec la saisie
+    if (formulaire.getAttribute('action') && window.bootstrap) { bootstrap.Modal.getOrCreateInstance(modale).show(); }
+  });
+</script>
+@endpush
+@endif
 
 @if ($constate)
 @push('scripts')

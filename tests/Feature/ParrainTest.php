@@ -236,7 +236,7 @@ class ParrainTest extends TestCase
         // L'administrateur peut tout faire : menu « Suivi des appuis » et constat partout
         $admin = User::factory()->create()->assignRole('administrateur');
         $this->actingAs($admin)->get(route('parrainage.appuis.index'))->assertOk()
-            ->assertSee('Suivi des appuis des parrains')->assertSee('modaleConstat')->assertSee(route('parrainage.appuis.edit', $lointain), false);
+            ->assertSee('Suivi des appuis des parrains')->assertSee('modaleConstat')->assertSee('modaleCorrection')->assertSee(route('parrainage.appuis.update', $lointain), false);
         $this->post(route('parrainage.appuis.constat', $lointain), ['constat' => AppuiPartenaire::NON_RECU, 'constate_le' => now()->toDateString(), 'constat_observation' => 'Rien reçu'])
             ->assertSessionHasNoErrors();
         $this->assertSame(AppuiPartenaire::NON_RECU, $lointain->refresh()->constat);
@@ -364,6 +364,17 @@ class ParrainTest extends TestCase
             ->assertOk()->assertDontSee('nouvelAppuiModal')->assertDontSee('Importer (Excel)')->assertSee('ONG Espoir')->assertSee($oev->code);
         $this->actingAs($this->central)->get(route('parrainage.parrains.index'))->assertOk()->assertSee('nouveauParrainModal');
         $this->actingAs($this->central)->get(route('parrainage.appuis.edit', $appui))->assertOk()->assertSee($oev->code);
+        // Correction dans une fenêtre de la liste (plus de page à part) ; rouverte avec la saisie en cas de doublon à confirmer
+        $this->get(route('parrainage.appuis.index'))->assertOk()->assertSee('modaleCorrection')
+            ->assertSee('data-action="' . route('parrainage.appuis.update', $appui) . '"', false)
+            ->assertDontSee('href="' . route('parrainage.appuis.edit', $appui) . '"', false);
+        $this->appui($oev, 'sante');
+        $this->from(route('parrainage.appuis.index'))->put(route('parrainage.appuis.update', $appui), [
+            'action_correction' => route('parrainage.appuis.update', $appui), 'oev_id' => $oev->id, 'parrain_id' => $this->parrain->id,
+            'annee' => '2026-2027', 'nature_appui_id' => $this->nature('sante')->id,
+        ])->assertRedirect(route('parrainage.appuis.index'))->assertSessionHas('doublons');
+        $this->get(route('parrainage.appuis.index'))->assertOk()->assertSee('Je confirme l’enregistrement de ce deuxième appui', false)
+            ->assertSee('action="' . route('parrainage.appuis.update', $appui) . '"', false);
         $this->actingAs($this->dp)->get(route('parrainage.parrains.show', $this->parrain))->assertOk()->assertSee('2026-2027');
     }
 }

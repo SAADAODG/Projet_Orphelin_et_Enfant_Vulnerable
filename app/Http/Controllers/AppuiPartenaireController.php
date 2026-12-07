@@ -120,6 +120,8 @@ class AppuiPartenaireController extends Controller
             'annees' => AppuiPartenaire::distinct()->orderByDesc('annee')->pluck('annee'),
             'natures' => NatureAppui::actives()->get(),
             'parrains' => Parrain::orderBy('nom')->pluck('nom', 'id'),
+            // Fenêtre « Corriger l'appui » (DGFE) : parrains actifs, et les inactifs signalés comme tels
+            'parrainsCorrection' => Parrain::orderBy('nom')->get(['id', 'nom', 'actif']),
             // « Ses appuis » d'un parrain : listes déjà remises, retéléchargeables (DGFE, administrateurs)
             'listesRemises' => $filtres['parrain'] && $request->user()->can(Permissions::ENREGISTRER_APPUIS) && $request->user()->can(Permissions::GERER_PARRAINS)
                 ? ListeParrain::where('parrain_id', $filtres['parrain'])->with('auteur')->latest()->get()
