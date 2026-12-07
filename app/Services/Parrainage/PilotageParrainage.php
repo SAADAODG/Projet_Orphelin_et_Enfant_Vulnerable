@@ -4,6 +4,7 @@ namespace App\Services\Parrainage;
 
 use App\Http\Controllers\SessionParrainageController;
 use App\Models\AppuiPartenaire;
+use App\Models\BeneficiaireSession;
 use App\Models\NatureAppui;
 use App\Models\Oev;
 use App\Models\Parrain;
@@ -17,8 +18,13 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Indicateurs du tableau de bord « Pilotage » : budget, couverture, profil des OEV appuyés,
- * partenaires et résultats scolaires, dans la zone de l'utilisateur.
+ * Indicateurs du tableau de bord « Pilotage », dans la zone de l'utilisateur, en quatre blocs :
+ *  - parrainage de l'État : enveloppe et montant engagé des mêmes sessions (liste définitive arrêtée), montant versé
+ *    aux établissements, reste à verser, OEV payés, à payer, reversés à la clôture ; quotas par région ;
+ *  - appuis des parrains (toujours l'année entière : ils ne dépendent pas des sessions), avec les constats de remise ;
+ *  - couverture : OEV actifs de la zone, appuyés par l'État, par un parrain (appuis non constatés « Non reçu »),
+ *    par les deux ;
+ *  - profil des OEV appuyés et résultats de fin d'année des parrainés de l'État.
  *
  * Les chiffres de l'État (liste définitive, résultats) viennent de SourceSelection :
  * tant que les modules de Nakoulma ne sont pas branchés, ils valent null (« données non disponibles »).
@@ -78,26 +84,30 @@ class PilotageParrainage
         $sessions = $f['session'] ? collect([$f['session']]) : $f['sessions'];
         $base = $this->oevs($f);
         $appuis = $this->appuis($f, $base);
-        $partenaires = (clone $appuis)->distinct()->count('oev_id');
+        // Couverture et profil : les appuis qui ont profité à l'enfant (pas ceux constatés « Non reçu »)
+        $effectifs = (clone $appuis)->effectifs();
+        $partenaires = (clone $effectifs)->distinct()->count('oev_id');
         $eligibles = (clone $base)->count();
 
         $etat = match (true) {
             ! $this->source->disponible() => null,
-            $this->source instanceof SourceSelectionEnBase => $this->etatEnBase($this->source, $sessions, $f, $base, $appuis),
-            default => $this->etatEnMemoire($sessions, $f, $base, $appuis),
+            $this->source instanceof SourceSelectionEnBase => $this->etatEnBase($this->source, $sessions, $f, $base, $effectifs),
+            default => $this->etatEnMemoire($sessions, $f, $base, $effectifs),
         };
         $appuyes = $partenaires + ($etat['nombre_seul'] ?? 0);
 
         return [
-            'budget' => $this->budget($sessions, $etat, $f),
+            'budget' => $this->budget($sessions, $etat, $f) + $this->paiements($sessions, $f, $base, $etat['engage'] ?? null),
             'couverture' => [
+                // OEV actifs de la zone (intégrés, non désactivés), base du taux de couverture
                 'eligibles' => $eligibles,
                 'etat' => $etat['nombre'] ?? null,
                 'partenaires' => $partenaires,
+                'les_deux' => $etat === null ? null : $etat['nombre'] - $etat['nombre_seul'],
                 'appuyes' => $appuyes,
                 'taux' => $eligibles ? round($appuyes / $eligibles * 100, 1) : null,
             ],
-            'profil' => $this->profil($appuis, $etat['profil_seul'] ?? []),
+            'profil' => $this->profil($effectifs, $etat['profil_seul'] ?? []),
             'partenaires' => $this->partenaires($f, $appuis),
             'resultats' => $etat['resultats'] ?? null,
         ];
@@ -121,8 +131,9 @@ class PilotageParrainage
         $parRegion = $definitive()->join('oevs', 'oevs.id', '=', 'd.oev_id')
             ->selectRaw('oevs.region_id, SUM(d.montant_retenu) AS total')->groupBy('oevs.region_id')
             ->pluck('total', 'region_id')->map(fn ($n) => (int) $n);
+        // Résultats de fin d'année des parrainés de l'État (les appuis des parrains n'ont pas de suivi)
         $resultats = DB::query()->fromSub($source->requeteResultatsScolaires($f['annee']), 'r')
-            ->where(fn ($q) => $q->whereIn('r.oev_id', $idsEtat())->orWhereIn('r.oev_id', (clone $appuis)->select('oev_id')))
+            ->whereIn('r.oev_id', $idsEtat())
             ->selectRaw('r.resultat, COUNT(*) AS total')->groupBy('r.resultat')
             ->pluck('total', 'resultat')->map(fn ($n) => (int) $n);
 
@@ -148,14 +159,10 @@ class PilotageParrainage
         // OEV appuyés par l'État sans l'être aussi par un partenaire : disjoints des appuyés par un partenaire
         $etatSeul = $oevEtat->diff($this->parPaquets($oevEtat, fn ($ids) => (clone $appuis)->whereIn('oev_id', $ids)->distinct()->pluck('oev_id')))->values();
 
-        // Résultats de l'année des OEV appuyés : par l'État, ou par un partenaire
-        $resultats = $this->source->resultatsScolaires($f['annee']);
+        // Résultats de fin d'année des parrainés de l'État (les appuis des parrains n'ont pas de suivi)
         $parEtat = $oevEtat->flip();
-        $parPartenaire = $this->parPaquets(
-            $resultats->pluck('oev_id')->reject(fn ($id) => $parEtat->has($id)),
-            fn ($ids) => (clone $appuis)->whereIn('oev_id', $ids)->distinct()->pluck('oev_id'),
-        )->flip();
-        $resultats = $resultats->filter(fn (array $r) => $parEtat->has($r['oev_id']) || $parPartenaire->has($r['oev_id']))
+        $resultats = $this->source->resultatsScolaires($f['annee'])
+            ->filter(fn (array $r) => $parEtat->has($r['oev_id']))
             ->countBy('resultat');
 
         return [
@@ -251,8 +258,10 @@ class PilotageParrainage
 
     private function budget(Collection $sessions, ?array $etat, array $f): array
     {
-        // Enveloppes renseignées des sessions ; null si aucune ne l'est (le reste et le taux ne se calculent pas)
-        $enveloppe = $sessions->contains(fn (SessionParrainage $s) => $s->aUneEnveloppe()) ? (int) $sessions->sum('enveloppe') : null;
+        // Enveloppe des sessions dont la liste définitive est arrêtée : le même périmètre que le montant engagé (les
+        // sessions encore en cours sont comptées à part) ; null si aucune n'en a (reste et taux ne se calculent pas)
+        $arretees = $sessions->reject(fn (SessionParrainage $s) => $s->etat === SessionParrainage::ETAT_EN_COURS);
+        $enveloppe = $arretees->contains(fn (SessionParrainage $s) => $s->aUneEnveloppe()) ? (int) $arretees->sum('enveloppe') : null;
         $engage = $etat['engage'] ?? null;
 
         // Quotas par région : une session choisie dont les quotas sont actifs ; DR / DP : leur région seulement
@@ -270,12 +279,35 @@ class PilotageParrainage
         }
 
         return [
-            'sessions' => $sessions->count(),
+            'sessions' => $arretees->count(),
+            'sessions_en_cours' => $sessions->count() - $arretees->count(),
             'enveloppe' => $enveloppe,
             'engage' => $engage,
             'reste' => $engage === null || $enveloppe === null ? null : $enveloppe - $engage,
             'taux' => $engage === null || ! $enveloppe ? null : round($engage / $enveloppe * 100, 1),
             'quotas' => $quotas,
+        ];
+    }
+
+    /**
+     * Paiement des établissements (sessions dont la liste est arrêtée, zone, type d'appui, sexe) : montant versé (fonds
+     * reçus par l'établissement), reste à verser, OEV payés, à payer, et reversés à la clôture (non payés).
+     */
+    private function paiements(Collection $sessions, array $f, Builder $base, ?int $engage): array
+    {
+        $types = self::naturesDuType($f['type_appui']);
+        $lignes = fn () => BeneficiaireSession::whereIn('session_parrainage_id', $sessions->pluck('id'))
+            ->whereHas('session', fn ($q) => $q->where('etat', '!=', SessionParrainage::ETAT_EN_COURS))
+            ->whereExists($this->dansLaZoneSql($base, 'beneficiaires_session.oev_id'))
+            ->when($types, fn ($q) => $q->whereIn('type_appui', $types));
+        $verse = (int) $lignes()->retenus()->payes()->sum('montant_retenu');
+
+        return [
+            'verse' => $verse,
+            'reste_a_verser' => $engage === null ? null : max(0, $engage - $verse),
+            'oev_payes' => $lignes()->retenus()->payes()->count(),
+            'oev_a_payer' => $lignes()->retenus()->nonPayes()->count(),
+            'oev_reverses' => $lignes()->where('statut', BeneficiaireSession::REPORTE)->count(),
         ];
     }
 
@@ -368,7 +400,14 @@ class PilotageParrainage
         $parNature = $parAgregat('nature_appui_id');
         $natures = NatureAppui::whereIn('id', $parNature->pluck('cle'))->pluck('libelle', 'id');
 
+        // Constats de remise des DP et DR : reçus, reçus en partie, non reçus, à vérifier
+        $parConstat = (clone $appuis)->toBase()->selectRaw('constat, count(*) as total')->groupBy('constat')->pluck('total', 'constat');
+        $constats = collect(AppuiPartenaire::CONSTATS)->map(fn ($libelle, $code) => (int) ($parConstat[$code] ?? 0))->all();
+        $constats['a_verifier'] = (int) $parConstat->sum() - array_sum($constats);
+
         return [
+            'appuis' => (int) $parConstat->sum(),
+            'constats' => $constats,
             // Dans une région : parrains actifs qui y ont appuyé des OEV (la zone d'intervention se choisit à l'extraction)
             'actifs' => Parrain::actifs()->when($region, fn ($q) => $q->whereIn('id', (clone $appuis)->select('parrain_id')))->count(),
             'montant' => (int) (clone $appuis)->sum('montant'),

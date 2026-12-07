@@ -157,9 +157,11 @@ class PilotageEquivalenceTest extends TestCase
                 foreach (array_merge([''], array_keys(SessionParrainage::TYPES_APPUI)) as $type) {
                     foreach (['', 'F', 'M'] as $sexe) {
                         $f = $nouveau->filtres(Request::create('/', 'GET', ['annee' => '2026-2027', 'session_id' => $sessionId, 'type_appui' => $type, 'sexe' => $sexe]), $utilisateur);
+                        // Indicateurs communs aux deux calculs (les nouveaux — paiement, constats… — sont testés à part)
+                        $reference = $this->normaliser($ancien->indicateurs($f));
                         $this->assertEquals(
-                            $this->normaliser($ancien->indicateurs($f)),
-                            $this->normaliser($nouveau->indicateurs($f)),
+                            $reference,
+                            $this->restreindre($this->normaliser($nouveau->indicateurs($f)), $reference),
                             "Écart pour {$niveau}, session « {$sessionId} », type « {$type} », sexe « {$sexe} »",
                         );
                         $combinaisons++;
@@ -191,6 +193,17 @@ class PilotageEquivalenceTest extends TestCase
         $this->assertGreaterThan(0, $i['couverture']['partenaires']);
         $this->assertCount(5, $i['profil']['age']->filter(fn ($l) => $l['total'] > 0));
         $this->assertGreaterThan(0, collect($i['resultats'])->sum('total'));
+    }
+
+    /** $valeur réduite aux clés présentes dans $reference (tableaux associatifs, à toute profondeur). */
+    private function restreindre(mixed $valeur, mixed $reference): mixed
+    {
+        if (! is_array($valeur) || ! is_array($reference) || array_is_list($reference)) {
+            return $valeur;
+        }
+        $commun = array_intersect_key($valeur, $reference);
+
+        return array_map(fn ($cle) => $this->restreindre($commun[$cle], $reference[$cle]), array_combine(array_keys($commun), array_keys($commun)));
     }
 
     /** Collections converties en tableaux : seules les valeurs comptent. */

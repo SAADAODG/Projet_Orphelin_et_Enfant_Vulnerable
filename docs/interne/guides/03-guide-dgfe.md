@@ -363,10 +363,15 @@ redeviennent alors retenus, sauf ceux retenus entre-temps par une autre session 
 - **Suivi des parrainés** : résultat de l'année et recommandation de chaque OEV retenu, renseignés
   par les DP et par vous.
 - **Pilotage** : pour une année scolaire (choisie dans une liste) et, au choix, une session, un
-  type d'appui, un sexe, une région : enveloppe, montant engagé et taux de consommation ;
-  **couverture** (OEV éligibles, bénéficiaires de l'État, appuyés par un partenaire) ; **profil
-  des OEV appuyés** (âge, cycle ou filière, principales vulnérabilités) ; partenaires et natures
-  d'appui ; **résultats** (réussite, redoublement, abandon).
+  type d'appui, un sexe, une région. La définition de chaque chiffre s'affiche au survol.
+  - **Parrainage de l'État** : enveloppe et montant engagé des mêmes sessions (liste définitive
+    arrêtée ; les sessions en cours sont signalées à part), taux de consommation, **versé aux
+    établissements**, reste à verser, OEV payés, à payer et reversés ; quotas par région.
+  - **Appuis des parrains** de l'année (ils ne dépendent pas des sessions) : nombre, montant,
+    **remise à l'enfant** (reçus, en partie, non reçus, à vérifier), par parrain et par nature.
+  - **Couverture** : part des **OEV actifs** de la zone appuyés par l'État, par un parrain (hors
+    appuis non reçus), par les deux.
+  - **Résultats** des parrainés de l'État (suivis de fin d'année) et **profil des OEV appuyés**.
 - Les extractions ont quitté le Pilotage : la **liste de paiement** se télécharge depuis l'onglet
   *Paiement* de la session (§ 3.5), la **liste d'OEV pour un parrain** depuis sa fiche (§ 2).
   Elles sont tracées dans le journal d'audit.

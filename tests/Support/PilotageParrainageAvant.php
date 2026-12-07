@@ -94,7 +94,8 @@ class PilotageParrainageAvant
             ],
             'profil' => $this->profil($appuyes),
             'partenaires' => $this->partenaires($f, $appuis),
-            'resultats' => $this->resultats($f['annee'], $oevEtat->merge($oevPartenaires)->unique()),
+            // Résultats des parrainés de l'État seulement (les appuis des parrains n'ont pas de suivi)
+            'resultats' => $this->resultats($f['annee'], $oevEtat),
         ];
     }
 
