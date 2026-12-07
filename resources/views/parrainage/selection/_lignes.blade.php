@@ -26,7 +26,7 @@
             @include('parrainage._oev', ['oev' => $oev, 'detail' => $detail])
             @if ($ligne->derogation)<span class="badge rounded-pill text-bg-info mt-1" title="{{ $ligne->derogation }}"><i class="bi bi-unlock me-1" aria-hidden="true"></i>Par dérogation : {{ \Illuminate\Support\Str::limit($ligne->derogation, 60) }}</span>@endif
           </td>
-          <td class="small">{{ $oev->province?->nom }} <span class="text-muted">· {{ $ligne->region?->nom }}</span></td>
+          <td class="small text-nowrap">{{ $oev->localitePour(auth()->user()) }}</td>
           <td>
             @if ($modifiable)
               <form class="d-flex gap-1" method="POST" action="{{ route('parrainage.sessions.selection.modifier', [$session, $ligne]) }}">

@@ -39,6 +39,25 @@ trait Circuit
         return $this->code ?: (string) $this->numero_dossier;
     }
 
+    /**
+     * Localité d'une liste, selon le niveau de l'utilisateur (ce qui distingue l'OEV dans sa zone) :
+     * niveau central « Province (Région) », DR « Commune (Province) », DP « Village ou quartier (Commune) »
+     * (la commune seule s'il n'y a ni village ni quartier). Relations utiles : region, province, commune, village.
+     */
+    public function localitePour(User $utilisateur): string
+    {
+        [$lieu, $dans] = match ($utilisateur->niveau()) {
+            User::NIVEAU_PROVINCE => [$this->village?->nom ?: $this->quartier, $this->commune?->nom],
+            User::NIVEAU_REGION => [$this->commune?->nom, $this->province?->nom],
+            default => [$this->province?->nom, $this->region?->nom],
+        };
+
+        return match (true) {
+            $lieu && $dans => "{$lieu} ({$dans})",
+            default => $lieu ?: ($dans ?: '—'),
+        };
+    }
+
     public function estIntegre(): bool
     {
         return $this->statut_dossier === self::ETAT_INTEGRE;

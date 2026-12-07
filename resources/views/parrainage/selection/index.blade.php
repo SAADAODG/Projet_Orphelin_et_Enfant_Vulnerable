@@ -25,6 +25,12 @@
   .sel-table td.sel-wrap { min-width: 12rem; }
   .sel-table tbody tr[data-case] { cursor: pointer; }
   .sel-table tr.sel-ineligible > td { background: var(--admin-surface-soft); }
+  /* Listes de la sélection resserrées : une ligne par OEV (nom et code côte à côte, petit avatar), détails au survol */
+  .session-lisible .sel-table.oev-liste { border-spacing: 0 .25rem; }
+  .session-lisible .sel-table.oev-liste tbody td { padding: .3rem .55rem; }
+  .sel-table .oev-avatar { width: 1.9rem; height: 1.9rem; font-size: .7rem; border-radius: 8px; }
+  .sel-table .oev-nom.d-block { display: inline !important; margin-right: .35rem; }
+  .sel-table .d-flex.gap-3 { gap: .6rem !important; }
   .sel-cout { border: 1px solid var(--admin-border); border-radius: 14px; padding: 1rem; background: var(--admin-surface); }
   .sel-cout table td, .sel-cout table th { white-space: nowrap; }
   .sel-coche { position: sticky; bottom: 0; z-index: 5; border: 1px solid var(--admin-border); border-radius: 12px; background: var(--admin-surface); box-shadow: 0 -4px 16px rgba(0, 0, 0, .06); padding: .6rem 1rem; }
@@ -384,9 +390,33 @@
                     $motif = $motifs[$oev->id] ?? null;
                     // Non éligible parce qu'il n'est pas concerné par l'appui (âge, scolarité) : retenable par dérogation
                     $derogeable = $motif && isset($derogeables[$oev->id]);
+                    $dernierSuivi = $suivis[$oev->id] ?? null;
+                    // Ligne réduite à l'essentiel : les détails s'affichent au survol (title) et par de petites icônes
+                    $scolarite = match (true) {
+                        $oev->situation_scolaire === 'scolarise' => Oev::toutesLesClasses()[$oev->classe] ?? 'Scolarisé',
+                        $oev->formation_professionnelle && $oev->formation_etat === 'en_cours' => 'Formation' . ($oev->formation_filiere ? ' · ' . $oev->formation_filiere : ''),
+                        SelectionParrainage::situationDe($oev) === SelectionParrainage::A_SCOLARISER => 'À inscrire',
+                        default => Oev::SITUATIONS_SCOLAIRES[$oev->situation_scolaire] ?? 'Non scolarisé',
+                    };
+                    $detailScolarite = implode(' · ', array_filter([
+                        $oev->type_etablissement ? (Oev::TYPES_ETABLISSEMENT[$oev->type_etablissement] ?? null) : null,
+                        $oev->souhait_avenir ? 'Souhaite : ' . mb_strtolower(Oev::SOUHAITS_AVENIR[$oev->souhait_avenir] ?? '') . ($oev->souhait_avenir_precision ? ' (' . $oev->souhait_avenir_precision . ')' : '') : null,
+                    ]));
+                    $noteMontant = match (true) {
+                        $frais === null => ($estime ? 'Montant estimatif non saisi' : 'Frais non renseignés') . ' : plafond retenu',
+                        $estime => 'Montant estimatif',
+                        $session->plafond_beneficiaire !== null && $frais > $session->plafond_beneficiaire => 'Frais ' . Montant::fcfa($frais) . ', plafonnés',
+                        default => $type === SessionParrainage::TYPE_FORMATION ? 'Frais de formation' : 'Frais de scolarité',
+                    };
+                    $infobulle = implode("\n", array_filter([
+                        implode(' · ', array_filter([$oev->libelle('statut', Oev::STATUTS), implode(', ', $oev->libelles('vulnerabilites', Oev::vulnerabilites()))])),
+                        $motif ? 'Non éligible : ' . $motif . ($derogeable ? ' (peut être retenu par dérogation, motif demandé)' : '') : null,
+                        $dejaVerse && ! $motif ? 'Complément : ' . Montant::fcfa($dejaVerse) . ' déjà versés par une session précédente' : null,
+                        $dernierSuivi ? 'Déjà parrainé : ' . $dernierSuivi->resume() : null,
+                    ]));
                   @endphp
                   {{-- Éligible (ou dérogeable) : un clic sur la ligne coche ou décoche l'OEV (le nom ouvre sa fiche dans un nouvel onglet) --}}
-                  <tr class="{{ $motif ? 'sel-ineligible' : '' }}" @if ($modifiable && (! $motif || $derogeable)) data-case @endif>
+                  <tr class="{{ $motif ? 'sel-ineligible' : '' }}" @if ($modifiable && (! $motif || $derogeable)) data-case @endif title="{{ $infobulle }}">
                     @if ($modifiable)
                       <td>
                         @if ($derogeable)
@@ -400,52 +430,31 @@
                       </td>
                     @endif
                     <td class="sel-wrap">
-                      @include('parrainage._oev', ['oev' => $oev, 'detail' => '· ' . $oev->age() . ' ans', 'nouvelOnglet' => true])
-                      {{-- Statut et vulnérabilités sous le nom (anciennes colonnes) --}}
                       @php
-                        $profil = array_filter([$oev->libelle('statut', Oev::STATUTS), implode(', ', $oev->libelles('vulnerabilites', Oev::vulnerabilites()))]);
+                        $indices = array_filter([
+                            $motif ? ['bi-slash-circle text-secondary', 'Non éligible : ' . $motif] : null,
+                            $derogeable ? ['bi-unlock text-primary', 'Peut être retenu par dérogation (motif demandé)'] : null,
+                            $dejaVerse && ! $motif ? ['bi-plus-circle text-warning', 'Complément : ' . Montant::fcfa($dejaVerse) . ' déjà versés'] : null,
+                            $dernierSuivi ? ['bi-journal-check text-' . $dernierSuivi->couleur(), 'Déjà parrainé : ' . $dernierSuivi->resume()] : null,
+                        ]);
+                        $detailOev = '· ' . $oev->age() . ' ans';
                       @endphp
-                      <span class="d-block small text-muted fw-normal mt-1">{{ implode(' · ', $profil) }}</span>
-                      @if ($motif)<span class="badge rounded-pill text-bg-secondary mt-1"><i class="bi bi-slash-circle me-1" aria-hidden="true"></i>Non éligible : {{ $motif }}</span>@endif
-                      @if ($derogeable)<span class="d-block small text-primary mt-1"><i class="bi bi-unlock me-1" aria-hidden="true"></i>Peut être retenu par dérogation (motif demandé)</span>@endif
-                      @if ($dejaVerse && ! $motif)<span class="badge rounded-pill text-bg-warning mt-1" title="Frais supérieurs au plafond d’une session précédente de l’année"><i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Complément : {{ Montant::fcfa($dejaVerse) }} déjà versés</span>@endif
-                      @if ($dernierSuivi = $suivis[$oev->id] ?? null)
-                        <span class="d-block small mt-1 text-{{ $dernierSuivi->couleur() }}" title="{{ $dernierSuivi->observation }}">
-                          <i class="bi bi-journal-check" aria-hidden="true"></i> Déjà parrainé : {{ $dernierSuivi->resume() }}
-                        </span>
-                      @endif
+                      <div class="d-flex align-items-center gap-2">
+                        @include('parrainage._oev', ['oev' => $oev, 'detail' => $detailOev, 'nouvelOnglet' => true])
+                        @foreach ($indices as [$icone, $texte])
+                          <i class="bi {{ $icone }}" title="{{ $texte }}" aria-label="{{ $texte }}" role="img"></i>
+                        @endforeach
+                      </div>
                     </td>
-                    <td class="small">{{ $oev->commune?->nom }} <span class="text-muted">· {{ $oev->province?->nom }}</span></td>
-                    <td class="small">
-                      @if ($oev->situation_scolaire === 'scolarise')
-                        {{ Oev::toutesLesClasses()[$oev->classe] ?? 'Scolarisé' }}
-                        @if ($oev->type_etablissement)<span class="d-block text-muted">{{ Oev::TYPES_ETABLISSEMENT[$oev->type_etablissement] ?? '' }}</span>@endif
-                      @elseif ($oev->formation_professionnelle && $oev->formation_etat === 'en_cours')
-                        Formation{{ $oev->formation_filiere ? ' · ' . $oev->formation_filiere : '' }}
-                      @else
-                        <span class="text-muted">{{ Oev::SITUATIONS_SCOLAIRES[$oev->situation_scolaire] ?? 'Non scolarisé' }}</span>
-                        @if (SelectionParrainage::situationDe($oev) === SelectionParrainage::A_SCOLARISER)<span class="d-block text-muted">à inscrire</span>@endif
-                        @if ($oev->souhait_avenir)
-                          <span class="d-block {{ in_array($oev->souhait_avenir, ['ecole', 'formation'], true) ? 'text-primary' : 'text-muted' }}">
-                            <i class="bi bi-signpost" aria-hidden="true"></i> Souhaite : {{ mb_strtolower(Oev::SOUHAITS_AVENIR[$oev->souhait_avenir]) }}{{ $oev->souhait_avenir_precision ? ' (' . $oev->souhait_avenir_precision . ')' : '' }}
-                          </span>
-                        @endif
-                      @endif
+                    <td class="small text-nowrap">{{ $oev->localitePour(auth()->user()) }}</td>
+                    <td class="small text-nowrap" @if ($detailScolarite) title="{{ $detailScolarite }}" @endif>
+                      <span class="{{ $oev->situation_scolaire === 'scolarise' || str_starts_with($scolarite, 'Formation') ? '' : 'text-muted' }}">{{ $scolarite }}</span>
                     </td>
-                    <td class="text-end small">
+                    <td class="text-end small text-nowrap" @unless ($motif && ! $derogeable) title="{{ $noteMontant }}" @endunless>
                       @if ($motif && ! $derogeable)
                         <span class="text-muted">—</span>
                       @else
-                        {{ Montant::fcfa($montantPrevu) }}
-                        @if ($frais === null)
-                          <span class="d-block text-muted">{{ $estime ? 'montant estimatif non saisi' : 'frais non renseignés' }} : plafond</span>
-                        @elseif ($estime)
-                          <span class="d-block text-muted">montant estimatif</span>
-                        @elseif ($session->plafond_beneficiaire !== null && $frais > $session->plafond_beneficiaire)
-                          <span class="d-block text-muted">frais {{ Montant::fcfa($frais) }}, plafonnés</span>
-                        @else
-                          <span class="d-block text-muted">{{ $type === SessionParrainage::TYPE_FORMATION ? 'frais de formation' : 'frais de scolarité' }}</span>
-                        @endif
+                        {{ Montant::fcfa($montantPrevu) }}@if ($frais === null || $estime)<span class="text-muted" aria-hidden="true"> *</span>@endif
                       @endif
                     </td>
                   </tr>

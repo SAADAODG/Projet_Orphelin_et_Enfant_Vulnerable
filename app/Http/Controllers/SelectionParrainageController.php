@@ -65,7 +65,7 @@ class SelectionParrainageController extends Controller
             ->keyBy('statut');
         $nbRetenus = (int) ($totaux[BeneficiaireSession::RETENU]->nombre ?? 0);
         $retenus = $onglet === 'liste'
-            ? $lignes()->retenus()->with(['oev.region', 'oev.province', 'oev.commune', 'region'])
+            ? $lignes()->retenus()->with(['oev.region', 'oev.province', 'oev.commune', 'oev.village', 'region'])
                 ->orderByDesc('score')->orderBy('id')
                 ->paginate(self::PAR_PAGE, ['*'], 'page_retenus')->withQueryString()
             : null;
@@ -74,7 +74,7 @@ class SelectionParrainageController extends Controller
         $eligibles = $onglet === 'eligibles'
             ? $this->selection->candidats($session, array_merge($filtres, ['eligibilite' => $filtres['eligibilite'] ?? 'oui']))
                 ->where(fn ($q) => $perimetre->appliquer($q))
-                ->with(['region', 'province', 'commune'])
+                ->with(['region', 'province', 'commune', 'village'])
                 ->paginate(self::PAR_PAGE)
                 ->withQueryString()
             : null;
