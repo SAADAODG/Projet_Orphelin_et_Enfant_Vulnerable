@@ -391,3 +391,35 @@ a.frise-etape:hover { color: var(--admin-primary); }
 @media (max-width: 767.98px) {
   .frise-etape { font-size: .75rem; }
 }
+
+/* Fiche du dossier enfant resserrée : moins de marges, informations en tuiles plus petites, pièces en liste */
+.oev-fiche .oev-carte { padding: .9rem 1.1rem; }
+.oev-fiche .oev-carte-titre { margin-bottom: .6rem; font-size: .95rem; }
+.oev-fiche .oev-carte-titre i { width: 1.8rem; height: 1.8rem; border-radius: 8px; }
+.oev-fiche .oev-infos { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .4rem; }
+.oev-fiche .oev-infos--large { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.oev-fiche .oev-info { padding: .4rem .65rem; border-radius: 9px; }
+.oev-fiche .oev-info-label { font-size: .66rem; margin-bottom: 0; }
+.oev-fiche .oev-annees { gap: .6rem; }
+.oev-fiche .oev-annee { padding: .65rem .8rem; }
+.oev-fiche .oev-annee h3 { margin-bottom: .4rem; }
+.oev-fiche .oev-annee dl { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .35rem .75rem; }
+.oev-fiche .oev-etape { padding-bottom: .6rem; }
+.oev-fiche .row.g-3 { --bs-gutter-y: .75rem; --bs-gutter-x: .75rem; }
+.oev-fiche .d-flex.flex-column.gap-3 { gap: .75rem !important; }
+.oev-pieces { list-style: none; padding: 0; margin: 0; display: grid; gap: .35rem; }
+@media (min-width: 1200px) { .oev-pieces { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: .75rem; } }
+.oev-pieces li {
+  display: flex; align-items: center; gap: .65rem; padding: .4rem .6rem; border-radius: 10px;
+  border: 1px solid var(--admin-border); background: var(--admin-surface);
+}
+.oev-pieces li.is-manquant { border-style: dashed; background: var(--admin-surface-soft); }
+.oev-pieces .oev-doc-icone { width: 2rem; height: 2rem; border-radius: 8px; font-size: 1rem; flex-shrink: 0; }
+.oev-pieces li.is-manquant .oev-doc-icone { color: var(--admin-muted); background: var(--admin-border); }
+.oev-pieces-nom { flex: 1; min-width: 0; font-weight: 700; font-size: .9rem; }
+.oev-pieces .oev-doc-fichier { word-break: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+/* Cartes à leur hauteur (pas étirées sur la colonne voisine) ; tableaux resserrés */
+.oev-fiche .oev-carte { height: auto; }
+.oev-fiche .d-flex.flex-column.h-100 { height: auto !important; }
+.oev-fiche .table > :not(caption) > * > * { padding: .4rem .5rem; }
+.oev-pieces-actions { display: flex; gap: .35rem; flex-shrink: 0; }

@@ -119,12 +119,11 @@
 @endphp
 
 @section('content')
-<div class="container-fluid px-3 px-lg-4 py-4">
-  <nav aria-label="Fil d’Ariane" class="mb-3">
-    <ol class="breadcrumb mb-0 small">
-      <li class="breadcrumb-item"><a class="text-decoration-none" href="{{ route($retour['route']) }}"><i class="bi {{ $retour['icone'] }} me-1" aria-hidden="true"></i>{{ $retour['label'] }}</a></li>
-      <li class="breadcrumb-item active" aria-current="page">{{ $oev->reference() }}</li>
-    </ol>
+<div class="container-fluid px-3 px-lg-4 py-4 oev-fiche">
+  {{-- Retour à la page d'origine (liste, extraction, sélection…), à défaut à la liste de l'étape du dossier --}}
+  <nav aria-label="Retour" class="mb-3 d-flex align-items-center gap-2">
+    @include('partials.retour', ['defaut' => route($retour['route']), 'libelle' => $retour['label']])
+    <span class="small text-muted">{{ $oev->reference() }}</span>
   </nav>
 
 
@@ -316,13 +315,29 @@
   <div class="row g-3 mt-1">
     <div class="col-12 col-xl-8">
       <div class="d-flex flex-column gap-3 h-100">
-        {{-- Enfant --}}
+        {{-- Enfant, parents et localité : une seule carte (fiche resserrée) --}}
+        @php
+          $parentTexte = function (string $parent, string $champVivant) use ($oev, $ouiNon) {
+              $nom = trim($oev->{"{$parent}_nom"} . ' ' . $oev->{"{$parent}_prenoms"});
+              // En vie, décédé(e) (avec la date du décès), ou on ne sait pas
+              $vivant = match ($oev->{$champVivant}) {
+                  'oui' => 'en vie',
+                  'non' => ($parent === 'mere' ? 'décédée' : 'décédé')
+                      . ($oev->{"{$parent}_date_deces"} ? ' le ' . $oev->{"{$parent}_date_deces"}->format('d/m/Y') : '')
+                      . ($oev->{"{$parent}_deces_confirme"} ? ' (confirmé)' : ''),
+                  null => null,
+                  default => mb_strtolower($oev->libelle($champVivant, Oev::PARENT_VIVANT)),
+              };
+
+              return implode(' · ', array_filter([$nom ?: null, $vivant])) ?: null;
+          };
+          $localite = implode(' › ', array_filter([$oev->region?->nom, $oev->province?->nom, $oev->commune?->nom, $oev->village?->nom, $oev->quartier]));
+        @endphp
         <section class="oev-carte">
-          <h2 class="oev-carte-titre"><i class="bi bi-person" aria-hidden="true"></i> Identité de l’enfant</h2>
+          <h2 class="oev-carte-titre"><i class="bi bi-person" aria-hidden="true"></i> Identité, parents et localité</h2>
           <div class="oev-infos">
             {!! $info('Nom', $oev->nom) !!}
             {!! $info('Prénom(s)', $oev->prenom) !!}
-            {!! $info('Sexe', $oev->libelle('sexe', Oev::SEXES)) !!}
             {!! $info('Date de naissance', $oev->date_naissance->format('d/m/Y') . ' (' . $oev->age() . ' ans)' . ($oev->date_naissance_estimee ? ' — estimée' : '')) !!}
             {!! $infoSi('Lieu de naissance', $oev->lieuDeNaissance()) !!}
             {!! $infoSi('Nationalité', $oev->nationalite) !!}
@@ -330,36 +345,11 @@
             {!! $infoSi('Groupe de population', $oev->groupe_population ? $oev->libelle('groupe_population', Oev::groupesPopulation()) : null) !!}
             {!! $info('Statut OEV', $oev->libelle('statut', Oev::STATUTS)) !!}
           </div>
-        </section>
-
-        {{-- Parents --}}
-        <section class="oev-carte">
-          <h2 class="oev-carte-titre"><i class="bi bi-diagram-3" aria-hidden="true"></i> Parents</h2>
-          <div class="row g-3">
-            @foreach (['mere' => ['Mère', 'mere_vivante'], 'pere' => ['Père', 'pere_vivant']] as $parent => [$titreParent, $champVivant])
-              <div class="col-md-6">
-                <div class="oev-annee h-100">
-                  <h3>{{ $titreParent }}</h3>
-                  <dl>
-                    <div><dt>Nom et prénoms</dt><dd>{{ trim($oev->{"{$parent}_nom"} . ' ' . $oev->{"{$parent}_prenoms"}) ?: '—' }}</dd></div>
-                    <div>
-                      <dt>En vie ?</dt>
-                      <dd>
-                        @if ($oev->{$champVivant})
-                          <span class="badge rounded-pill text-bg-{{ ['oui' => 'success', 'non' => 'dark', 'ne_sait_pas' => 'secondary'][$oev->{$champVivant}] ?? 'secondary' }}">{{ $oev->libelle($champVivant, Oev::PARENT_VIVANT) }}</span>
-                        @else
-                          —
-                        @endif
-                      </dd>
-                    </div>
-                    @if ($oev->{$champVivant} === 'non')
-                      <div><dt>Date du décès</dt><dd>{{ $oev->{"{$parent}_date_deces"}?->format('d/m/Y') ?? '—' }}</dd></div>
-                      <div><dt>Décès confirmé</dt><dd>{{ $ouiNon($oev->{"{$parent}_deces_confirme"}) ?? '—' }}</dd></div>
-                    @endif
-                  </dl>
-                </div>
-              </div>
-            @endforeach
+          <div class="oev-infos oev-infos--large mt-2">
+            {!! $info('Mère', $parentTexte('mere', 'mere_vivante')) !!}
+            {!! $info('Père', $parentTexte('pere', 'pere_vivant')) !!}
+            {!! $info('Localité', $localite) !!}
+            {!! $infoSi('Provenance', $oev->lieuDeProvenance()) !!}
           </div>
         </section>
 
@@ -511,22 +501,6 @@
           @endif
         </section>
 
-        {{-- Localité --}}
-        <section class="oev-carte">
-          <h2 class="oev-carte-titre"><i class="bi bi-geo-alt" aria-hidden="true"></i> Localité</h2>
-          <ul class="oev-lieu">
-            @foreach (array_filter(['Région' => $oev->region?->nom, 'Province' => $oev->province?->nom, 'Commune' => $oev->commune?->nom, 'Village / ville' => $oev->village?->nom, 'Quartier' => $oev->quartier]) as $niveau => $lieu)
-              <li>
-                <span class="oev-lieu-point" aria-hidden="true"></span>
-                <div><small class="text-muted d-block">{{ $niveau }}</small><strong>{{ $lieu ?? '—' }}</strong></div>
-              </li>
-            @endforeach
-          </ul>
-          @if ($oev->lieuDeProvenance())
-            <div class="small mt-2"><span class="text-muted">Provenance :</span> <strong>{{ $oev->lieuDeProvenance() }}</strong></div>
-          @endif
-        </section>
-
         {{-- Parrainages de l'État et leur suivi de fin d'année --}}
         @if ($parrainages->isNotEmpty())
           <section class="oev-carte">
@@ -634,42 +608,44 @@
           @endif
         </div>
 
-        <div class="oev-docs">
+        {{-- Une ligne par pièce : nom, état, fichier, actions --}}
+        <ul class="oev-pieces">
           @foreach ($piecesAffichees as $type => $libelle)
             @php
               $document = $documents->get($type);
+              $facultative = ! isset($piecesRequises[$type]);
             @endphp
-            @php($facultative = ! isset($piecesRequises[$type]))
-            <article class="oev-doc {{ $document ? 'is-fourni' : 'is-manquant' }}">
-              <div class="oev-doc-entete">
-                <span class="oev-doc-icone"><i class="bi {{ $iconesPieces[$type] }}" aria-hidden="true"></i></span>
-                <span class="badge rounded-pill text-bg-{{ $document ? 'success' : ($facultative ? 'light border text-muted' : 'secondary') }}">
-                  <i class="bi {{ $document ? 'bi-check-lg' : 'bi-dash' }}" aria-hidden="true"></i> {{ $document ? 'Fournie' : ($facultative ? 'Facultative' : 'Manquante') }}
+            <li class="{{ $document ? 'is-fourni' : 'is-manquant' }}">
+              <span class="oev-doc-icone"><i class="bi {{ $iconesPieces[$type] }}" aria-hidden="true"></i></span>
+              <span class="oev-pieces-nom">
+                {{ $libelle }}
+                <span class="oev-doc-fichier d-block">
+                  @if ($document)
+                    {{ $document->nom_original }} · {{ number_format($document->taille / 1024, 0, ',', ' ') }} Ko · ajoutée le {{ $document->created_at->format('d/m/Y') }}
+                  @else
+                    Pièce non encore fournie.
+                  @endif
                 </span>
-              </div>
-              <div class="oev-doc-nom">{{ $libelle }}</div>
-              @if ($document)
-                <div class="oev-doc-fichier">{{ $document->nom_original }} · {{ number_format($document->taille / 1024, 0, ',', ' ') }} Ko<br>Ajouté le {{ $document->created_at->format('d/m/Y') }}</div>
-                <div class="oev-doc-actions">
+              </span>
+              <span class="badge rounded-pill text-bg-{{ $document ? 'success' : ($facultative ? 'light border text-muted' : 'secondary') }}">
+                <i class="bi {{ $document ? 'bi-check-lg' : 'bi-dash' }}" aria-hidden="true"></i> {{ $document ? 'Fournie' : ($facultative ? 'Facultative' : 'Manquante') }}
+              </span>
+              <span class="oev-pieces-actions">
+                @if ($document)
                   <a class="btn btn-sm btn-outline-primary" href="{{ route('oevs.documents.show', [$oev, $document]) }}" target="_blank" rel="noopener"><i class="bi bi-eye" aria-hidden="true"></i> Ouvrir</a>
                   @if ($peutModifier)
-                    <form class="flex-fill d-flex" method="POST" action="{{ route('oevs.documents.destroy', [$oev, $document]) }}" data-confirm="Retirer cette pièce du dossier ?" data-confirm-danger>
+                    <form method="POST" action="{{ route('oevs.documents.destroy', [$oev, $document]) }}" data-confirm="Retirer cette pièce du dossier ?" data-confirm-danger>
                       @csrf @method('DELETE')
-                      <button class="btn btn-sm btn-outline-danger w-100" type="submit" aria-label="Retirer {{ $libelle }}"><i class="bi bi-trash" aria-hidden="true"></i> Retirer</button>
+                      <button class="btn btn-sm btn-outline-danger" type="submit" aria-label="Retirer {{ $libelle }}"><i class="bi bi-trash" aria-hidden="true"></i></button>
                     </form>
                   @endif
-                </div>
-              @else
-                <div class="oev-doc-fichier">Pièce non encore fournie.</div>
-                @if ($peutModifier)
-                  <div class="oev-doc-actions">
-                    <a class="btn btn-sm btn-light border" href="{{ route('oevs.edit', $oev) }}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Ajouter</a>
-                  </div>
+                @elseif ($peutModifier)
+                  <a class="btn btn-sm btn-light border" href="{{ route('oevs.edit', $oev) }}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Ajouter</a>
                 @endif
-              @endif
-            </article>
+              </span>
+            </li>
           @endforeach
-        </div>
+        </ul>
       </section>
     </div>
   </div>
