@@ -10,6 +10,13 @@
   // Numéro attribué automatiquement : affiché seulement une fois la session enregistrée
   $colonne = $session->exists ? 'col-sm-6 col-lg-3' : 'col-sm-6 col-lg-4';
   $montant = fn ($valeur) => $valeur === null || $valeur === '' ? '' : (is_numeric($valeur) ? Montant::nombre($valeur) : $valeur);
+  // Année scolaire au choix : l'année en cours, la suivante et les années antérieures (session d'une année passée,
+  // par exemple pour payer des établissements après coup), plus celle de la session
+  $anneeChoisie = (string) old('annee', $session->annee);
+  $debutCourant = (int) substr(App\Http\Controllers\SessionParrainageController::anneeScolaireCourante(), 0, 4);
+  $anneesSession = collect(range($debutCourant + 1, $debutCourant - SessionParrainage::ANNEES_ANTERIEURES))
+      ->map(fn ($debut) => $debut . '-' . ($debut + 1))
+      ->push($anneeChoisie)->filter(fn ($a) => preg_match('/^\d{4}-\d{4}$/', (string) $a))->unique()->sortDesc()->values();
 @endphp
 
 @if ($figee)
@@ -29,8 +36,11 @@
 
   <div class="{{ $colonne }}">
     <label class="form-label" for="annee">Année scolaire <span class="text-danger">*</span></label>
-    <input class="form-control @error('annee') is-invalid @enderror" id="annee" name="annee" type="text" maxlength="9" pattern="\d{4}-\d{4}"
-           value="{{ old('annee', $session->annee) }}" placeholder="2026-2027" required @disabled($figee)>
+    <select class="form-select @error('annee') is-invalid @enderror" id="annee" name="annee" required @disabled($figee)>
+      @foreach ($anneesSession as $anneeOption)
+        <option value="{{ $anneeOption }}" @selected($anneeChoisie === $anneeOption)>{{ $anneeOption }}{{ (int) substr($anneeOption, 0, 4) === $debutCourant ? ' (en cours)' : ((int) substr($anneeOption, 0, 4) < $debutCourant ? ' (antérieure)' : '') }}</option>
+      @endforeach
+    </select>
     @error('annee')<div class="invalid-feedback">{{ $message }}</div>@enderror
   </div>
   @if ($session->exists)

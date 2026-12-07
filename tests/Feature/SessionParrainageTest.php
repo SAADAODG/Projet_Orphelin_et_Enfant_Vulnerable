@@ -138,6 +138,15 @@ class SessionParrainageTest extends TestCase
             ->assertSessionHasErrors('annee');
 
         $this->assertDatabaseCount('sessions_parrainage', 1);
+
+        // Année scolaire choisie dans une liste, années antérieures comprises (paiement d'établissements après coup)
+        $debut = (int) substr(\App\Http\Controllers\SessionParrainageController::anneeScolaireCourante(), 0, 4);
+        $anterieure = ($debut - 2) . '-' . ($debut - 1);
+        $this->get(route('parrainage.sessions.index', ['nouveau' => 1]))->assertOk()
+            ->assertSee('id="annee" name="annee" required', false)
+            ->assertSee('<option value="' . $anterieure . '"', false)->assertSee($anterieure . ' (antérieure)');
+        $this->post(route('parrainage.sessions.store'), $this->donnees(['annee' => $anterieure]))->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('sessions_parrainage', ['annee' => $anterieure, 'numero' => 1]);
     }
 
     public function test_l_enveloppe_est_facultative_et_se_renseigne_plus_tard(): void

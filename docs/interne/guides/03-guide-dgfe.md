@@ -191,13 +191,16 @@ reçus ; un clic affiche la liste correspondante.
 
 ## 3. Sessions de parrainage
 
-Une session est le parrainage de l'État pour **une année scolaire et un type d'appui**. Son cycle :
+Une session est le parrainage de l'État pour **une année scolaire et un type d'appui**. L'année se
+choisit dans une liste : l'année en cours, la suivante, ou une **année antérieure** (par exemple pour
+payer après coup des établissements d'une année passée). Son cycle :
 
 **En cours** → **Validée** (liste définitive arrêtée) → **Paiement en cours** → **Clôturée**
 (lecture seule).
 
 En haut de chaque onglet de la session, la **Marche à suivre** indique l'étape où en est la
-session (« Étape N / 7 »), la **prochaine étape** à réaliser et un bouton qui y mène directement.
+session (« Étape N / 4 » : paramétrer, sélectionner, payer les établissements, suivre et clôturer),
+la **prochaine étape** à réaliser et un bouton qui y mène directement.
 Le lien **Toutes les étapes** déplie les sept étapes : paramétrer la session, sélection et liste
 définitive, établissements et RIB, passage en paiement, réception des fonds, suivi de fin d'année,
 clôture. Ce qui est fait est coché.
@@ -349,8 +352,11 @@ inclure.
 ### 3.6 Clôturer la session
 
 Quand tous les paiements sont faits, cliquez sur **Clôturer la session** (en haut de la session) et
-confirmez : elle passe en **lecture seule**. Seul un administrateur peut ramener une session à un
-état antérieur, avec un motif.
+confirmez : elle passe en **lecture seule**. Les OEV dont l'établissement **n'a pas reçu les fonds**
+sont alors **reversés** (la confirmation indique leur nombre) : ils ne comptent plus comme financés et
+peuvent être retenus par une session ultérieure. Seuls les OEV payés ont un suivi de fin d'année.
+Seul un administrateur peut ramener une session à un état antérieur, avec un motif ; les OEV reversés
+redeviennent alors retenus, sauf ceux retenus entre-temps par une autre session de l'année.
 
 ### 3.7 Suivi de fin d'année et pilotage
 
