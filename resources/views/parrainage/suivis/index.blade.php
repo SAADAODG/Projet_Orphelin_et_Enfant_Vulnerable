@@ -79,6 +79,15 @@
       @endforeach
     </section>
 
+    {{-- OEV dont l'établissement n'a pas encore reçu les fonds : pas de suivi tant que le paiement n'est pas enregistré --}}
+    @if ($compteurs['en_attente_paiement'])
+      <div class="alert alert-info small mt-3 mb-0">
+        <i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>
+        {{ $compteurs['en_attente_paiement'] }} OEV parrainé(s) attendent le paiement de leur établissement : ils se suivront une fois la réception des fonds enregistrée.
+        À la clôture de la session, les OEV non payés sont reversés et pourront être retenus par une session ultérieure.
+      </div>
+    @endif
+
     <section class="panel mt-3">
       <div class="panel-header">
         <div>

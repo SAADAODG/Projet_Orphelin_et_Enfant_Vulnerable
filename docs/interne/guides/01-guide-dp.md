@@ -315,7 +315,9 @@ indiquez la date de réception (et la référence du virement si vous l'avez), p
 
 ## 7. Suivi de fin d'année des parrainés
 
-Chaque OEV retenu dans une session de parrainage reçoit un **suivi de fin d'année**. Menu **Suivi
+Chaque OEV retenu dans une session de parrainage reçoit un **suivi de fin d'année**, une fois que
+son établissement a **reçu les fonds** de la session : tant que le paiement n'est pas enregistré,
+l'OEV n'apparaît pas dans la liste (un bandeau indique combien attendent le paiement). Menu **Suivi
 des parrainés** : les suivis **à renseigner** apparaissent en premier.
 
 ![Suivi des parrainés](captures/dp-24-suivis.jpg)

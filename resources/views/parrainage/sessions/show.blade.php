@@ -20,11 +20,14 @@
 @php
   $utilisateur = auth()->user();
   $suivant = SessionParrainage::etatSuivant($session->etat);
+  // Clôture : les OEV dont l'établissement n'a pas reçu les fonds sont reversés (retenables par une session ultérieure)
+  $nonPayes = $suivant === SessionParrainage::ETAT_CLOTUREE ? $session->beneficiaires()->retenus()->nonPayes()->count() : 0;
   // Libellé du bouton qui fait avancer la session, et message de confirmation
   $actionsSuivant = [
       SessionParrainage::ETAT_VALIDEE => ['Valider la session', 'bi-patch-check', 'Valider la session ? Le plafond, les options et les quotas seront figés (l’enveloppe pourra encore être renseignée). Ce passage est normalement déclenché par la validation de la liste définitive dans le module Sélection.'],
       SessionParrainage::ETAT_PAIEMENT => ['Passer en paiement', 'bi-cash-stack', 'Confirmer que l’extraction de paiement a été transmise aux services financiers ?'],
-      SessionParrainage::ETAT_CLOTUREE => ['Clôturer la session', 'bi-lock', 'Clôturer la session ? Elle passera en lecture seule.'],
+      SessionParrainage::ETAT_CLOTUREE => ['Clôturer la session', 'bi-lock', 'Clôturer la session ? Elle passera en lecture seule.'
+          . ($nonPayes ? " {$nonPayes} OEV dont l’établissement n’a pas reçu les fonds seront reversés : ils pourront être retenus par une session ultérieure." : '')],
   ];
   $etatsAnterieurs = array_slice(SessionParrainage::ETATS, 0, array_search($session->etat, array_keys(SessionParrainage::ETATS), true), true);
   $info = fn (string $label, $valeur) => '<div class="oev-info"><span class="oev-info-label">' . e($label) . '</span><span class="oev-info-valeur">' . e($valeur) . '</span></div>';

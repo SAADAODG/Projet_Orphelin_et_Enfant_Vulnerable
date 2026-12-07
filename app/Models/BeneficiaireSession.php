@@ -15,6 +15,12 @@ class BeneficiaireSession extends Model
 {
     public const RETENU = 'retenu';
 
+    /**
+     * Retenu mais pas payé à la clôture de la session (son établissement n'a pas reçu les fonds) : reversé, il ne
+     * compte plus comme financé et peut être retenu par une session ultérieure.
+     */
+    public const REPORTE = 'reporte';
+
     protected $table = 'beneficiaires_session';
 
     protected $fillable = [
@@ -65,6 +71,31 @@ class BeneficiaireSession extends Model
     public function region(): BelongsTo
     {
         return $this->belongsTo(Region::class);
+    }
+
+    /** Établissement payé : la réception des fonds est enregistrée pour cet établissement dans cette session. */
+    public function scopePayes(Builder $query): Builder
+    {
+        return $query->whereExists($this->paiementRecu());
+    }
+
+    /** Établissement pas (encore) payé, ou OEV sans établissement. */
+    public function scopeNonPayes(Builder $query): Builder
+    {
+        return $query->whereNotExists($this->paiementRecu());
+    }
+
+    public function estPaye(): bool
+    {
+        return $this->etablissement_id !== null && PaiementEtablissement::where('session_parrainage_id', $this->session_parrainage_id)
+            ->where('etablissement_id', $this->etablissement_id)->exists();
+    }
+
+    private function paiementRecu(): \Closure
+    {
+        return fn ($q) => $q->selectRaw('1')->from('paiements_etablissement as pe')
+            ->whereColumn('pe.session_parrainage_id', 'beneficiaires_session.session_parrainage_id')
+            ->whereColumn('pe.etablissement_id', 'beneficiaires_session.etablissement_id');
     }
 
     public function scopeRetenus(Builder $query): Builder

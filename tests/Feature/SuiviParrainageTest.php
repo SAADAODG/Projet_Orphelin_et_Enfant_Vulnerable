@@ -6,6 +6,7 @@ use App\Models\BeneficiaireSession;
 use App\Models\Commune;
 use App\Models\Ecole;
 use App\Models\Oev;
+use App\Models\PaiementEtablissement;
 use App\Models\Region;
 use App\Models\SessionParrainage;
 use App\Models\SuiviParrainage;
@@ -116,10 +117,48 @@ class SuiviParrainageTest extends TestCase
             'statut_dossier' => Oev::ETAT_INTEGRE, 'integre_at' => now(),
         ]);
 
-        return $session->beneficiaires()->create([
+        return $this->payer($session->beneficiaires()->create([
             'oev_id' => $oev->id, 'type_appui' => $type, 'statut' => BeneficiaireSession::RETENU,
             'region_id' => $oev->region_id, 'montant_retenu' => 40_000,
-        ]);
+        ]));
+    }
+
+    /** Établissement payé : un OEV ne se suit qu'une fois les fonds reçus par son établissement. */
+    private function payer(BeneficiaireSession $ligne): BeneficiaireSession
+    {
+        $commune = Commune::firstOrCreate(['province_id' => $ligne->oev->province_id, 'nom' => 'Commune de l’école payée']);
+        $ecole = Ecole::firstOrCreate(['commune_id' => $commune->id, 'nom' => 'École payée'], ['statut' => 'public', 'rib' => 'BF00 0000']);
+        $ligne->update(['etablissement_id' => $ecole->id]);
+        PaiementEtablissement::firstOrCreate(['session_parrainage_id' => $ligne->session_parrainage_id, 'etablissement_id' => $ecole->id],
+            ['montant' => $ligne->montant_retenu, 'nombre_oev' => 1, 'recu_le' => now()->toDateString()]);
+
+        return $ligne;
+    }
+
+    public function test_un_oev_non_paye_ne_se_suit_pas_et_est_reverse_a_la_cloture(): void
+    {
+        $session = $this->nouvelleSession(['etat' => SessionParrainage::ETAT_PAIEMENT]);
+        $paye = $this->retenu($session, 'PAYE');
+        $nonPaye = $this->retenu($session, 'NON_PAYE');
+        PaiementEtablissement::query()->delete();
+        $this->payer($paye);
+        $nonPaye->update(['etablissement_id' => Ecole::create(['commune_id' => $paye->etablissement->commune_id, 'nom' => 'École pas encore payée'])->id]);
+
+        // Établissement pas encore payé : pas dans le suivi, enregistrement refusé, signalé à part
+        $this->actingAs($this->dp)->get(route('parrainage.suivis.index'))->assertOk()
+            ->assertSee('PAYE')->assertDontSee('NON_PAYE')->assertSee('1 OEV parrainé(s) attendent le paiement de leur établissement');
+        $this->put(route('parrainage.suivis.enregistrer', $nonPaye), ['resultat' => 'abandon', 'orientation' => 'arret'])->assertRedirect();
+        $this->assertNull($nonPaye->suivi()->first());
+
+        // Clôture : le non payé est reversé (plus retenu ni financé), retenable par une session ultérieure de l'année
+        $this->actingAs($this->central)->get(route('parrainage.sessions.show', $session))->assertOk()
+            ->assertSee('1 OEV dont l’établissement n’a pas reçu les fonds seront reversés', false);
+        app(\App\Services\Parrainage\ParrainageService::class)->changerEtatSession($session->id, SessionParrainage::ETAT_CLOTUREE, $this->central);
+        $this->assertSame([BeneficiaireSession::RETENU, BeneficiaireSession::REPORTE], [$paye->refresh()->statut, $nonPaye->refresh()->statut]);
+        $rattrapage = $this->nouvelleSession(['numero' => 2, 'etat' => SessionParrainage::ETAT_EN_COURS, 'type_appui' => SessionParrainage::TYPE_SCOLAIRE]);
+        $eligibles = app(SelectionParrainage::class)->eligibles($rattrapage)->pluck('oevs.id')->all();
+        $this->assertContains($nonPaye->oev_id, $eligibles);
+        $this->assertNotContains($paye->oev_id, $eligibles);
     }
 
     public function test_les_parraines_des_sessions_validees_sont_a_suivre(): void
@@ -231,7 +270,7 @@ class SuiviParrainageTest extends TestCase
         $this->assertSame(['scolarise', '4e', 'Lycée de la Paix', null], [$oev->situation_scolaire, $oev->classe, $oev->etablissement_actuel, $oev->formation_etat]);
 
         // Le suivi d'une année passée ne modifie plus la fiche quand un suivi plus récent existe
-        $ligneSuivante = $suivante->beneficiaires()->create(['oev_id' => $oev->id, 'type_appui' => 'scolaire', 'statut' => BeneficiaireSession::RETENU, 'region_id' => $oev->region_id, 'montant_retenu' => 1]);
+        $ligneSuivante = $this->payer($suivante->beneficiaires()->create(['oev_id' => $oev->id, 'type_appui' => 'scolaire', 'statut' => BeneficiaireSession::RETENU, 'region_id' => $oev->region_id, 'montant_retenu' => 1]));
         $suivante->update(['etat' => SessionParrainage::ETAT_VALIDEE]);
         $this->put(route('parrainage.suivis.enregistrer', $ligneSuivante), ['resultat' => 'admis', 'orientation' => 'ecole', 'prochains_frais' => '50 000']);
         $this->assertSame('3e', $oev->refresh()->classe);
@@ -292,7 +331,7 @@ class SuiviParrainageTest extends TestCase
 
         // Année suivante parrainée, puis départ en formation professionnelle
         $suivante = $this->nouvelleSession(['annee' => '2027-2028', 'numero' => 2]);
-        $ligne2 = $suivante->beneficiaires()->create(['oev_id' => $ligne->oev_id, 'type_appui' => 'scolaire', 'statut' => BeneficiaireSession::RETENU, 'region_id' => $ligne->region_id, 'montant_retenu' => 75_000]);
+        $ligne2 = $this->payer($suivante->beneficiaires()->create(['oev_id' => $ligne->oev_id, 'type_appui' => 'scolaire', 'statut' => BeneficiaireSession::RETENU, 'region_id' => $ligne->region_id, 'montant_retenu' => 75_000]));
         $this->put(route('parrainage.suivis.enregistrer', $ligne2), [
             'resultat' => 'admis', 'orientation' => 'formation', 'prochaine_filiere' => 'Couture', 'prochain_type_centre' => 'prive', 'prochaine_duree' => '24',
             'prochains_frais_formation' => '90 000',

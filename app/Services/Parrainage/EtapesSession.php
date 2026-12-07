@@ -43,7 +43,8 @@ final class EtapesSession
 
         $retenus = BeneficiaireSession::retenus()->where('session_parrainage_id', $session->id)->whereHas('oev', fn ($q) => $zone->appliquer($q));
         $nbRetenus = (clone $retenus)->count();
-        $sansSuivi = $listeArretee ? (clone $retenus)->doesntHave('suivi')->count() : $nbRetenus;
+        // Suivi de fin d'année : les OEV dont l'établissement a reçu les fonds
+        $sansSuivi = $listeArretee ? (clone $retenus)->payes()->doesntHave('suivi')->count() : $nbRetenus;
 
         $voirPaiement = PaiementSessionController::peutConsulter($utilisateur);
         $completeListes = $utilisateur->canAny([Permissions::VALIDER_DOSSIERS, Permissions::CONSTITUER_DOSSIERS]);

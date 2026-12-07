@@ -3,6 +3,7 @@
 namespace App\Services\Parrainage;
 
 use App\Models\AppuiPartenaire;
+use App\Models\BeneficiaireSession;
 use App\Models\JournalActivite;
 use App\Models\NatureAppui;
 use App\Models\Region;
@@ -102,6 +103,7 @@ class ParrainageService
         }
 
         DB::transaction(function () use ($session, $nouvelEtat, $ancienEtat, $utilisateur, $motif) {
+            $reportes = $this->reporterNonPayes($session, $ancienEtat, $nouvelEtat);
             $session->update([
                 'etat' => $nouvelEtat,
                 'date_cloture' => $nouvelEtat === SessionParrainage::ETAT_CLOTUREE ? now()->toDateString() : null,
@@ -112,12 +114,36 @@ class ParrainageService
                 'session_parrainage.changement_etat',
                 $session,
                 sprintf('État : %s → %s', SessionParrainage::ETATS[$ancienEtat], SessionParrainage::ETATS[$nouvelEtat]),
-                array_filter(['ancien_etat' => $ancienEtat, 'nouvel_etat' => $nouvelEtat, 'motif' => $motif]),
+                array_filter(['ancien_etat' => $ancienEtat, 'nouvel_etat' => $nouvelEtat, 'motif' => $motif, 'oev_reverses' => $reportes ?: null]),
                 $utilisateur,
             );
         });
 
         return $session->refresh();
+    }
+
+    /**
+     * Clôture : les OEV retenus dont l'établissement n'a pas reçu les fonds sont reversés (statut « reporté ») : ils ne
+     * comptent plus comme financés et peuvent être retenus par une session ultérieure. Réouverture d'une session
+     * clôturée : ils redeviennent retenus, sauf ceux retenus entre-temps par une autre session de l'année.
+     *
+     * @return int nombre d'OEV reversés (ou rétablis)
+     */
+    private function reporterNonPayes(SessionParrainage $session, string $ancienEtat, string $nouvelEtat): int
+    {
+        if ($nouvelEtat === SessionParrainage::ETAT_CLOTUREE && $ancienEtat !== SessionParrainage::ETAT_CLOTUREE) {
+            return $session->beneficiaires()->retenus()->nonPayes()->update(['statut' => BeneficiaireSession::REPORTE]);
+        }
+        if ($ancienEtat === SessionParrainage::ETAT_CLOTUREE && $nouvelEtat !== SessionParrainage::ETAT_CLOTUREE) {
+            $retenusAilleurs = BeneficiaireSession::retenus()
+                ->whereHas('session', fn ($q) => $q->where('annee', $session->annee)->whereKeyNot($session->id))
+                ->select('oev_id');
+
+            return $session->beneficiaires()->where('statut', BeneficiaireSession::REPORTE)
+                ->whereNotIn('oev_id', $retenusAilleurs)->update(['statut' => BeneficiaireSession::RETENU]);
+        }
+
+        return 0;
     }
 
     /** Retour à un état antérieur : administrateurs seulement, avec un motif. */

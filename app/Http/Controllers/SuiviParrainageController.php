@@ -53,16 +53,20 @@ class SuiviParrainageController extends Controller
             'q' => trim((string) $request->query('q')) ?: null,
         ];
 
-        $base = BeneficiaireSession::parraines()
+        // Seuls les OEV dont l'établissement a reçu les fonds se suivent ; les autres sont comptés à part
+        $tous = fn () => BeneficiaireSession::parraines()
             ->whereHas('session', fn ($q) => $q->where('annee', $filtres['annee'])->when($filtres['session'], fn ($q, $id) => $q->whereKey($id)))
             ->tap(fn ($q) => $this->cloisonner($q, 'oev'))
             ->whereHas('oev', fn ($q) => $q->when($filtres['q'], fn ($q, $t) => $q->where(fn ($q) => $q
                 ->whereLike('code', "%{$t}%")->orWhereLike('nom', "%{$t}%")->orWhereLike('prenom', "%{$t}%"))))
             ->when($filtres['type'], fn ($q, $type) => $q->where('type_appui', $type));
+        $base = $tous()->payes();
 
         $compteurs = [
             'total' => (clone $base)->count(),
             'renseignes' => (clone $base)->has('suivi')->count(),
+            // Établissement pas encore payé : pas de suivi possible
+            'en_attente_paiement' => $tous()->nonPayes()->count(),
         ];
 
         $lignes = $base
@@ -81,7 +85,7 @@ class SuiviParrainageController extends Controller
             'annees' => $annees,
             // Sessions comptant des parrainés de la zone (DR, DP : celles qui les concernent)
             'sessions' => SessionParrainage::where('annee', $filtres['annee'])->where('etat', '!=', SessionParrainage::ETAT_EN_COURS)
-                ->whereHas('beneficiaires', fn ($q) => $q->parraines()->tap(fn ($q) => $this->cloisonner($q, 'oev')))
+                ->whereHas('beneficiaires', fn ($q) => $q->parraines()->payes()->tap(fn ($q) => $this->cloisonner($q, 'oev')))
                 ->orderBy('numero')->get(),
             'compteurs' => $compteurs,
             'peutRenseigner' => $request->user()->can(Permissions::SUIVRE_PARRAINAGES),
@@ -92,6 +96,7 @@ class SuiviParrainageController extends Controller
     {
         $ligne->load(['session', 'oev']);
         abort_unless($ligne->statut === BeneficiaireSession::RETENU && $ligne->session->etat !== SessionParrainage::ETAT_EN_COURS, 404);
+        abort_unless($ligne->estPaye(), 422, 'L’établissement de cet OEV n’a pas encore reçu les fonds de la session : il se suit une fois le paiement enregistré.');
         $this->verifierZone($ligne, 'oev');
 
         $existant = $ligne->suivi()->first();
