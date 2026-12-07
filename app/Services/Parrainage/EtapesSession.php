@@ -10,7 +10,8 @@ use App\Support\Perimetre;
 use App\Support\Permissions;
 
 /**
- * Marche à suivre d'une session de parrainage, de la création à la clôture : chaque étape est faite, en cours
+ * Marche à suivre d'une session de parrainage, en 4 étapes (paramétrer, sélectionner, payer, suivre et clôturer) :
+ * chaque étape est faite, en cours
  * (la prochaine à réaliser) ou à venir, avec un lien vers l'écran où la réaliser selon le rôle de l'utilisateur.
  * Les chiffres (établissements, RIB, paiements, suivis) sont ceux de la zone de l'utilisateur.
  */
@@ -25,7 +26,7 @@ final class EtapesSession
     }
 
     /**
-     * @return array<int, array{titre: string, texte: string, etat: string, lien: array{0: string, 1: string}|null}>
+     * @return array<int, array{titre: string, icone: string, texte: string, etat: string, lien: array{0: string, 1: string}|null}>
      */
     public function pour(SessionParrainage $session, User $utilisateur): array
     {
@@ -78,46 +79,48 @@ final class EtapesSession
                 },
             ],
             [
-                'titre' => 'Compléter établissements et RIB',
-                'texte' => ! $listeArretee ? 'Après la validation de la liste : les DR complètent l’établissement des OEV et le RIB (ou le chèque trésor).'
-                    : ($aCompleter ? "{$aCompleter} point(s) à compléter (OEV sans établissement, établissements sans RIB)." : 'Établissements et RIB renseignés.'),
-                'fait' => $listeArretee && $aCompleter === 0,
-                'lien' => ! $listeArretee ? null : ($completeListes
-                    ? [route('parrainage.listes-validees', ['session' => $session->id]), 'Ouvrir les listes validées']
-                    : ($voirPaiement ? [route('parrainage.sessions.paiements', $session), 'Voir les établissements'] : null)),
+                // Établissements et RIB, transmission aux services financiers, réception des fonds : une seule étape
+                'titre' => 'Payer les établissements',
+                'texte' => match (true) {
+                    ! $listeArretee => 'Après la validation de la liste : établissements et RIB complétés par les DR, fichier de paiement transmis, réception des fonds.',
+                    $aCompleter > 0 => "{$aCompleter} point(s) à compléter (OEV sans établissement, établissements sans RIB).",
+                    ! $enPaiement => 'Établissements et RIB complets : transmettez le fichier de paiement aux services financiers.',
+                    default => "{$payes} / {$etablissements} établissement(s) ont reçu les fonds.",
+                },
+                'fait' => $enPaiement && $aCompleter === 0 && $etablissements > 0 && $payes >= $etablissements,
+                'lien' => match (true) {
+                    ! $listeArretee => null,
+                    $aCompleter > 0 && $completeListes => [route('parrainage.listes-validees', ['session' => $session->id]), 'Ouvrir les listes validées'],
+                    $voirPaiement => [route('parrainage.sessions.paiements', $session), $aCompleter > 0 ? 'Voir les établissements' : ($enPaiement ? 'Enregistrer les réceptions' : 'Ouvrir le paiement')],
+                    default => null,
+                },
             ],
             [
-                'titre' => 'Passer en paiement',
-                'texte' => 'Transmettre l’extraction de paiement aux services financiers (fichier Excel de l’onglet Paiement).',
-                'fait' => $enPaiement,
-                'lien' => $listeArretee && $voirPaiement ? [route('parrainage.sessions.paiements', $session), 'Ouvrir le paiement'] : null,
-            ],
-            [
-                'titre' => 'Enregistrer la réception des fonds',
-                'texte' => $etablissements ? "{$payes} / {$etablissements} établissement(s) ont reçu les fonds." : 'Établissement par établissement, ou toute une région.',
-                'fait' => $etablissements > 0 && $payes >= $etablissements,
-                'lien' => $listeArretee && $voirPaiement ? [route('parrainage.sessions.paiements', $session), 'Enregistrer les réceptions'] : null,
-            ],
-            [
-                'titre' => 'Renseigner le suivi de fin d’année',
-                'texte' => $listeArretee ? ($sansSuivi ? "{$sansSuivi} suivi(s) à renseigner (résultat, certificat de scolarité)." : 'Tous les suivis sont renseignés.')
-                    : 'Résultat de l’année et certificat de scolarité de chaque OEV parrainé.',
-                'fait' => $listeArretee && $nbRetenus > 0 && $sansSuivi === 0,
-                'lien' => $listeArretee ? [route('parrainage.suivis.index', ['annee' => $session->annee, 'session' => $session->id]), $suivre ? 'Renseigner les suivis' : 'Voir les suivis'] : null,
-            ],
-            [
-                'titre' => 'Clôturer la session',
-                'texte' => 'La session passe en lecture seule.',
+                // Suivi de fin d'année puis clôture
+                'titre' => 'Suivre les parrainés et clôturer',
+                'texte' => match (true) {
+                    $etat === SessionParrainage::ETAT_CLOTUREE => 'Session clôturée, en lecture seule.',
+                    ! $listeArretee => 'Résultat de l’année et certificat de scolarité de chaque OEV parrainé, puis clôture de la session.',
+                    $sansSuivi > 0 => "{$sansSuivi} suivi(s) à renseigner (résultat, certificat de scolarité), puis clôture de la session.",
+                    default => 'Tous les suivis sont renseignés : la session peut être clôturée (lecture seule).',
+                },
                 'fait' => $etat === SessionParrainage::ETAT_CLOTUREE,
-                'lien' => $gere && $etat === SessionParrainage::ETAT_PAIEMENT ? [route('parrainage.sessions.show', $session), 'Clôturer (fiche de la session)'] : null,
+                'lien' => match (true) {
+                    ! $listeArretee || $etat === SessionParrainage::ETAT_CLOTUREE => null,
+                    $sansSuivi === 0 && $gere && $etat === SessionParrainage::ETAT_PAIEMENT => [route('parrainage.sessions.show', $session), 'Clôturer (fiche de la session)'],
+                    default => [route('parrainage.suivis.index', ['annee' => $session->annee, 'session' => $session->id]), $suivre ? 'Renseigner les suivis' : 'Voir les suivis'],
+                },
             ],
         ];
 
         // La prochaine étape : la première qui n'est pas faite
         $courante = collect($etapes)->search(fn ($e) => ! $e['fait']);
 
+        $icones = ['bi-sliders', 'bi-people', 'bi-bank', 'bi-journal-check'];
+
         return array_map(fn ($e, $i) => [
             'titre' => $e['titre'],
+            'icone' => $icones[$i] ?? 'bi-circle',
             'texte' => $e['texte'],
             'etat' => $e['fait'] ? self::FAITE : ($i === $courante ? self::COURANTE : self::A_VENIR),
             'lien' => $e['lien'],

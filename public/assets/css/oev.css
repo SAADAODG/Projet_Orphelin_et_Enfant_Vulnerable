@@ -365,3 +365,29 @@ html[data-theme="dark"] .oev-stat--info { --c: #22d3ee; }
 .oev-doc-fichier { font-size: .8rem; color: var(--admin-muted); word-break: break-all; }
 .oev-doc-actions { display: flex; gap: .5rem; margin-top: auto; padding-top: .25rem; }
 .oev-doc-actions .btn { flex: 1; }
+
+/* Frise des étapes d'une session (même allure que les étapes de « Constituer dossier enfant ») */
+.frise { display: flex; list-style: none; padding: 0; margin: 0; gap: .5rem; }
+.frise li { flex: 1; position: relative; }
+.frise li:not(:last-child)::after {
+  content: ""; position: absolute; top: 1.25rem; left: calc(50% + 1.6rem); right: calc(-50% + 1.6rem);
+  height: 3px; border-radius: 3px; background: var(--admin-border);
+}
+.frise li.is-done:not(:last-child)::after { background: var(--admin-primary); }
+.frise-etape {
+  display: flex; flex-direction: column; align-items: center; gap: .35rem; text-align: center;
+  color: var(--admin-muted); font-size: .85rem; font-weight: 600; text-decoration: none;
+}
+a.frise-etape:hover { color: var(--admin-primary); }
+.frise-point {
+  width: 2.5rem; height: 2.5rem; border-radius: 50%; display: grid; place-items: center; font-size: 1.1rem;
+  background: var(--admin-surface); border: 2px solid var(--admin-border);
+}
+.frise li.is-active .frise-etape { color: var(--admin-primary); }
+.frise li.is-active .frise-point { border-color: var(--admin-primary); color: var(--admin-primary); box-shadow: var(--admin-ring); }
+.frise li.is-done .frise-etape { color: var(--admin-text); }
+.frise li.is-done .frise-point { background: var(--admin-primary); border-color: var(--admin-primary); color: #fff; }
+.frise-num { display: block; font-size: .72rem; font-weight: 500; color: var(--admin-muted); }
+@media (max-width: 767.98px) {
+  .frise-etape { font-size: .75rem; }
+}
