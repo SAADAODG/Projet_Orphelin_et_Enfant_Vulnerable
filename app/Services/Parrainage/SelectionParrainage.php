@@ -294,26 +294,48 @@ class SelectionParrainage
     /* ---------------------------------------------------------------- Liste de la session */
 
     /**
-     * Ajoute des OEV éligibles à la session : tous retenus, ou aucun. Avec une enveloppe (ou des quotas par
-     * région), l'ajout est refusé en entier s'il la dépasserait (il n'y a pas de liste d'attente). Les OEV
-     * non éligibles sont ignorés.
+     * OEV non éligibles parmi ceux donnés qui peuvent être retenus par dérogation (pas concernés par l'appui :
+     * âge, scolarité), à l'exclusion des OEV déjà financés par une autre session ou appuyés par un partenaire.
      *
-     * @param  array<int, int>  $oevIds
-     * @return array{retenus: int, refus: string|null} refus : raison du refus (rien n'est ajouté)
+     * @return array<int, true> oev_id => true
      */
-    public function ajouter(SessionParrainage $session, array $oevIds, User $utilisateur): array
+    public function derogeables(SessionParrainage $session, array $oevIds): array
     {
         if (! $oevIds) {
+            return [];
+        }
+
+        return $this->criteres->baseDerogeables($session)->whereIn('oevs.id', $oevIds)
+            ->whereNotIn('oevs.id', $this->criteres->baseEligibles($session)->select('oevs.id'))
+            ->pluck('oevs.id')->mapWithKeys(fn ($id) => [(int) $id => true])->all();
+    }
+
+    /**
+     * Ajoute des OEV éligibles à la session : tous retenus, ou aucun. Avec une enveloppe (ou des quotas par
+     * région), l'ajout est refusé en entier s'il la dépasserait (il n'y a pas de liste d'attente). Les OEV
+     * non éligibles sont ignorés, sauf ceux retenus par dérogation ($derogations), avec le motif donné.
+     *
+     * @param  array<int, int>  $oevIds
+     * @param  array<int, int>  $derogations  OEV non concernés par l'appui (âge, scolarité) retenus quand même
+     * @return array{retenus: int, refus: string|null} refus : raison du refus (rien n'est ajouté)
+     */
+    public function ajouter(SessionParrainage $session, array $oevIds, User $utilisateur, array $derogations = [], ?string $motifDerogation = null): array
+    {
+        $derogations = $motifDerogation ? array_keys($this->derogeables($session, $derogations)) : [];
+        if (! $oevIds && ! $derogations) {
             return ['retenus' => 0, 'refus' => null];
         }
 
-        return DB::transaction(function () use ($session, $oevIds, $utilisateur) {
+        return DB::transaction(function () use ($session, $oevIds, $utilisateur, $derogations, $motifDerogation) {
             $budget = $this->budget($session);
-            $dejaFinance = $this->dejaFinance($session, $oevIds);
+            $dejaFinance = $this->dejaFinance($session, array_merge($oevIds, $derogations));
             $lignes = [];
             $ajout = ['engage' => 0, 'regions' => []];
+            $oevs = $this->eligibles($session)->whereIn('oevs.id', $oevIds)->get()
+                ->concat($derogations ? Oev::beneficiaires()->whereIn('id', $derogations)->get() : []);
 
-            foreach ($this->eligibles($session)->whereIn('oevs.id', $oevIds)->get() as $oev) {
+            foreach ($oevs as $oev) {
+                $derogee = in_array($oev->id, $derogations, true);
                 $type = self::typePour($oev, $session);
                 ['frais' => $frais, 'estime' => $estime] = self::fraisPour($oev, $session, $type);
                 // Complément : seul le reste à payer est financé
@@ -323,13 +345,14 @@ class SelectionParrainage
                     'oev_id' => $oev->id,
                     'type_appui' => $type,
                     'statut' => BeneficiaireSession::RETENU,
-                    'score' => (int) $oev->score,
+                    'score' => (int) ($oev->score ?? $oev->score_besoin),
                     'region_id' => $oev->region_id,
                     // École ou centre à payer (suit la fiche jusqu'au paiement)
                     'etablissement_id' => PaiementsParrainage::etablissementDe($oev, $type),
                     'frais_reels' => $frais,
                     'frais_estimes' => $estime,
                     'montant_retenu' => $montant,
+                    'derogation' => $derogee ? $motifDerogation : null,
                     'created_by' => $utilisateur->id,
                 ];
                 $ajout['engage'] += $montant;
@@ -344,7 +367,9 @@ class SelectionParrainage
             }
             if ($lignes) {
                 JournalActivite::consigner('session_parrainage.selection', $session,
-                    'Sélection : ' . count($lignes) . ' OEV retenu(s) pour ' . Montant::fcfa($ajout['engage']), ['retenus' => count($lignes)], $utilisateur);
+                    'Sélection : ' . count($lignes) . ' OEV retenu(s) pour ' . Montant::fcfa($ajout['engage'])
+                    . ($derogations ? ', dont ' . count($derogations) . ' par dérogation' : ''),
+                    array_filter(['retenus' => count($lignes), 'derogations' => $derogations ?: null, 'motif_derogation' => $derogations ? $motifDerogation : null]), $utilisateur);
             }
 
             return ['retenus' => count($lignes), 'refus' => null];

@@ -40,6 +40,12 @@
   $couvreFormation = in_array(SessionParrainage::TYPE_FORMATION, $session->naturesCouvertes(), true);
   $ouiNon = ['1' => 'Oui', '0' => 'Non'];
   $situations = array_filter(SelectionParrainage::SITUATIONS, fn ($cle) => $cle === SelectionParrainage::EN_FORMATION ? $couvreFormation : $couvreScolaire, ARRAY_FILTER_USE_KEY);
+  // Filtres liés (voir main.js) : scolarité selon le type d'appui coché ; « Orphelin » et « Handicap » présents dans
+  // plusieurs filtres ne restent proposés que dans celui où ils sont cochés
+  $situationsParType = [SelectionParrainage::SCOLARISE => SessionParrainage::TYPE_SCOLAIRE, SelectionParrainage::A_SCOLARISER => SessionParrainage::TYPE_SCOLAIRE, SelectionParrainage::EN_FORMATION => SessionParrainage::TYPE_FORMATION];
+  $equivalentsStatut = ['orphelin_pere' => 'orphelin', 'orphelin_mere' => 'orphelin', 'orphelin_double' => 'orphelin'];
+  $equivalentsVulnerabilite = ['orphelin' => 'orphelin', 'handicap' => 'handicap'];
+  $equivalentsHandicap = ['1' => 'handicap', '0' => 'handicap'];
   $select = function (string $nom, string $label, array $options, $valeur, string $tous = 'Tous') {
       $html = '<label class="form-label" for="s-' . $nom . '">' . e($label) . '</label><select class="form-select form-select-sm" id="s-' . $nom . '" name="' . $nom . '"><option value="">' . e($tous) . '</option>';
       foreach ($options as $cle => $libelle) {
@@ -217,7 +223,7 @@
           @if ($lesDeux)
             <div class="col-sm-6 col-lg-2">@include('parrainage.selection._filtre-multiple', ['nom' => 'type', 'label' => 'Type d’appui', 'options' => [SessionParrainage::TYPE_SCOLAIRE => 'Scolaire', SessionParrainage::TYPE_FORMATION => 'Formation'], 'valeurs' => $f['type']])</div>
           @endif
-          <div class="col-sm-6 col-lg-2">@include('parrainage.selection._filtre-multiple', ['nom' => 'scolarite', 'label' => 'Scolarité', 'options' => $situations, 'valeurs' => $f['scolarite'], 'tous' => 'Toutes'])</div>
+          <div class="col-sm-6 col-lg-2">@include('parrainage.selection._filtre-multiple', ['nom' => 'scolarite', 'label' => 'Scolarité', 'options' => $situations, 'valeurs' => $f['scolarite'], 'tous' => 'Toutes', 'pourType' => $situationsParType])</div>
           <div class="col-6 col-lg-2">@include('parrainage.selection._filtre-multiple', ['nom' => 'sexe', 'label' => 'Sexe', 'options' => Oev::SEXES, 'valeurs' => $f['sexe']])</div>
 
           <div class="col-6 col-lg-1">
@@ -228,10 +234,13 @@
             <label class="form-label" for="s-age_max">Âge max.</label>
             <input class="form-control form-control-sm" id="s-age_max" name="age_max" type="number" min="0" max="25" value="{{ $f['age_max'] }}">
           </div>
-          <div class="col-sm-6 col-lg-2">@include('parrainage.selection._filtre-multiple', ['nom' => 'statut', 'label' => 'Statut OEV', 'options' => Oev::STATUTS, 'valeurs' => $f['statut']])</div>
-          <div class="col-sm-6 col-lg-3">@include('parrainage.selection._filtre-multiple', ['nom' => 'vulnerabilite', 'label' => 'Vulnérabilité', 'options' => Oev::vulnerabilites(), 'valeurs' => $f['vulnerabilite'], 'tous' => 'Toutes'])</div>
-          <div class="col-6 col-lg-1">@include('parrainage.selection._filtre-multiple', ['nom' => 'handicap', 'label' => 'Handicap', 'options' => $ouiNon, 'valeurs' => $f['handicap']])</div>
-          <div class="col-6 col-lg-2">@include('parrainage.selection._filtre-multiple', ['nom' => 'niveau_etude', 'label' => 'Niveau d’étude', 'options' => Oev::NIVEAUX_ETUDE, 'valeurs' => $f['niveau_etude']])</div>
+          <div class="col-sm-6 col-lg-2">@include('parrainage.selection._filtre-multiple', ['nom' => 'statut', 'label' => 'Statut OEV', 'options' => Oev::STATUTS, 'valeurs' => $f['statut'], 'equivalents' => $equivalentsStatut])</div>
+          <div class="col-sm-6 col-lg-3">@include('parrainage.selection._filtre-multiple', ['nom' => 'vulnerabilite', 'label' => 'Vulnérabilité', 'options' => Oev::vulnerabilites(), 'valeurs' => $f['vulnerabilite'], 'tous' => 'Toutes', 'equivalents' => $equivalentsVulnerabilite])</div>
+          <div class="col-6 col-lg-1">@include('parrainage.selection._filtre-multiple', ['nom' => 'handicap', 'label' => 'Handicap', 'options' => $ouiNon, 'valeurs' => $f['handicap'], 'equivalents' => $equivalentsHandicap])</div>
+          {{-- Niveau d'étude : appui scolaire seulement (masqué si seule la formation est couverte ou cochée) --}}
+          @if ($couvreScolaire)
+            <div class="col-6 col-lg-2" data-pour-type="{{ SessionParrainage::TYPE_SCOLAIRE }}">@include('parrainage.selection._filtre-multiple', ['nom' => 'niveau_etude', 'label' => 'Niveau d’étude', 'options' => Oev::NIVEAUX_ETUDE, 'valeurs' => $f['niveau_etude']])</div>
+          @endif
           <div class="col-sm-6 col-lg-2">@include('parrainage.selection._filtre-multiple', ['nom' => 'groupe_population', 'label' => 'Groupe de population', 'options' => Oev::groupesPopulation(), 'valeurs' => $f['groupe_population']])</div>
 
           <div class="col-sm-6 col-lg-4">
@@ -373,12 +382,17 @@
                     $frais = SelectionParrainage::fraisRestants($frais, $dejaVerse);
                     $montantPrevu = BeneficiaireSession::montantPour($frais, $session->plafond_beneficiaire);
                     $motif = $motifs[$oev->id] ?? null;
+                    // Non éligible parce qu'il n'est pas concerné par l'appui (âge, scolarité) : retenable par dérogation
+                    $derogeable = $motif && isset($derogeables[$oev->id]);
                   @endphp
-                  {{-- Éligible : un clic sur la ligne coche ou décoche l'OEV (le nom ouvre sa fiche dans un nouvel onglet) --}}
-                  <tr class="{{ $motif ? 'sel-ineligible' : '' }}" @if ($modifiable && ! $motif) data-case @endif>
+                  {{-- Éligible (ou dérogeable) : un clic sur la ligne coche ou décoche l'OEV (le nom ouvre sa fiche dans un nouvel onglet) --}}
+                  <tr class="{{ $motif ? 'sel-ineligible' : '' }}" @if ($modifiable && (! $motif || $derogeable)) data-case @endif>
                     @if ($modifiable)
                       <td>
-                        @if ($motif)
+                        @if ($derogeable)
+                          <input class="form-check-input" type="checkbox" name="derogations[]" value="{{ $oev->id }}" aria-label="Retenir {{ $oev->nomComplet() }} par dérogation ({{ $motif }})"
+                                 title="Non éligible : {{ $motif }}. Cochez pour le retenir par dérogation." data-case-oev data-derogation data-montant="{{ $montantPrevu }}">
+                        @elseif ($motif)
                           <input class="form-check-input" type="checkbox" disabled aria-label="{{ $oev->nomComplet() }} : non éligible ({{ $motif }})" title="Non éligible : {{ $motif }}">
                         @else
                           <input class="form-check-input" type="checkbox" name="oev_ids[]" value="{{ $oev->id }}" aria-label="Ajouter {{ $oev->nomComplet() }}" data-case-oev data-montant="{{ $montantPrevu }}" checked>
@@ -393,6 +407,7 @@
                       @endphp
                       <span class="d-block small text-muted fw-normal mt-1">{{ implode(' · ', $profil) }}</span>
                       @if ($motif)<span class="badge rounded-pill text-bg-secondary mt-1"><i class="bi bi-slash-circle me-1" aria-hidden="true"></i>Non éligible : {{ $motif }}</span>@endif
+                      @if ($derogeable)<span class="d-block small text-primary mt-1"><i class="bi bi-unlock me-1" aria-hidden="true"></i>Peut être retenu par dérogation (motif demandé)</span>@endif
                       @if ($dejaVerse && ! $motif)<span class="badge rounded-pill text-bg-warning mt-1" title="Frais supérieurs au plafond d’une session précédente de l’année"><i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Complément : {{ Montant::fcfa($dejaVerse) }} déjà versés</span>@endif
                       @if ($dernierSuivi = $suivis[$oev->id] ?? null)
                         <span class="d-block small mt-1 text-{{ $dernierSuivi->couleur() }}" title="{{ $dernierSuivi->observation }}">
@@ -418,7 +433,7 @@
                       @endif
                     </td>
                     <td class="text-end small">
-                      @if ($motif)
+                      @if ($motif && ! $derogeable)
                         <span class="text-muted">—</span>
                       @else
                         {{ Montant::fcfa($montantPrevu) }}
@@ -454,6 +469,14 @@
                 @endif
               </span>
               <button class="btn btn-primary" type="submit" data-bouton-ajout disabled><i class="bi bi-person-plus" aria-hidden="true"></i> Ajouter à la session <span data-nb-coches>(0)</span></button>
+              {{-- OEV non éligibles cochés : motif de la dérogation obligatoire, enregistré avec chaque OEV et dans le journal --}}
+              <div class="w-100" data-bloc-derogation hidden>
+                <label class="form-label small fw-semibold mb-1" for="motif_derogation">
+                  <i class="bi bi-unlock me-1" aria-hidden="true"></i>Motif de la dérogation pour <span data-nb-derogations>0</span> OEV non éligible(s) coché(s) <span class="text-danger">*</span>
+                </label>
+                <input class="form-control form-control-sm" id="motif_derogation" name="motif_derogation" type="text" maxlength="1000" minlength="5"
+                       value="{{ old('motif_derogation') }}" placeholder="Ex : l’âge déclaré ne correspond pas, l’enfant est en âge d’aller à l’école">
+              </div>
             </div>
           @endif
         </form>
@@ -473,8 +496,16 @@
       var bouton = formulaire.querySelector('[data-bouton-ajout]');
       var barre = formulaire.querySelector('.sel-coche');
       var format = function (n) { return new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(n).replace(/ | /g, ' ') + ' FCFA'; };
+      var blocDerogation = formulaire.querySelector('[data-bloc-derogation]');
       var maj = function () {
         var cochees = formulaire.querySelectorAll('[data-case-oev]:checked');
+        // Non éligibles cochés (dérogation) : motif obligatoire
+        var derogations = formulaire.querySelectorAll('[data-derogation]:checked').length;
+        if (blocDerogation) {
+          blocDerogation.hidden = derogations === 0;
+          blocDerogation.querySelector('input').required = derogations > 0;
+          blocDerogation.querySelector('[data-nb-derogations]').textContent = derogations;
+        }
         var cout = 0;
         cochees.forEach(function (c) { cout += Number(c.dataset.montant) || 0; });
         var depasse = false;
@@ -496,10 +527,11 @@
         if (bouton) { bouton.disabled = cochees.length === 0 || depasse; bouton.querySelector('[data-nb-coches]').textContent = '(' + cochees.length + ')'; }
       };
       var tout = formulaire.querySelector('[data-tout-cocher]');
-      if (tout) { tout.addEventListener('change', function () { cases.forEach(function (c) { c.checked = tout.checked; }); maj(); }); }
+      // « Tout cocher » : les éligibles seulement (une dérogation se coche une à une)
+      if (tout) { tout.addEventListener('change', function () { cases.forEach(function (c) { if (!c.hasAttribute('data-derogation')) { c.checked = tout.checked; } }); maj(); }); }
       cases.forEach(function (c) {
         c.addEventListener('change', function () {
-          if (tout) { tout.checked = formulaire.querySelectorAll('[data-case-oev]:not(:checked)').length === 0; }
+          if (tout) { tout.checked = formulaire.querySelectorAll('[data-case-oev]:not([data-derogation]):not(:checked)').length === 0; }
           maj();
         });
       });

@@ -79,6 +79,8 @@ class SelectionParrainageController extends Controller
                 ->withQueryString()
             : null;
         $motifs = $eligibles ? $this->selection->motifsInegibilite($session, $eligibles->items()) : [];
+        // Non éligibles retenables par dérogation (pas concernés par l'appui : âge, scolarité), avec un motif
+        $derogeables = $modifiable && $motifs ? $this->selection->derogeables($session, array_keys($motifs)) : [];
         // Compléments : montant déjà versé par l'État cette année (autres sessions), pour les OEV de la page
         $dejaFinance = $eligibles ? $this->selection->dejaFinance($session, collect($eligibles->items())->pluck('id')->all()) : [];
         // Résultat du dernier parrainage, pour décider d'un nouveau
@@ -102,6 +104,7 @@ class SelectionParrainageController extends Controller
             'rechercheListe' => $rechercheListe,
             'eligibles' => $eligibles,
             'motifs' => $motifs,
+            'derogeables' => $derogeables,
             'dejaFinance' => $dejaFinance,
             'suivis' => $suivis,
             'nbAjoutables' => $nbAjoutables,
@@ -121,10 +124,17 @@ class SelectionParrainageController extends Controller
             return $refus;
         }
 
-        [$ids, $erreur] = $this->oevsAAjouter($request, $session);
+        // Dérogation : OEV non concernés par l'appui (âge, scolarité) retenus quand même, avec un motif obligatoire
+        $derogations = array_values(array_unique(array_map('intval', (array) $request->input('derogations', []))));
+        $motif = trim((string) $request->input('motif_derogation'));
+        if ($derogations && mb_strlen($motif) < 5) {
+            return back()->withInput()->with('error', 'Indiquez le motif de la dérogation pour les OEV non éligibles cochés (au moins 5 caractères).');
+        }
+
+        [$ids, $erreur] = $this->oevsAAjouter($request, $session, (bool) $derogations);
         if ($erreur === null) {
             // Tout ou rien : un ajout qui dépasserait l'enveloppe ou un quota est refusé en entier
-            $compte = $this->selection->ajouter($session, $ids, $request->user());
+            $compte = $this->selection->ajouter($session, $ids, $request->user(), $derogations, $derogations ? mb_substr($motif, 0, 1000) : null);
             $erreur = $compte['refus'] ? 'Aucun OEV ajouté : ' . $compte['refus'] : null;
         }
         if ($erreur !== null) {
@@ -164,7 +174,7 @@ class SelectionParrainageController extends Controller
      *
      * @return array{0: array<int, int>, 1: ?string} identifiants, message d'erreur éventuel
      */
-    private function oevsAAjouter(Request $request, SessionParrainage $session): array
+    private function oevsAAjouter(Request $request, SessionParrainage $session, bool $avecDerogations = false): array
     {
         if ($request->boolean('tous')) {
             $requete = $this->selection->eligibles($session, $this->lireFiltres($request));
@@ -177,7 +187,7 @@ class SelectionParrainageController extends Controller
             $ids = array_map('intval', (array) $request->input('oev_ids', []));
         }
 
-        return [$ids, $ids ? null : 'Cochez au moins un OEV à ajouter.'];
+        return [$ids, $ids || $avecDerogations ? null : 'Cochez au moins un OEV à ajouter.'];
     }
 
     /** Correction des frais réels d'un OEV de la liste. */

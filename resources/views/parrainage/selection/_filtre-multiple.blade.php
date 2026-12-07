@@ -1,7 +1,11 @@
 {{--
   Filtre à choix multiple : liste déroulante de cases à cocher (« l'une ou l'autre » des valeurs).
   Variables : $nom (envoyé en $nom[]), $label, $options (valeur => libellé), $valeurs (cochées), $tous (libellé sans choix)
-  La recherche est relancée à la fermeture de la liste (voir le script de la page).
+  Facultatives (voir main.js, initFiltresLies) :
+   - $equivalents (valeur => clé) : une valeur cochée ici masque, dans les autres filtres, les valeurs de même clé
+     (ex. « Orphelin » du statut et de la vulnérabilité) ;
+   - $pourType (valeur => type d'appui) : valeur proposée seulement si ce type d'appui est choisi (ou aucun).
+  Les filtres s'appliquent au clic sur « Appliquer les filtres » ; le résumé du bouton suit les cases cochées.
 --}}
 @php
   $valeurs = array_map('strval', (array) $valeurs);
@@ -11,16 +15,19 @@
       1 => reset($choisis),
       default => count($choisis) . ' choisis',
   };
+  $equivalents ??= [];
+  $pourType ??= [];
 @endphp
 <label class="form-label" for="m-{{ $nom }}">{{ $label }}</label>
-<div class="dropdown" data-multi>
-  <button class="form-select form-select-sm text-start text-truncate" id="m-{{ $nom }}" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
+<div class="dropdown" data-multi data-tous="{{ $tous ?? 'Tous' }}">
+  <button class="form-select form-select-sm text-start text-truncate" id="m-{{ $nom }}" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" data-multi-resume>
     {{ $resume }}
   </button>
   <div class="dropdown-menu sel-multi-menu p-2">
     @foreach ($options as $cle => $libelle)
-      <div class="form-check">
-        <input class="form-check-input" type="checkbox" id="m-{{ $nom }}-{{ $loop->index }}" name="{{ $nom }}[]" value="{{ $cle }}" @checked(in_array((string) $cle, $valeurs, true))>
+      <div class="form-check" @isset($pourType[$cle]) data-pour-type="{{ $pourType[$cle] }}" @endisset>
+        <input class="form-check-input" type="checkbox" id="m-{{ $nom }}-{{ $loop->index }}" name="{{ $nom }}[]" value="{{ $cle }}" @checked(in_array((string) $cle, $valeurs, true))
+               @isset($equivalents[$cle]) data-equivalent="{{ $equivalents[$cle] }}" @endisset>
         <label class="form-check-label" for="m-{{ $nom }}-{{ $loop->index }}">{{ $libelle }}</label>
       </div>
     @endforeach

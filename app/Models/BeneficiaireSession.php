@@ -19,7 +19,7 @@ class BeneficiaireSession extends Model
 
     protected $fillable = [
         'session_parrainage_id', 'oev_id', 'type_appui', 'statut', 'score', 'region_id', 'etablissement_id',
-        'frais_reels', 'frais_estimes', 'montant_retenu', 'created_by',
+        'frais_reels', 'frais_estimes', 'montant_retenu', 'derogation', 'created_by',
     ];
 
     protected function casts(): array

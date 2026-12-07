@@ -115,11 +115,21 @@ final class CriteresSelection
     /** Éligibles sans les filtres de recherche (aussi ceux déjà choisis pour la session). */
     public function baseEligibles(SessionParrainage $session): Builder
     {
+        return $this->concernesPar($this->baseDerogeables($session), $session->naturesCouvertes());
+    }
+
+    /**
+     * OEV qui peuvent être retenus, au besoin par dérogation : ni entièrement financés par une autre session de
+     * l'année, ni appuyés par un partenaire (RG-07). Seule la condition « concerné par l'appui » (âge, scolarité)
+     * peut être levée par dérogation : l'âge déclaré ne correspond souvent pas à l'enfant.
+     */
+    public function baseDerogeables(SessionParrainage $session): Builder
+    {
         $natures = $session->naturesCouvertes();
 
         // Une autre session de l'année a déjà financé l'OEV pour la même nature : seul celui dont les frais
         // dépassaient le plafond (financé en partie) reste éligible, pour le complément (pas de double financement)
-        $requete = $this->concernesPar(Oev::beneficiaires(), $natures)
+        $requete = Oev::beneficiaires()
             ->whereNotIn('oevs.id', $this->entierementFinances($session));
 
         // RG-07 : OEV déjà appuyés par un partenaire pour la même nature et la même année

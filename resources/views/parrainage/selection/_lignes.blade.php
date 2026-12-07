@@ -22,7 +22,10 @@
           $detail = '· ' . $oev->age() . ' ans' . ($lesDeuxAppuis ? ' · ' . (App\Models\SessionParrainage::TYPES_APPUI[$ligne->type_appui] ?? $ligne->type_appui) : '');
         @endphp
         <tr data-href="{{ route('oevs.show', $oev) }}">
-          <td class="sel-wrap">@include('parrainage._oev', ['oev' => $oev, 'detail' => $detail])</td>
+          <td class="sel-wrap">
+            @include('parrainage._oev', ['oev' => $oev, 'detail' => $detail])
+            @if ($ligne->derogation)<span class="badge rounded-pill text-bg-info mt-1" title="{{ $ligne->derogation }}"><i class="bi bi-unlock me-1" aria-hidden="true"></i>Par dérogation : {{ \Illuminate\Support\Str::limit($ligne->derogation, 60) }}</span>@endif
+          </td>
           <td class="small">{{ $oev->province?->nom }} <span class="text-muted">· {{ $ligne->region?->nom }}</span></td>
           <td>
             @if ($modifiable)

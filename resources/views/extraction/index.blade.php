@@ -102,7 +102,7 @@
           <div class="ext-groupe">
             <div class="ext-groupe-titre"><i class="bi bi-folder2-open" aria-hidden="true"></i> Dossier</div>
             <div class="row g-2">
-              <div class="col-12">@include('extraction._filtre-multiple', ['nom' => 'statut', 'label' => 'Statut OEV', 'options' => Oev::STATUTS, 'valeurs' => $f['statut']])</div>
+              <div class="col-12">@include('extraction._filtre-multiple', ['nom' => 'statut', 'label' => 'Statut OEV', 'options' => Oev::STATUTS, 'valeurs' => $f['statut'], 'equivalents' => ['orphelin_pere' => 'orphelin', 'orphelin_mere' => 'orphelin', 'orphelin_double' => 'orphelin']])</div>
               <div class="col-sm-4">@include('extraction._filtre', ['nom' => 'date_champ', 'label' => 'Période sur', 'options' => ExtractionController::DATES, 'valeur' => $f['date_champ'] === 'integre_at' ? null : $f['date_champ'], 'tous' => ExtractionController::DATES['integre_at']])</div>
               <div class="col-6 col-sm-4">
                 <label class="form-label small fw-semibold mb-1" for="f-date_du">Du</label>
@@ -132,8 +132,8 @@
               <div class="col-sm-6">@include('extraction._filtre-multiple', ['nom' => 'groupe_population', 'label' => 'Groupe de population', 'options' => Oev::groupesPopulation(), 'valeurs' => $f['groupe_population']])</div>
               <div class="col-sm-6">@include('extraction._filtre-multiple', ['nom' => 'a_acte_naissance', 'label' => 'Acte de naissance', 'options' => $ouiNon, 'valeurs' => $f['a_acte_naissance']])</div>
               <div class="col-sm-6">@include('extraction._filtre-multiple', ['nom' => 'lieu_de_vie', 'label' => 'Lieu de vie', 'options' => Oev::lieuxDeVie(), 'valeurs' => $f['lieu_de_vie']])</div>
-              <div class="col-sm-6">@include('extraction._filtre-multiple', ['nom' => 'vulnerabilite', 'label' => 'Situation de vulnérabilité', 'options' => Oev::vulnerabilites(), 'valeurs' => $f['vulnerabilite'], 'tous' => 'Toutes'])</div>
-              <div class="col-sm-4">@include('extraction._filtre-multiple', ['nom' => 'handicap', 'label' => 'Handicap', 'options' => $ouiNon, 'valeurs' => $f['handicap']])</div>
+              <div class="col-sm-6">@include('extraction._filtre-multiple', ['nom' => 'vulnerabilite', 'label' => 'Situation de vulnérabilité', 'options' => Oev::vulnerabilites(), 'valeurs' => $f['vulnerabilite'], 'tous' => 'Toutes', 'equivalents' => ['orphelin' => 'orphelin', 'handicap' => 'handicap']])</div>
+              <div class="col-sm-4">@include('extraction._filtre-multiple', ['nom' => 'handicap', 'label' => 'Handicap', 'options' => $ouiNon, 'valeurs' => $f['handicap'], 'equivalents' => array_fill_keys(array_keys($ouiNon), 'handicap')])</div>
               <div class="col-sm-4">@include('extraction._filtre-multiple', ['nom' => 'type_handicap', 'label' => 'Type de handicap', 'options' => Oev::TYPES_HANDICAP, 'valeurs' => $f['type_handicap']])</div>
               <div class="col-sm-4">@include('extraction._filtre-multiple', ['nom' => 'maladie_chronique', 'label' => 'Maladie', 'options' => $ouiNon, 'valeurs' => $f['maladie_chronique']])</div>
             </div>

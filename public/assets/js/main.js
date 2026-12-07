@@ -264,6 +264,65 @@
   }
   onReady(initFiltres);
 
+  // Filtres à choix multiple ([data-multi]) liés entre eux, dans un même formulaire :
+  //  - le résumé du bouton suit les cases cochées (« Tous », le libellé, ou « N choisis ») ;
+  //  - [data-equivalent="cle"] : une valeur cochée dans un filtre masque (et décoche) les valeurs de même clé des autres
+  //    filtres (ex. « Orphelin » du statut OEV et de la vulnérabilité ; « Handicap ») ;
+  //  - [data-pour-type="scolaire|formation"] (option ou bloc de filtre) : affiché seulement si ce type d'appui est coché
+  //    dans le filtre « type[] », ou si aucun ne l'est ; masqué, ses cases sont décochées.
+  function initFiltresLies() {
+    document.querySelectorAll("form").forEach(function (form) {
+      var listes = form.querySelectorAll("[data-multi]");
+      if (!listes.length) {
+        return;
+      }
+      var resumer = function (liste) {
+        var bouton = liste.querySelector("[data-multi-resume]");
+        if (!bouton) {
+          return;
+        }
+        var cochees = Array.prototype.filter.call(liste.querySelectorAll('input[type="checkbox"]'), function (c) {
+          return c.checked && !c.closest("[hidden]");
+        });
+        bouton.textContent = cochees.length === 0 ? (liste.dataset.tous || "Tous")
+          : (cochees.length === 1 ? cochees[0].closest(".form-check").querySelector("label").textContent.trim() : cochees.length + " choisis");
+      };
+      var masquer = function (element, cache) {
+        element.hidden = cache;
+        if (cache) {
+          element.querySelectorAll('input[type="checkbox"]:checked').forEach(function (c) {
+            c.checked = false;
+          });
+        }
+      };
+      var maj = function () {
+        // Types d'appui cochés (aucun : tous)
+        var types = Array.prototype.map.call(form.querySelectorAll('input[name="type[]"]:checked'), function (c) {
+          return c.value;
+        });
+        form.querySelectorAll("[data-pour-type]").forEach(function (element) {
+          masquer(element, types.length > 0 && types.indexOf(element.dataset.pourType) === -1);
+        });
+        // Équivalences : clés cochées, par filtre
+        form.querySelectorAll("[data-equivalent]").forEach(function (caseA) {
+          var listeA = caseA.closest("[data-multi]");
+          var ailleurs = Array.prototype.some.call(form.querySelectorAll('[data-equivalent="' + caseA.dataset.equivalent + '"]:checked'), function (caseB) {
+            return caseB.closest("[data-multi]") !== listeA;
+          });
+          masquer(caseA.closest(".form-check"), ailleurs);
+        });
+        listes.forEach(resumer);
+      };
+      form.addEventListener("change", function (event) {
+        if (event.target.closest("[data-multi]")) {
+          maj();
+        }
+      });
+      maj();
+    });
+  }
+  onReady(initFiltresLies);
+
   // data-vider="champ" : vide ce champ quand celui-ci change (ex. la province quand la région change).
   document.addEventListener("change", function (event) {
     var champ = event.target.closest?.("[data-vider]");

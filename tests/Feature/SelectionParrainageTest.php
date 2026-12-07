@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\AppuiPartenaire;
 use App\Models\BeneficiaireSession;
+use App\Models\JournalActivite;
 use App\Models\NatureAppui;
 use App\Models\Oev;
 use App\Models\Parrain;
@@ -437,6 +438,36 @@ class SelectionParrainageTest extends TestCase
         $this->assertDatabaseHas('beneficiaires_session', ['id' => $ligne->id]);
     }
 
+    public function test_un_oev_non_concerne_se_retient_par_derogation_avec_un_motif(): void
+    {
+        $session = $this->nouvelleSession();
+        // 5 ans, non scolarisé : hors de l'âge scolaire (non concerné), mais l'âge déclaré est souvent faux
+        $jeune = $this->oev('JEUNE', ['situation_scolaire' => 'non_scolarise', 'classe' => null, 'date_naissance' => now()->subYears(5)->toDateString()]);
+        $autre = $this->nouvelleSession(['numero' => 2, 'description' => 'Autre session']);
+        $finance = $this->oev('FINANCE');
+        $autre->beneficiaires()->create(['oev_id' => $finance->id, 'type_appui' => SessionParrainage::TYPE_SCOLAIRE, 'statut' => BeneficiaireSession::RETENU,
+            'region_id' => $finance->region_id, 'frais_reels' => 40_000, 'montant_retenu' => 40_000]);
+        $autre->update(['etat' => SessionParrainage::ETAT_VALIDEE]);
+
+        // Non éligible mais dérogeable : case active, avec la mention de la dérogation
+        $this->actingAs($this->central)->get(route('parrainage.sessions.selection', ['session' => $session, 'eligibilite' => 'non']))->assertOk()
+            ->assertSee('JEUNE')->assertSee('name="derogations[]" value="' . $jeune->id . '"', false)->assertSee('Peut être retenu par dérogation');
+
+        // Sans motif : refusé ; avec motif : retenu, motif enregistré et tracé
+        $this->post(route('parrainage.sessions.selection.ajouter', $session), ['derogations' => [$jeune->id]])->assertSessionHas('error');
+        $this->assertSame(0, $session->beneficiaires()->count());
+        $this->post(route('parrainage.sessions.selection.ajouter', $session), ['derogations' => [$jeune->id], 'motif_derogation' => 'L’enfant a l’âge d’aller à l’école'])
+            ->assertSessionHas('success');
+        $ligne = $session->beneficiaires()->sole();
+        $this->assertSame([$jeune->id, 'L’enfant a l’âge d’aller à l’école'], [$ligne->oev_id, $ligne->derogation]);
+        $this->assertSame([$jeune->id], JournalActivite::where('action', 'session_parrainage.selection')->latest('id')->first()->details['derogations']);
+        $this->get(route('parrainage.sessions.selection', ['session' => $session, 'onglet' => 'liste']))->assertOk()->assertSee('Par dérogation : L’enfant a l’âge', false);
+
+        // Déjà financé par une autre session : pas de dérogation possible (pas de double financement)
+        $this->post(route('parrainage.sessions.selection.ajouter', $session), ['derogations' => [$finance->id], 'motif_derogation' => 'Essai de dérogation']);
+        $this->assertSame(0, $session->beneficiaires()->where('oev_id', $finance->id)->count());
+    }
+
     public function test_la_marche_a_suivre_indique_la_prochaine_etape_de_la_session(): void
     {
         $session = $this->nouvelleSession();
@@ -445,14 +476,14 @@ class SelectionParrainageTest extends TestCase
         // Session en cours : sélectionner les OEV, avec le bouton vers la sélection
         $this->actingAs($this->central)->get(route('parrainage.sessions.show', $session))->assertOk()
             ->assertSee('Prochaine étape : Sélection des OEV et liste définitive')->assertSee('Sélectionner les OEV')
-            ->assertSee('Étape 2 / 7')
+            ->assertSee('Étape 2 / 4')->assertSee('Payer les établissements')->assertSee('aria-current="step"', false)
             ->assertSee('href="' . route('parrainage.sessions.selection', $session) . '"', false);
 
         // Liste validée avec un OEV sans établissement : compléter établissements et RIB (lien vers les listes validées pour le DP)
         $this->post(route('parrainage.sessions.selection.ajouter', $session), ['oev_ids' => [$oev->id]]);
         $session->update(['etat' => SessionParrainage::ETAT_VALIDEE]);
         $session->beneficiaires()->update(['etablissement_id' => null]);
-        $this->get(route('parrainage.sessions.show', $session))->assertOk()->assertSee('Prochaine étape : Compléter établissements et RIB');
+        $this->get(route('parrainage.sessions.show', $session))->assertOk()->assertSee('Prochaine étape : Payer les établissements')->assertSee('point(s) à compléter (OEV sans établissement');
         // Le DP n'ouvre pas la session : « Listes validées » lui signale ce qui reste à compléter
         $this->actingAs($this->dp)->get(route('parrainage.sessions.selection', $session))->assertAccesRefuse();
         $this->get(route('parrainage.listes-validees'))->assertOk()->assertSee('Établissements ou RIB à compléter')
