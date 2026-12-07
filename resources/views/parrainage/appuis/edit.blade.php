@@ -14,7 +14,7 @@
       </div>
     </div>
     <div class="heading-actions">
-      <a class="btn btn-outline-secondary btn-sm" href="{{ route('parrainage.appuis.index') }}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Retour aux appuis</a>
+      @include('partials.retour', ['defaut' => route('parrainage.appuis.index'), 'libelle' => 'Retour aux appuis'])
     </div>
   </div>
 

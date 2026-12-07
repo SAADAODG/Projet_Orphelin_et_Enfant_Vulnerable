@@ -29,7 +29,7 @@
       </div>
     </div>
     <div class="heading-actions">
-      <a class="btn btn-outline-secondary btn-sm" href="{{ route('parrainage.parrains.index') }}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Répertoire</a>
+      @include('partials.retour', ['defaut' => route('parrainage.parrains.index'), 'libelle' => 'Répertoire'])
       <a class="btn btn-outline-secondary btn-sm" href="{{ route('parrainage.appuis.index', ['parrain' => $parrain->id]) }}"><i class="bi bi-gift" aria-hidden="true"></i> Ses appuis</a>
       @if ($prepareListes)
         <a class="btn btn-outline-primary btn-sm" href="{{ route('parrainage.liste-parrain', ['parrain_id' => $parrain->id]) }}"><i class="bi bi-person-heart" aria-hidden="true"></i> Liste d’OEV pour ce parrain</a>

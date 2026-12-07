@@ -2,6 +2,7 @@
 
 use App\Exceptions\RetourApresErreur;
 use App\Http\Middleware\EnTetesSecurite;
+use App\Http\Middleware\MemoriserPageDOrigine;
 use App\Http\Middleware\JetonCsrfSansCookie;
 use App\Http\Middleware\RefuserRequeteTronquee;
 use App\Support\HotesAutorises;
@@ -24,6 +25,9 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         $middleware->append(EnTetesSecurite::class);
+
+        // Lien « Retour » des fiches : page d'origine retenue en session (voir App\Support\PageDOrigine)
+        $middleware->appendToGroup('web', MemoriserPageDOrigine::class);
 
         // Rapport ANSSI du 17/11/2026, Vul-001 : requête tronquée par PHP (max_input_vars) refusée.
         $middleware->prepend(RefuserRequeteTronquee::class);

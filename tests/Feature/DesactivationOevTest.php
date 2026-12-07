@@ -178,6 +178,24 @@ class DesactivationOevTest extends TestCase
         $this->actingAs($this->central)->get(route('oevs.show', $this->oev))->assertOk()->assertSee($actif('oevs.integration'), false);
     }
 
+    public function test_la_fiche_ramene_a_la_page_d_origine(): void
+    {
+        $extraction = route('extraction.index', ['q' => 'OUEDRAOGO']);
+        $fiche = route('oevs.show', $this->oev);
+
+        // Sans page d'origine : la liste de l'étape du dossier
+        $this->actingAs($this->central)->get($fiche)->assertOk()->assertSee('href="' . route('oevs.liste') . '"', false)->assertSee('Liste des OEV');
+
+        // Ouverte depuis « Filtrage et extraction » : retour à la liste filtrée
+        $this->withHeader('Referer', $extraction)->get($fiche)->assertOk()
+            ->assertSee('href="' . e($extraction) . '"', false)->assertSee('Filtrage et extraction');
+        // Après une action sur la fiche (ou sa modification), l'origine reste la même
+        $this->withHeader('Referer', $fiche)->get($fiche)->assertSee('href="' . e($extraction) . '"', false);
+        $this->withHeader('Referer', route('oevs.edit', $this->oev))->get($fiche)->assertSee('href="' . e($extraction) . '"', false);
+        // Un site extérieur n'est jamais retenu
+        $this->withHeader('Referer', 'https://exemple.org/page')->get(route('parrainage.parrains.index'))->assertOk()->assertDontSee('exemple.org');
+    }
+
     public function test_un_oev_desactive_ne_beneficie_plus_d_aucune_aide_puis_est_reactive(): void
     {
         $this->actingAs($this->central)->post(route('oevs.desactiver', $this->oev), ['desactivation_motif' => 'deces'])->assertSessionHasNoErrors();
