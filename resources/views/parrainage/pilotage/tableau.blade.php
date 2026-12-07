@@ -39,18 +39,14 @@
   $p = $indicateurs['profil'];
   $pa = $indicateurs['partenaires'];
   $nd = 'Données non disponibles';
-  $fcfa = fn (?int $n) => $n === null ? $nd : Montant::fcfa($n);
-  // Chiffres clés : la couverture de la zone (l'argent est détaillé dans les blocs) ; définition de chaque chiffre au survol
-  $cartes = [
-      ['libelle' => 'OEV actifs', 'valeur' => Montant::nombre($c['eligibles']), 'aide' => 'Intégrés et non désactivés, dans la zone', 'icone' => 'bi-people', 'couleur' => 'primary',
-          'definition' => 'Dossiers intégrés comme OEV et non désactivés, dans la zone (et du sexe choisi). Base du taux de couverture.'],
-      ['libelle' => 'Parrainés par l’État', 'valeur' => $c['etat'] === null ? null : Montant::nombre($c['etat']), 'aide' => 'Listes définitives arrêtées', 'icone' => 'bi-bank', 'couleur' => 'warning',
-          'definition' => 'OEV retenus sur la liste définitive des sessions de l’année (ou de la session choisie) dont la liste est arrêtée.'],
-      ['libelle' => 'Appuyés par un parrain', 'valeur' => Montant::nombre($c['partenaires']), 'aide' => 'Appuis de l’année, hors « non reçus »', 'icone' => 'bi-gift', 'couleur' => 'success',
-          'definition' => 'OEV ayant au moins un appui d’un parrain pour l’année, sauf les appuis constatés « Non reçu » par le DP ou le DR.'],
-      ['libelle' => 'Couverture', 'valeur' => $c['taux'] === null ? '—' : $c['taux'] . ' %', 'aide' => Montant::nombre($c['appuyes']) . ' OEV appuyés sur ' . Montant::nombre($c['eligibles']), 'icone' => 'bi-bullseye', 'couleur' => 'danger',
-          'definition' => 'Part des OEV actifs appuyés par l’État ou par un parrain (un OEV appuyé par les deux n’est compté qu’une fois).'],
-  ];
+  // DR, DP : leur zone seulement (ni l'enveloppe des sessions, ni le budget global)
+  $cartes = array_values(array_filter([
+      $central ? ['libelle' => 'Enveloppe', 'valeur' => $b['enveloppe'] === null ? 'Non renseignée' : Montant::fcfa($b['enveloppe']), 'aide' => $b['sessions'] . ' session(s) en ' . $f['annee'], 'icone' => 'bi-wallet2', 'couleur' => 'primary'] : null,
+      ['libelle' => 'Montant engagé', 'valeur' => $b['engage'] === null ? null : Montant::fcfa($b['engage']), 'aide' => $central && $b['taux'] !== null ? "{$b['taux']} % de l’enveloppe" : ($central ? 'Liste définitive' : 'Liste définitive, dans votre zone'), 'icone' => 'bi-cash-stack', 'couleur' => 'warning'],
+      ['libelle' => 'OEV éligibles', 'valeur' => Montant::nombre($c['eligibles']), 'aide' => 'Intégrés et actifs', 'icone' => 'bi-people', 'couleur' => 'success'],
+      ['libelle' => 'OEV appuyés', 'valeur' => Montant::nombre($c['appuyes']), 'aide' => $c['taux'] === null ? 'État et partenaires' : "Couverture : {$c['taux']} %", 'icone' => 'bi-heart', 'couleur' => 'danger'],
+  ]));
+  $colonneCarte = count($cartes) === 4 ? 'col-xl-3' : 'col-xl-4';
 @endphp
 
 @section('content')
@@ -119,14 +115,15 @@
   @unless ($disponible)
     <div class="alert alert-info small mt-3 mb-0">
       <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
-      Les chiffres de l’État (listes définitives, paiements, résultats) ne sont pas disponibles pour le moment. Les appuis des parrains sont comptés.
+      Les chiffres de l’État (liste définitive, montant engagé, résultats scolaires) s’afficheront quand les modules Sélection et Suivi scolaire seront branchés.
+      Les appuis des partenaires sont déjà comptés.
     </div>
   @endunless
 
-  <section class="row g-3 mt-1" aria-label="Chiffres clés">
+  <section class="row g-3 mt-1" aria-label="Indicateurs clés">
     @foreach ($cartes as $carte)
-      <div class="col-12 col-sm-6 col-xl-3">
-        <article class="metric-card metric-{{ $carte['couleur'] }}" title="{{ $carte['definition'] }}">
+      <div class="col-12 col-sm-6 {{ $colonneCarte }}">
+        <article class="metric-card metric-{{ $carte['couleur'] }}">
           <div class="metric-top">
             <span class="metric-label">{{ $carte['libelle'] }}</span>
             <span class="metric-icon"><i class="bi {{ $carte['icone'] }}" aria-hidden="true"></i></span>
@@ -139,33 +136,18 @@
   </section>
 
   <div class="row g-3 mt-1">
-    {{-- 1. Parrainage de l'État : même périmètre pour l'enveloppe, l'engagé et le versé (sessions dont la liste est arrêtée) --}}
-    <div class="col-12 col-xl-7">
+    {{-- Budget : niveau central seulement --}}
+    @if ($central)
+    <div class="col-12 col-xl-6">
       <section class="oev-carte h-100">
-        <h2 class="oev-carte-titre"><i class="bi bi-bank" aria-hidden="true"></i> Parrainage de l’État</h2>
+        <h2 class="oev-carte-titre"><i class="bi bi-wallet2" aria-hidden="true"></i> Budget</h2>
         <div class="oev-infos">
-          @if ($central)
-            <div class="oev-info" title="Total des enveloppes des sessions dont la liste définitive est arrêtée."><span class="oev-info-label">Enveloppe</span><span class="oev-info-valeur">{{ $b['enveloppe'] === null ? 'Non renseignée' : Montant::fcfa($b['enveloppe']) }}</span></div>
-          @endif
-          <div class="oev-info" title="Somme des montants retenus des OEV de la liste définitive (zone, type d’appui et sexe choisis)."><span class="oev-info-label">Montant engagé</span><span class="oev-info-valeur">{{ $fcfa($b['engage']) }}</span></div>
-          <div class="oev-info" title="Montants des OEV dont l’établissement a reçu les fonds (réception enregistrée)."><span class="oev-info-label">Versé aux établissements</span><span class="oev-info-valeur">{{ Montant::fcfa($b['verse']) }}</span></div>
-          <div class="oev-info" title="Montant engagé moins le montant versé."><span class="oev-info-label">Reste à verser</span><span class="oev-info-valeur">{{ $fcfa($b['reste_a_verser']) }}</span></div>
-          @if ($central)
-            <div class="oev-info" title="Montant engagé rapporté à l’enveloppe des mêmes sessions."><span class="oev-info-label">Taux de consommation</span><span class="oev-info-valeur">{{ $b['taux'] === null ? '—' : $b['taux'] . ' %' }}</span></div>
-          @endif
+          <div class="oev-info"><span class="oev-info-label">Enveloppe</span><span class="oev-info-valeur">{{ $b['enveloppe'] === null ? 'Non renseignée' : Montant::fcfa($b['enveloppe']) }}</span></div>
+          <div class="oev-info"><span class="oev-info-label">Montant engagé (liste définitive)</span><span class="oev-info-valeur">{{ $b['engage'] === null ? $nd : Montant::fcfa($b['engage']) }}</span></div>
+          <div class="oev-info"><span class="oev-info-label">Reste</span><span class="oev-info-valeur">{{ $b['reste'] === null ? ($b['enveloppe'] === null ? '—' : $nd) : Montant::fcfa($b['reste']) }}</span></div>
+          <div class="oev-info"><span class="oev-info-label">Taux de consommation</span><span class="oev-info-valeur">{{ $b['taux'] === null ? ($b['enveloppe'] === null ? '—' : $nd) : $b['taux'] . ' %' }}</span></div>
         </div>
-        <div class="oev-infos mt-2">
-          <div class="oev-info" title="OEV de la liste dont l’établissement a reçu les fonds."><span class="oev-info-label">OEV payés</span><span class="oev-info-valeur">{{ Montant::nombre($b['oev_payes']) }}</span></div>
-          <div class="oev-info" title="OEV de la liste dont l’établissement n’a pas encore reçu les fonds (ou sans établissement)."><span class="oev-info-label">OEV à payer</span><span class="oev-info-valeur">{{ Montant::nombre($b['oev_a_payer']) }}</span></div>
-          <div class="oev-info" title="OEV non payés à la clôture de la session : ils peuvent être retenus par une session ultérieure."><span class="oev-info-label">OEV reversés</span><span class="oev-info-valeur">{{ Montant::nombre($b['oev_reverses']) }}</span></div>
-        </div>
-        @if ($central)
-          <p class="small text-muted mt-2 mb-0">
-            {{ $b['sessions'] }} session(s) dont la liste est arrêtée{{ $f['session'] ? '' : ' en ' . $f['annee'] }}.
-            @if ($b['sessions_en_cours']) {{ $b['sessions_en_cours'] }} session(s) en cours de sélection ne sont pas comptées. @endif
-          </p>
-        @endif
-        @if ($central && $b['quotas'])
+        @if ($b['quotas'])
           <h3 class="h6 mt-3">Par région (quotas)</h3>
           <div class="table-responsive">
             <table class="table table-sm align-middle mb-0">
@@ -182,82 +164,31 @@
               </tbody>
             </table>
           </div>
+        @elseif (! $f['session'])
+          <p class="text-muted small mt-3 mb-0">Choisissez une session pour voir ses quotas par région.</p>
         @endif
       </section>
     </div>
+    @endif
 
-    {{-- 2. Appuis des parrains : l'année entière (ils ne dépendent pas des sessions), avec les constats de remise --}}
-    <div class="col-12 col-xl-5">
-      <section class="oev-carte h-100">
-        <h2 class="oev-carte-titre"><i class="bi bi-gift" aria-hidden="true"></i> Appuis des parrains · {{ $f['annee'] }}</h2>
-        @if ($f['session'])
-          <p class="small text-muted">Les appuis des parrains ne dépendent pas des sessions : ce bloc porte sur toute l’année {{ $f['annee'] }}.</p>
-        @endif
-        <div class="oev-infos">
-          <div class="oev-info" title="Appuis enregistrés pour l’année (listes d’OEV remises aux parrains)."><span class="oev-info-label">Appuis</span><span class="oev-info-valeur">{{ Montant::nombre($pa['appuis']) }}</span></div>
-          <div class="oev-info" title="Parrains actifs{{ $f['perimetre']->region ? ' ayant appuyé des OEV de la zone' : '' }}."><span class="oev-info-label">Parrains actifs</span><span class="oev-info-valeur">{{ $pa['actifs'] }}</span></div>
-          <div class="oev-info" title="Somme des montants des appuis (les appuis en nature n’ont pas de montant)."><span class="oev-info-label">Montant</span><span class="oev-info-valeur">{{ Montant::fcfa($pa['montant']) }}</span></div>
-        </div>
-        <h3 class="h6 mt-3">Remise à l’enfant (constats des DP et DR)</h3>
-        @include('parrainage.pilotage._barres', ['couleur' => 'success', 'base' => $pa['appuis'], 'lignes' => [
-            ['libelle' => 'Reçus', 'total' => $pa['constats'][App\Models\AppuiPartenaire::RECU]],
-            ['libelle' => 'Reçus en partie', 'total' => $pa['constats'][App\Models\AppuiPartenaire::RECU_EN_PARTIE]],
-            ['libelle' => 'Non reçus', 'total' => $pa['constats'][App\Models\AppuiPartenaire::NON_RECU]],
-            ['libelle' => 'À vérifier', 'total' => $pa['constats']['a_verifier']],
-        ], 'vide' => 'Aucun appui de parrain pour cette année.'])
-        @if ($pa['parParrain']->isNotEmpty())
-          <h3 class="h6 mt-3">Par parrain</h3>
-          <div class="table-responsive">
-            <table class="table table-sm align-middle mb-0">
-              <thead><tr><th scope="col">Parrain</th><th scope="col" class="text-end">OEV</th><th scope="col" class="text-end">Montant</th></tr></thead>
-              <tbody>
-                @foreach ($pa['parParrain'] as $ligne)
-                  <tr><td>{{ $ligne['libelle'] }}</td><td class="text-end">{{ $ligne['oev'] }}</td><td class="text-end text-nowrap">{{ Montant::fcfa($ligne['montant']) }}</td></tr>
-                @endforeach
-              </tbody>
-            </table>
-          </div>
-          <h3 class="h6 mt-3">Par nature d’appui</h3>
-          <ul class="list-unstyled small mb-0">
-            @foreach ($pa['parNature'] as $ligne)
-              <li class="d-flex justify-content-between gap-2"><span>{{ $ligne['libelle'] }}</span><span class="text-muted text-nowrap">{{ $ligne['oev'] }} OEV · {{ Montant::fcfa($ligne['montant']) }}</span></li>
-            @endforeach
-          </ul>
-        @endif
-      </section>
-    </div>
-
-    {{-- 3. Couverture : la base (OEV actifs), puis qui les appuie --}}
-    <div class="col-12 col-xl-5">
+    {{-- Couverture --}}
+    <div class="col-12 {{ $central ? 'col-xl-6' : '' }}">
       <section class="oev-carte h-100">
         <h2 class="oev-carte-titre"><i class="bi bi-bullseye" aria-hidden="true"></i> Couverture</h2>
-        @include('parrainage.pilotage._barres', ['couleur' => 'primary', 'base' => $c['eligibles'], 'lignes' => array_values(array_filter([
-            ['libelle' => 'Parrainés par l’État', 'total' => $c['etat'] ?? 0],
-            ['libelle' => 'Appuyés par un parrain', 'total' => $c['partenaires']],
-            $c['les_deux'] === null ? null : ['libelle' => 'Par l’État et un parrain', 'total' => $c['les_deux']],
-            ['libelle' => 'Appuyés (au total)', 'total' => $c['appuyes']],
-        ])), 'vide' => 'Aucun OEV appuyé dans cette zone.'])
+        @include('parrainage.pilotage._barres', ['couleur' => 'primary', 'lignes' => [
+            ['libelle' => 'OEV éligibles', 'total' => $c['eligibles']],
+            ['libelle' => 'Bénéficiaires de l’État', 'total' => $c['etat'] ?? 0],
+            ['libelle' => 'Appuyés par un partenaire (hors non reçus)', 'total' => $c['partenaires']],
+        ], 'vide' => 'Aucun OEV éligible dans cette zone.'])
         <p class="small text-muted mt-3 mb-0">
-          Pourcentages rapportés aux <strong>{{ Montant::nombre($c['eligibles']) }} OEV actifs</strong> de la zone.
-          Couverture : <strong>{{ $c['taux'] === null ? '—' : $c['taux'] . ' %' }}</strong> (un OEV appuyé par l’État et par un parrain n’est compté qu’une fois).
+          Taux de couverture : <strong>{{ $c['taux'] === null ? '—' : $c['taux'] . ' %' }}</strong>
+          ({{ $c['appuyes'] }} OEV appuyé(s) par l’État ou un partenaire sur {{ $c['eligibles'] }}).
+          @if ($c['etat'] === null) Bénéficiaires de l’État : {{ mb_strtolower($nd) }}. @endif
         </p>
       </section>
     </div>
 
-    {{-- 4. Résultats de fin d'année des parrainés de l'État --}}
-    <div class="col-12 col-xl-7">
-      <section class="oev-carte h-100">
-        <h2 class="oev-carte-titre"><i class="bi bi-mortarboard" aria-hidden="true"></i> Résultats des parrainés de l’État · {{ $f['annee'] }}</h2>
-        @if ($indicateurs['resultats'] === null)
-          <p class="text-muted small mb-0">{{ $nd }}.</p>
-        @else
-          @include('parrainage.pilotage._barres', ['couleur' => 'primary', 'lignes' => $indicateurs['resultats'], 'base' => collect($indicateurs['resultats'])->sum('total'), 'vide' => 'Aucun suivi de fin d’année renseigné pour ces parrainés.'])
-          <p class="small text-muted mt-3 mb-0">D’après les suivis de fin d’année (appui scolaire) des OEV parrainés par l’État ; les appuis des parrains n’ont pas de suivi.</p>
-        @endif
-      </section>
-    </div>
-
-    {{-- Profil des OEV appuyés (État ou parrain) --}}
+    {{-- Profil des OEV appuyés : chiffres clés, puis un bloc par thème (nombre et part du total) --}}
     @php
       $totalProfil = $p['total'];
       $part = fn (int $n) => $totalProfil ? round($n / $totalProfil * 100) : 0;
@@ -267,7 +198,7 @@
     @endphp
     <div class="col-12">
       <section class="oev-carte">
-        <h2 class="oev-carte-titre"><i class="bi bi-person-badge" aria-hidden="true"></i> Profil des OEV appuyés (État ou parrain)</h2>
+        <h2 class="oev-carte-titre"><i class="bi bi-person-badge" aria-hidden="true"></i> Profil des OEV appuyés</h2>
         @if ($totalProfil === 0)
           <p class="text-muted mb-0">Aucun OEV appuyé pour ces filtres.</p>
         @else
@@ -277,6 +208,13 @@
             <div class="pil-chiffre pil-chiffre--garcons"><i class="bi bi-gender-male" aria-hidden="true"></i><strong>{{ $part($garcons) }} %</strong><span>{{ $garcons }} garçon(s)</span></div>
             <div class="pil-chiffre"><i class="bi bi-universal-access" aria-hidden="true"></i><strong>{{ $part($avecHandicap) }} %</strong><span>{{ $avecHandicap }} en situation de handicap</span></div>
           </div>
+
+          {{-- Répartition filles / garçons sur une barre unique (décorative : chiffres donnés juste au-dessus) --}}
+          <div class="pil-sexes mt-3" aria-hidden="true">
+            @if ($filles)<span class="pil-sexes-filles" style="width: {{ $part($filles) }}%">{{ $part($filles) >= 12 ? 'Filles ' . $part($filles) . ' %' : '' }}</span>@endif
+            @if ($garcons)<span class="pil-sexes-garcons" style="width: {{ 100 - $part($filles) }}%">{{ (100 - $part($filles)) >= 12 ? 'Garçons ' . (100 - $part($filles)) . ' %' : '' }}</span>@endif
+          </div>
+
           <div class="pil-blocs mt-4">
             <div class="pil-bloc">
               <h3 class="pil-bloc-titre"><i class="bi bi-calendar3" aria-hidden="true"></i> Âge</h3>
@@ -294,6 +232,61 @@
               @endif
             </div>
           </div>
+        @endif
+      </section>
+    </div>
+
+    {{-- Partenaires --}}
+    <div class="col-12 col-xl-7">
+      <section class="oev-carte h-100">
+        <h2 class="oev-carte-titre"><i class="bi bi-people" aria-hidden="true"></i> Partenaires</h2>
+        <p class="mb-3">
+          <strong>{{ $pa['actifs'] }}</strong> parrain(s) actif(s){{ $f['perimetre']->region ? ' ayant appuyé des OEV de la zone' : '' }} ·
+          <strong>{{ $c['partenaires'] }}</strong> OEV appuyé(s) · <strong>{{ Montant::fcfa($pa['montant']) }}</strong>
+        </p>
+        @if ($pa['parParrain']->isEmpty())
+          <p class="text-muted small mb-0">Aucun appui de partenaire pour {{ $f['annee'] }}.</p>
+        @else
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+              <thead><tr><th scope="col">Parrain</th><th scope="col" class="text-end">OEV appuyés</th><th scope="col" class="text-end">Montant</th></tr></thead>
+              <tbody>
+                @foreach ($pa['parParrain'] as $ligne)
+                  <tr><td>{{ $ligne['libelle'] }}</td><td class="text-end">{{ $ligne['oev'] }}</td><td class="text-end text-nowrap">{{ Montant::fcfa($ligne['montant']) }}</td></tr>
+                @endforeach
+              </tbody>
+            </table>
+          </div>
+        @endif
+      </section>
+    </div>
+    <div class="col-12 col-xl-5">
+      <section class="oev-carte h-100">
+        <h2 class="oev-carte-titre"><i class="bi bi-gift" aria-hidden="true"></i> Par nature d’appui</h2>
+        @include('parrainage.pilotage._barres', ['couleur' => 'success', 'lignes' => $pa['parNature']->map(fn ($l) => ['libelle' => $l['libelle'], 'total' => $l['oev']]), 'vide' => 'Aucun appui de partenaire.'])
+        @if ($pa['parNature']->isNotEmpty())
+          <ul class="list-unstyled small text-muted mt-3 mb-0">
+            @foreach ($pa['parNature'] as $ligne)
+              <li>{{ $ligne['libelle'] }} : {{ Montant::fcfa($ligne['montant']) }}</li>
+            @endforeach
+          </ul>
+        @endif
+      </section>
+    </div>
+
+    {{-- Résultats --}}
+    <div class="col-12">
+      <section class="oev-carte">
+        <h2 class="oev-carte-titre"><i class="bi bi-mortarboard" aria-hidden="true"></i> Résultats des parrainés de l’État</h2>
+        @if ($indicateurs['resultats'] === null)
+          <p class="text-muted small mb-0">{{ $nd }} : les résultats viendront du module Suivi scolaire.</p>
+        @else
+          @include('parrainage.pilotage._barres', ['couleur' => 'primary', 'lignes' => $indicateurs['resultats'], 'vide' => 'Aucun résultat enregistré pour cette année.'])
+          <p class="small text-muted mt-3 mb-0">
+            @foreach ($indicateurs['resultats'] as $ligne)
+              {{ $ligne['libelle'] }} : {{ $ligne['taux'] === null ? '—' : $ligne['taux'] . ' %' }}@unless ($loop->last) · @endunless
+            @endforeach
+          </p>
         @endif
       </section>
     </div>

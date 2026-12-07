@@ -369,11 +369,9 @@ voyez ce qui concerne votre province dans les **Listes validées** (§ 6).
 
 - **Parrains** : répertoire des parrains et de leurs protocoles d'entente (tenu par le niveau
   central) ; **Ses appuis**, sur la fiche d'un parrain, mène à leur suivi (voir § 5).
-- **Pilotage**, pour votre province seulement (sans l'enveloppe ni le budget des sessions) :
-  parrainage de l'État (montant engagé, versé aux établissements, reste à verser, OEV payés, à payer,
-  reversés), appuis des parrains de l'année (et leur remise à l'enfant), couverture des OEV actifs,
-  résultats des parrainés de l'État et profil des OEV appuyés. La définition de chaque chiffre
-  s'affiche au survol. Filtrable par année scolaire, session, type d'appui et sexe.
+- **Pilotage** : montant engagé, couverture, profil des OEV appuyés (âge, cycle, vulnérabilités),
+  partenaires et résultats scolaires, pour votre province seulement (sans l'enveloppe ni le budget
+  des sessions). Le tableau est filtrable par année scolaire, session, type d'appui et sexe.
 
 ![Pilotage du parrainage](captures/dp-27-pilotage.jpg)
 

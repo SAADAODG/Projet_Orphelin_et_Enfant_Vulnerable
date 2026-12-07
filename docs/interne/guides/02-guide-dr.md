@@ -134,9 +134,8 @@ ouvrez pas la fiche. Vous en voyez ce qui concerne votre région dans les **List
   pouvez les compléter ou les corriger (**Modifier le constat**). Chaque constat est tracé dans le journal.
 - **Suivi des parrainés** : résultats de fin d'année et recommandations saisis par les DP de votre
   région ; utile pour relancer une province en retard (« À renseigner »).
-- **Pilotage** : tableau de bord du parrainage de votre région, sans l'enveloppe ni le budget des
-  sessions : parrainage de l'État (engagé, versé, reste à verser, OEV payés, à payer, reversés),
-  appuis des parrains et leur remise, couverture, résultats et profil des OEV appuyés.
+- **Pilotage** : tableau de bord du parrainage de votre région (montant engagé, couverture, profil
+  des OEV appuyés, résultats), sans l'enveloppe ni le budget des sessions.
 - **Filtrage et extraction**, **Liste des OEV** et **OEV sortants** : voir la
   [prise en main](00-prise-en-main.md).
 

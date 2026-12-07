@@ -161,40 +161,32 @@ class PilotageParrainageTest extends TestCase
             ->assertDontSee('Taux de consommation')->assertDontSee('Enveloppe');
     }
 
-    public function test_le_pilotage_montre_le_paiement_la_remise_et_une_couverture_coherente(): void
+    public function test_le_pilotage_est_conforme_aux_appuis_non_recus_et_aux_sessions_en_cours(): void
     {
-        $ecole = \App\Models\Ecole::create(['commune_id' => $this->ouagadougou->id, 'nom' => 'École payée', 'rib' => 'BF01']);
         $retenu = fn (Oev $oev, string $statut = \App\Models\BeneficiaireSession::RETENU) => $this->session->beneficiaires()->create([
-            'oev_id' => $oev->id, 'type_appui' => 'scolaire', 'statut' => $statut, 'region_id' => $oev->region_id,
-            'etablissement_id' => $ecole->id, 'montant_retenu' => 30_000,
+            'oev_id' => $oev->id, 'type_appui' => 'scolaire', 'statut' => $statut, 'region_id' => $oev->region_id, 'montant_retenu' => 30_000,
         ]);
-        [$paye, $aPayer, $reverse, $parrainSeul, $lesDeux] = collect(range(1, 5))->map(fn () => $this->oev($this->ouagadougou))->all();
-        $retenu($paye);
+        [$etat, $reverse, $parrainSeul, $lesDeux, $nonRecu] = collect(range(1, 5))->map(fn () => $this->oev($this->ouagadougou))->all();
+        $retenu($etat);
         $retenu($lesDeux);
-        \App\Models\PaiementEtablissement::create(['session_parrainage_id' => $this->session->id, 'etablissement_id' => $ecole->id,
-            'montant' => 60_000, 'nombre_oev' => 2, 'recu_le' => now()->toDateString()]);
-        $autreEcole = \App\Models\Ecole::create(['commune_id' => $this->ouagadougou->id, 'nom' => 'École à payer', 'rib' => 'BF02']);
-        $retenu($aPayer)->update(['etablissement_id' => $autreEcole->id]);
+        // Reversé à la clôture (non payé) : ni engagé ni compté comme parrainé
         $retenu($reverse, \App\Models\BeneficiaireSession::REPORTE);
         $scolaire = NatureAppui::where('code', 'scolaire')->value('id');
         AppuiPartenaire::create(['oev_id' => $parrainSeul->id, 'parrain_id' => $this->parrain->id, 'annee' => '2026-2027', 'nature_appui_id' => $scolaire, 'constat' => AppuiPartenaire::RECU]);
         AppuiPartenaire::create(['oev_id' => $lesDeux->id, 'parrain_id' => $this->parrain->id, 'annee' => '2026-2027', 'nature_appui_id' => $scolaire]);
-        // Non reçu : compté dans les constats, pas dans la couverture
-        AppuiPartenaire::create(['oev_id' => $aPayer->id, 'parrain_id' => $this->parrain->id, 'annee' => '2026-2027', 'nature_appui_id' => $scolaire, 'constat' => AppuiPartenaire::NON_RECU]);
+        // Appui constaté « Non reçu » : l'enfant n'est pas compté comme appuyé
+        AppuiPartenaire::create(['oev_id' => $nonRecu->id, 'parrain_id' => $this->parrain->id, 'annee' => '2026-2027', 'nature_appui_id' => $scolaire, 'constat' => AppuiPartenaire::NON_RECU]);
+        // Session encore en sélection : son enveloppe n'entre pas dans le taux de consommation
+        SessionParrainage::create(['description' => 'En cours', 'annee' => '2026-2027', 'numero' => 2, 'type_appui' => SessionParrainage::TYPE_SCOLAIRE,
+            'enveloppe' => 500_000, 'date_ouverture' => '2026-11-01', 'etat' => SessionParrainage::ETAT_EN_COURS]);
 
         $this->actingAs($this->central)->get(route('parrainage.pilotage.index', ['annee' => '2026-2027']))->assertOk()
-            ->assertViewHas('indicateurs', fn ($i) => $i['budget']['engage'] === 90_000
-                && $i['budget']['verse'] === 60_000 && $i['budget']['reste_a_verser'] === 30_000
-                && [$i['budget']['oev_payes'], $i['budget']['oev_a_payer'], $i['budget']['oev_reverses']] === [2, 1, 1]
-                && $i['couverture']['etat'] === 3 && $i['couverture']['partenaires'] === 2 && $i['couverture']['les_deux'] === 1
-                && $i['couverture']['appuyes'] === 4 && $i['couverture']['eligibles'] === 5
-                && $i['partenaires']['constats'] === [AppuiPartenaire::RECU => 1, AppuiPartenaire::RECU_EN_PARTIE => 0, AppuiPartenaire::NON_RECU => 1, 'a_verifier' => 1])
-            ->assertSee('Parrainage de l’État', false)->assertSee('Versé aux établissements')->assertSee('Remise à l’enfant', false)
-            ->assertSee('Résultats des parrainés de l’État', false);
-
-        // Session choisie : les appuis des parrains restent ceux de l'année entière, et l'écran le dit
-        $this->get(route('parrainage.pilotage.index', ['annee' => '2026-2027', 'session_id' => $this->session->id]))->assertOk()
-            ->assertSee('ce bloc porte sur toute l’année', false);
+            ->assertViewHas('indicateurs', fn ($i) => $i['budget']['engage'] === 60_000 && $i['budget']['enveloppe'] === 1_000_000
+                && $i['budget']['taux'] === 6.0 && $i['budget']['sessions'] === 1
+                && $i['couverture']['etat'] === 2 && $i['couverture']['partenaires'] === 2
+                && $i['couverture']['appuyes'] === 3 && $i['couverture']['eligibles'] === 5)
+            ->assertSee('Enveloppe')->assertSee('Budget')->assertSee('Résultats des parrainés de l’État', false)
+            ->assertSee('Appuyés par un partenaire (hors non reçus)');
     }
 
     public function test_le_tableau_de_bord_avec_les_donnees_de_l_etat(): void
