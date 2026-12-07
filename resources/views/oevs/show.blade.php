@@ -387,84 +387,6 @@
           @endif
         </section>
 
-        {{-- Scolarité --}}
-        <section class="oev-carte">
-          <h2 class="oev-carte-titre"><i class="bi bi-mortarboard" aria-hidden="true"></i> Scolarité</h2>
-          <div class="d-flex flex-wrap gap-2 mb-3">
-            @if ($oev->situation_scolaire)
-              <span class="badge rounded-pill text-bg-{{ $oev->situation_scolaire === 'scolarise' ? 'success' : 'warning' }}">{{ $oev->libelle('situation_scolaire', Oev::SITUATIONS_SCOLAIRES) }}</span>
-            @endif
-            @if ($oev->niveau_etude)<span class="oev-puce">{{ $oev->libelle('niveau_etude', Oev::NIVEAUX_ETUDE) }}</span>@endif
-            @if ($oev->systeme_educatif)<span class="oev-puce">{{ $oev->libelle('systeme_educatif', Oev::SYSTEMES_EDUCATIFS) }}</span>@endif
-          </div>
-          @if ($oev->raison_non_scolarisation)
-            <div class="alert alert-warning py-2 small">
-              <strong>Raison de la non-scolarisation :</strong> {{ $oev->libelle('raison_non_scolarisation', Oev::RAISONS_NON_SCOLARISATION) }}{{ $oev->raison_non_scolarisation_precision ? ' — ' . $oev->raison_non_scolarisation_precision : '' }}
-            </div>
-          @endif
-          <div class="oev-annees">
-            <div class="oev-annee">
-              <h3>Année précédente</h3>
-              <dl>
-                <div><dt>Établissement fréquenté</dt><dd>{{ $oev->etablissement_precedent ?: '—' }}</dd></div>
-                <div><dt>Classe</dt><dd>{{ Oev::toutesLesClasses()[$oev->classe_precedente] ?? '—' }}</dd></div>
-                <div><dt>Moyenne annuelle</dt><dd>{{ $oev->moyenne_annuelle !== null ? number_format((float) $oev->moyenne_annuelle, 2, ',', ' ') . ' / ' . Oev::baremeMoyenne($oev->classe_precedente) : '—' }}</dd></div>
-                <div>
-                  <dt>Appréciation</dt>
-                  <dd>
-                    @if ($oev->appreciation)
-                      <span class="badge rounded-pill text-bg-{{ ['admis' => 'success', 'redouble' => 'warning', 'exclu' => 'danger'][$oev->appreciation] ?? 'secondary' }}">{{ $oev->libelle('appreciation', Oev::APPRECIATIONS) }}</span>
-                    @else
-                      —
-                    @endif
-                  </dd>
-                </div>
-              </dl>
-            </div>
-            <div class="oev-annee-fleche" aria-hidden="true"><i class="bi bi-arrow-right-circle"></i></div>
-            <div class="oev-annee is-courante">
-              <h3>Année en cours</h3>
-              @if ($oev->situation_scolaire === 'scolarise')
-                <dl>
-                  <div><dt>Établissement fréquenté</dt><dd>{{ $oev->etablissement_actuel }} @if ($oev->type_etablissement)<span class="badge rounded-pill text-bg-light border ms-1">{{ $oev->libelle('type_etablissement', Oev::TYPES_ETABLISSEMENT) }}</span>@endif</dd></div>
-                  @if ($oev->rib_etablissement)<div><dt>RIB de l’établissement</dt><dd>{{ $oev->rib_etablissement }}</dd></div>@endif
-                  <div><dt>Classe</dt><dd>{{ Oev::toutesLesClasses()[$oev->classe] ?? ($oev->classe ?: '—') }}</dd></div>
-                  <div><dt>Frais de scolarité</dt><dd>{{ $oev->frais_scolarite !== null ? number_format($oev->frais_scolarite, 0, ',', ' ') . ' FCFA' : '—' }}</dd></div>
-                  <div>
-                    <dt>Performances</dt>
-                    <dd>
-                      @if ($oev->performance_scolaire)
-                        <span class="badge rounded-pill text-bg-{{ ['bonnes' => 'success', 'passables' => 'primary', 'faibles' => 'warning', 'irregulieres' => 'warning', 'difficultes' => 'danger'][$oev->performance_scolaire] ?? 'secondary' }}">{{ $oev->libelle('performance_scolaire', Oev::PERFORMANCES_SCOLAIRES) }}</span>
-                        @if ($oev->performance_difficultes)<div class="small fw-normal mt-1">{{ $oev->performance_difficultes }}</div>@endif
-                      @else
-                        —
-                      @endif
-                    </dd>
-                  </div>
-                </dl>
-              @else
-                <p class="text-muted small mb-0">L’enfant n’est pas scolarisé cette année.</p>
-              @endif
-            </div>
-          </div>
-          @if ($oev->formation_professionnelle)
-            <div class="oev-infos mt-3">
-              {!! $info('Formation professionnelle', 'Oui' . ($oev->formation_etat ? ' — ' . mb_strtolower($oev->libelle('formation_etat', Oev::ETATS_FORMATION)) : '')) !!}
-              {!! $infoSi('Filière', $oev->formation_filiere) !!}
-              {!! $infoSi('Type de centre', $oev->formation_type_centre ? $oev->libelle('formation_type_centre', Oev::TYPES_ETABLISSEMENT) : null) !!}
-              {!! $infoSi('Centre de formation', $oev->centreFormation?->nom) !!}
-              {!! $infoSi('Durée de la formation', $oev->formation_duree_mois ? $oev->formation_duree_mois . ' mois' : null) !!}
-              {!! $infoSi('Durée déjà reçue', $oev->formation_duree_recue_mois !== null ? $oev->formation_duree_recue_mois . ' mois' : null) !!}
-              {!! $infoSi('Frais de formation', $oev->frais_formation !== null ? number_format($oev->frais_formation, 0, ',', ' ') . ' FCFA' : null) !!}
-            </div>
-          @endif
-          @if ($oev->souhait_avenir)
-            <div class="alert alert-info py-2 small mt-3 mb-0">
-              <i class="bi bi-signpost me-1" aria-hidden="true"></i>
-              <strong>Souhait de l’enfant :</strong> {{ $oev->libelle('souhait_avenir', Oev::SOUHAITS_AVENIR) }}{{ $oev->souhait_avenir_precision ? ' — ' . $oev->souhait_avenir_precision : '' }}
-            </div>
-          @endif
-        </section>
       </div>
     </div>
 
@@ -548,8 +470,19 @@
       </div>
     </div>
 
-    {{-- Parcours scolaire et professionnel, année par année (rien n'est écrasé : l'historique vient des suivis) --}}
-    @if (count($cursus) > 1 || $oev->estIntegre())
+    {{-- Parcours scolaire et professionnel, de l'année en cours aux plus anciennes (l'historique vient des suivis).
+         Il remplace l'ancien bloc « Scolarité » : la ligne de l'année en cours reprend les détails de la fiche. --}}
+    @php
+      $detailsActuels = array_filter([
+          $oev->niveau_etude ? $oev->libelle('niveau_etude', Oev::NIVEAUX_ETUDE) : null,
+          $oev->systeme_educatif ? $oev->libelle('systeme_educatif', Oev::SYSTEMES_EDUCATIFS) : null,
+          $oev->situation_scolaire === 'scolarise' && $oev->rib_etablissement ? 'RIB : ' . $oev->rib_etablissement : null,
+          $oev->formation_professionnelle && $oev->centreFormation ? 'Centre : ' . $oev->centreFormation->nom : null,
+          $oev->formation_professionnelle && $oev->formation_duree_recue_mois !== null ? 'Déjà reçu : ' . $oev->formation_duree_recue_mois . ' mois' : null,
+      ]);
+      $performance = $oev->situation_scolaire === 'scolarise' && $oev->performance_scolaire ? $oev->libelle('performance_scolaire', Oev::PERFORMANCES_SCOLAIRES) : null;
+      $souhait = $oev->souhait_avenir ? $oev->libelle('souhait_avenir', Oev::SOUHAITS_AVENIR) . ($oev->souhait_avenir_precision ? ' — ' . $oev->souhait_avenir_precision : '') : null;
+    @endphp
       <div class="col-12">
         <section class="oev-carte" id="cursus">
           <h2 class="oev-carte-titre"><i class="bi bi-mortarboard" aria-hidden="true"></i> Parcours scolaire et professionnel</h2>
@@ -559,7 +492,10 @@
                 <tr><th scope="col">Année</th><th scope="col">Scolarité / formation</th><th scope="col">Frais</th><th scope="col">Résultat</th><th scope="col">Parrainage et suite</th></tr>
               </thead>
               <tbody>
-                @foreach ($cursus as $etape)
+                @foreach (array_reverse($cursus) as $etape)
+                  @php
+                    $actuelle = $etape['periode'] === 'actuelle';
+                  @endphp
                   <tr @class(['table-light' => $etape['periode'] === 'actuelle'])>
                     <td class="text-nowrap fw-semibold">
                       {{ $etape['annee'] }}
@@ -568,13 +504,16 @@
                     <td>
                       <span class="fw-semibold">{{ $etape['situation'] }}</span>
                       @if ($etape['detail'])<span class="d-block small text-muted">{{ $etape['detail'] }}</span>@endif
+                      @if ($actuelle && $detailsActuels)<span class="d-block small text-muted">{{ implode(' · ', $detailsActuels) }}</span>@endif
                     </td>
                     <td class="small text-nowrap">{{ $etape['frais'] ?? '—' }}</td>
                     <td class="small">
                       @if ($etape['resultat'])
                         <span class="badge rounded-pill text-bg-{{ $etape['couleur'] ?? 'secondary' }}">{{ $etape['resultat'] }}</span>
-                      @elseif ($etape['periode'] === 'actuelle')
+                      @elseif ($actuelle)
                         <span class="text-muted">En cours</span>
+                        @if ($performance)<span class="d-block">Performances : {{ $performance }}</span>@endif
+                        @if ($oev->performance_difficultes)<span class="d-block text-muted">{{ $oev->performance_difficultes }}</span>@endif
                       @else
                         —
                       @endif
@@ -584,7 +523,8 @@
                       @if ($etape['parrainage'])<span class="d-block text-success">{{ $etape['parrainage'] }}</span>@endif
                       @if ($etape['suite'])<span class="d-block">{{ $etape['suite'] }}</span>@endif
                       @if ($etape['observation'])<span class="d-block text-muted fst-italic">{{ $etape['observation'] }}</span>@endif
-                      @if (! $etape['parrainage'] && ! $etape['suite'])<span class="text-muted">—</span>@endif
+                      @if ($actuelle && $souhait)<span class="d-block"><i class="bi bi-signpost me-1" aria-hidden="true"></i>Souhait de l’enfant : {{ $souhait }}</span>@endif
+                      @if (! $etape['parrainage'] && ! $etape['suite'] && ! ($actuelle && $souhait))<span class="text-muted">—</span>@endif
                     </td>
                   </tr>
                 @endforeach
@@ -593,7 +533,6 @@
           </div>
         </section>
       </div>
-    @endif
 
     {{-- Dossier --}}
     <div class="col-12">

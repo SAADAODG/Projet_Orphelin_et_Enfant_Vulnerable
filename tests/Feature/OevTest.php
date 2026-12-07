@@ -297,7 +297,7 @@ class OevTest extends TestCase
         $this->actingAs($this->dp)->post(route('oevs.store'), $this->donneesOev(['rib_etablissement' => 'BF042 01001 012345678901 23']))->assertSessionHasNoErrors();
         $oev = Oev::firstOrFail();
         $this->assertSame('BF042 01001 012345678901 23', $oev->rib_etablissement);
-        $this->get(route('oevs.show', $oev))->assertSee('RIB de l’établissement', false)->assertSee('BF042 01001 012345678901 23');
+        $this->get(route('oevs.show', $oev))->assertSee('RIB : BF042 01001 012345678901 23', false);
     }
 
     public function test_le_bulletin_n_est_demande_qu_avec_une_annee_precedente(): void
@@ -382,7 +382,7 @@ class OevTest extends TestCase
         $this->assertSame('non_scolarise', $oev->situation_scolaire);
         $this->assertSame('financieres', $oev->raison_non_scolarisation);
         $this->assertNull($oev->etablissement_actuel);
-        $this->get(route('oevs.show', $oev))->assertOk()->assertSee('Contraintes financières')->assertSee('n’est pas scolarisé', false);
+        $this->get(route('oevs.show', $oev))->assertOk()->assertSee('Contraintes financières')->assertSee('Non scolarisé');
     }
 
     public function test_l_age_de_sortie_est_parametrable_et_plus_long_en_situation_de_handicap(): void
@@ -737,7 +737,7 @@ class OevTest extends TestCase
             ->assertSessionHasErrors('moyenne_annuelle');
         $this->post(route('oevs.store'), $this->donneesOev(['classe' => '5e', 'classe_precedente' => '6e', 'moyenne_annuelle' => '14.5']))
             ->assertSessionHasNoErrors();
-        $this->get(route('oevs.show', Oev::firstOrFail()))->assertSee('14,50 / 20');
+        $this->get(route('oevs.show', Oev::firstOrFail()))->assertSee('14,5/20');
 
         // Une moyenne sans la classe (qui fixe le barème) est refusée
         $this->post(route('oevs.store'), $this->donneesOev(['classe_precedente' => '']))->assertSessionHasErrors('classe_precedente');
