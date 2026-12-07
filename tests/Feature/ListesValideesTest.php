@@ -82,6 +82,26 @@ class ListesValideesTest extends TestCase
         $this->actingAs($this->dp)->get(route('parrainage.listes-validees'))->assertOk()->assertSee('SANS_ETAB')->assertDontSee('Choisir l’établissement', false);
     }
 
+    public function test_le_rib_ou_le_cheque_tresor_se_renseigne_en_choisissant_l_etablissement(): void
+    {
+        $sansRib = Ecole::create(['commune_id' => $this->ouaga->id, 'nom' => 'École sans RIB', 'statut' => 'public']);
+        $avecRib = Ecole::create(['commune_id' => $this->ouaga->id, 'nom' => 'École avec RIB', 'statut' => 'public', 'rib' => 'BF-EXISTANT']);
+        [$a, $b, $c] = [$this->retenu('A'), $this->retenu('B'), $this->retenu('C')];
+
+        // Établissement choisi sans RIB : son RIB est enregistré en même temps
+        $this->actingAs($this->dr)->post(route('parrainage.listes-validees.etablissement', $a), ['ecole_id' => $sansRib->id, 'banque' => 'Coris', 'rib' => 'BF-NOUVEAU'])
+            ->assertSessionHasNoErrors();
+        $this->assertSame(['Coris', 'BF-NOUVEAU', Ecole::PAIEMENT_VIREMENT], [$sansRib->refresh()->banque, $sansRib->rib, $sansRib->mode_paiement]);
+        // Un RIB existant ne se modifie pas ici
+        $this->post(route('parrainage.listes-validees.etablissement', $b), ['ecole_id' => $avecRib->id, 'rib' => 'BF-AUTRE'])->assertSessionHasNoErrors();
+        $this->assertSame('BF-EXISTANT', $avecRib->refresh()->rib);
+        // Ajouté sans compte bancaire : chèque trésor
+        $this->post(route('parrainage.listes-validees.etablissement', $c), ['nom' => 'École de brousse', 'statut' => 'public', 'cheque_tresor' => '1'])
+            ->assertSessionHasNoErrors();
+        $this->assertTrue(Ecole::where('nom', 'École de brousse')->sole()->paieParChequeTresor());
+        $this->get(route('parrainage.listes-validees'))->assertOk()->assertSee('Paiement de l’établissement', false)->assertSee('name="cheque_tresor"', false);
+    }
+
     public function test_le_dr_choisit_ou_ajoute_l_etablissement_et_la_fiche_suit(): void
     {
         $ecole = Ecole::create(['commune_id' => $this->ouaga->id, 'nom' => 'École Koulouba', 'statut' => 'public', 'rib' => 'BF01']);

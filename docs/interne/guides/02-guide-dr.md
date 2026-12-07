@@ -156,7 +156,9 @@ Pour chaque ligne à compléter :
 
 - **OEV sans établissement** → **Choisir l'établissement** : choisissez l'école de la commune de
   l'OEV (ou le centre de formation de sa province) dans la liste. S'il est absent, ouvrez **Absent
-  de la liste : l'ajouter** et saisissez son nom, public ou privé, sa banque et son RIB. La fiche
+  de la liste : l'ajouter** et saisissez son nom et s'il est public ou privé. Si l'établissement
+  (choisi ou ajouté) n'a pas de RIB, le bloc **Paiement de l'établissement** permet de saisir sa
+  banque et son RIB tout de suite, ou de cocher **chèque trésor** s'il n'a pas de compte. La fiche
   de l'OEV est mise à jour avec cet établissement.
 - **Établissement sans RIB** → **Renseigner le RIB** (banque et RIB), ou **Chèque trésor** si
   l'établissement n'a pas de compte bancaire : il sera payé par chèque trésor.

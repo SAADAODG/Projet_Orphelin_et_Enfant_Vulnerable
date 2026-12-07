@@ -205,16 +205,29 @@
                   @foreach (Oev::TYPES_ETABLISSEMENT as $cle => $libelle)<option value="{{ $cle }}">{{ $libelle }}</option>@endforeach
                 </select>
               </div>
-              <div class="col-sm-7">
-                <label class="form-label small" for="ligne-banque">Banque</label>
-                <input class="form-control form-control-sm" id="ligne-banque" name="banque" type="text" maxlength="120">
-              </div>
-              <div class="col-12">
-                <label class="form-label small" for="ligne-rib">RIB <span class="text-muted">(sinon : chèque trésor, ensuite)</span></label>
-                <input class="form-control form-control-sm" id="ligne-rib" name="rib" type="text" maxlength="60">
-              </div>
             </div>
           </details>
+          {{-- Paiement : l'établissement choisi (ou ajouté) n'a pas de RIB → le renseigner tout de suite, ou le chèque trésor --}}
+          <fieldset class="border rounded-3 p-2 mt-3" data-paiement hidden>
+            <legend class="float-none w-auto px-1 mb-1 small fw-semibold"><i class="bi bi-bank me-1" aria-hidden="true"></i>Paiement de l’établissement <span class="fw-normal text-muted">(sans RIB)</span></legend>
+            <div class="row g-2">
+              <div class="col-sm-5">
+                <label class="form-label small" for="ligne-banque">Banque</label>
+                <input class="form-control form-control-sm" id="ligne-banque" name="banque" type="text" maxlength="120" data-champ-rib>
+              </div>
+              <div class="col-sm-7">
+                <label class="form-label small" for="ligne-rib">RIB</label>
+                <input class="form-control form-control-sm" id="ligne-rib" name="rib" type="text" maxlength="60" data-champ-rib>
+              </div>
+              <div class="col-12">
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" id="ligne-cheque" name="cheque_tresor" value="1" data-cheque>
+                  <label class="form-check-label small" for="ligne-cheque">Pas de compte bancaire : payer par <strong>chèque trésor</strong></label>
+                </div>
+              </div>
+            </div>
+            <p class="small text-muted mb-0 mt-1">Facultatif : sans RIB ni chèque trésor, l’établissement reste « à compléter ».</p>
+          </fieldset>
           <p class="small text-muted mt-3 mb-0">La fiche de l’OEV est mise à jour avec cet établissement.</p>
         </div>
         <div class="modal-footer">
@@ -294,7 +307,9 @@
           liste.add(new Option(etabs.length ? 'Choisir…' : 'Aucun établissement enregistré : ajoutez-le', ''));
           etabs.forEach(function (et) {
             var libelle = et.nom + (et.commune ? ' — ' + et.commune : '') + (et.a_rib ? '' : ' (sans RIB)');
-            liste.add(new Option(libelle, et.id));
+            var option = new Option(libelle, et.id);
+            option.dataset.sansRib = et.a_rib ? '0' : '1';
+            liste.add(option);
           });
           filtre.closest('[data-recherche-liste]').hidden = etabs.length < 15;
           aide.textContent = centre ? 'Centres de la commune de l’OEV, puis des autres communes de la province.' : 'Écoles de la commune de l’OEV.';
@@ -306,9 +321,21 @@
           o.hidden = o.value !== '' && terme !== '' && o.text.toLowerCase().indexOf(terme) === -1;
         });
       });
+      // Paiement (RIB ou chèque trésor) : proposé si l'établissement choisi n'a pas de RIB, ou s'il est ajouté
+      var blocPaiement = modale.querySelector('[data-paiement]');
+      var cheque = modale.querySelector('[data-cheque]');
+      var majPaiement = function () {
+        var choisie = liste.selectedOptions[0];
+        var ajout = modale.querySelector('[data-ajout]').open;
+        blocPaiement.hidden = !(ajout || (choisie && choisie.value && choisie.dataset.sansRib === '1'));
+        // Chèque trésor : pas de RIB à saisir
+        blocPaiement.querySelectorAll('[data-champ-rib]').forEach(function (c) { c.disabled = cheque.checked; if (cheque.checked) { c.value = ''; } });
+      };
+      cheque.addEventListener('change', majPaiement);
+      modale.addEventListener('show.bs.modal', function () { setTimeout(majPaiement); });
       // Choisir dans la liste ou ajouter : l'un ou l'autre
-      liste.addEventListener('change', function () { if (liste.value) { modale.querySelector('[data-ajout]').open = false; } });
-      modale.querySelector('[data-ajout]').addEventListener('toggle', function () { if (this.open) { liste.value = ''; } });
+      liste.addEventListener('change', function () { if (liste.value) { modale.querySelector('[data-ajout]').open = false; } majPaiement(); });
+      modale.querySelector('[data-ajout]').addEventListener('toggle', function () { if (this.open) { liste.value = ''; } majPaiement(); });
     }
 
     var modaleRib = document.getElementById('modaleRib');

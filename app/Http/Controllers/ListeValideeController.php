@@ -81,7 +81,10 @@ class ListeValideeController extends Controller
         ]);
     }
 
-    /** OEV sans établissement : son école ou son centre (choisi, ou ajouté avec son RIB) ; la fiche de l'OEV est mise à jour. */
+    /**
+     * OEV sans établissement : son école ou son centre (choisi, ou ajouté) ; la fiche de l'OEV est mise à jour. Si
+     * l'établissement n'a pas de RIB, son RIB (ou le chèque trésor) se renseigne en même temps.
+     */
     public function etablissement(Request $request, BeneficiaireSession $ligne): RedirectResponse
     {
         $ligne->load(['session', 'oev']);
@@ -101,6 +104,7 @@ class ListeValideeController extends Controller
             'statut' => ['nullable', 'required_with:nom', Rule::in(['public', 'prive'])],
             'banque' => ['nullable', 'string', 'max:120'],
             'rib' => ['nullable', 'string', 'max:60'],
+            'cheque_tresor' => ['nullable', 'boolean'],
         ], [
             'ecole_id.required_without' => 'Choisissez l’établissement dans la liste, ou ajoutez-le.',
             'ecole_id.exists' => $formation ? 'Choisissez un centre de formation de la province de l’OEV.' : 'Choisissez une école de la commune de l’OEV.',
@@ -109,10 +113,23 @@ class ListeValideeController extends Controller
         ]);
 
         $ecole = DB::transaction(function () use ($donnees, $oev, $nature, $formation, $ligne) {
-            $ecole = filled($donnees['ecole_id'] ?? null)
-                ? Ecole::findOrFail($donnees['ecole_id'])
-                : Ecole::create(['nature' => $nature, 'commune_id' => $oev->commune_id, 'nom' => trim($donnees['nom']), 'statut' => $donnees['statut'],
-                    'banque' => trim((string) ($donnees['banque'] ?? '')) ?: null, 'rib' => trim((string) ($donnees['rib'] ?? '')) ?: null]);
+            $rib = trim((string) ($donnees['rib'] ?? '')) ?: null;
+            $banque = trim((string) ($donnees['banque'] ?? '')) ?: null;
+            // Paiement de l'établissement : le RIB saisi, sinon le chèque trésor s'il est choisi
+            $paiement = match (true) {
+                $rib !== null => ['banque' => $banque, 'rib' => $rib, 'mode_paiement' => Ecole::PAIEMENT_VIREMENT],
+                (bool) ($donnees['cheque_tresor'] ?? false) => ['mode_paiement' => Ecole::PAIEMENT_CHEQUE_TRESOR],
+                default => [],
+            };
+            if (filled($donnees['ecole_id'] ?? null)) {
+                $ecole = Ecole::findOrFail($donnees['ecole_id']);
+                // Un RIB existant ne se modifie pas ici (paramètres) : seulement celui qui manque
+                if ($ecole->ribManquant() && $paiement) {
+                    $ecole->update($paiement);
+                }
+            } else {
+                $ecole = Ecole::create(['nature' => $nature, 'commune_id' => $oev->commune_id, 'nom' => trim($donnees['nom']), 'statut' => $donnees['statut']] + $paiement);
+            }
 
             // La fiche de l'OEV prend l'établissement ; les lignes non payées des sessions suivent (EtablissementOevObserver)
             $oev->update($formation ? ['centre_formation_id' => $ecole->id] : ['ecole_id' => $ecole->id, 'etablissement_actuel' => $ecole->nom]);
@@ -121,7 +138,8 @@ class ListeValideeController extends Controller
             return $ecole;
         });
         JournalActivite::consigner('etablissement.oev', $oev, "Établissement de l’OEV {$oev->reference()} pour le paiement : « {$ecole->nom} »",
-            ['session' => $ligne->session_parrainage_id, 'etablissement' => $ecole->id, 'ajoute' => blank($donnees['ecole_id'] ?? null)]);
+            ['session' => $ligne->session_parrainage_id, 'etablissement' => $ecole->id, 'ajoute' => blank($donnees['ecole_id'] ?? null),
+                'paiement' => $ecole->paieParChequeTresor() ? 'cheque_tresor' : (filled($donnees['rib'] ?? null) ? 'rib' : null)]);
 
         return back()->with('success', "{$oev->nomComplet()} est rattaché(e) à « {$ecole->nom} »."
             . ($ecole->ribManquant() ? ' Cet établissement n’a pas de RIB : renseignez-le ou choisissez le chèque trésor.' : ''));
