@@ -323,6 +323,19 @@
   }
   onReady(initFiltresLies);
 
+  // Champs date : année sur 4 chiffres. Sans maximum, le navigateur laisse saisir une année jusqu'à 6 chiffres.
+  function initDates() {
+    document.querySelectorAll('input[type="date"]').forEach(function (champ) {
+      if (!champ.max) {
+        champ.max = "9999-12-31";
+      }
+      if (!champ.min) {
+        champ.min = "1900-01-01";
+      }
+    });
+  }
+  onReady(initDates);
+
   // data-vider="champ" : vide ce champ quand celui-ci change (ex. la province quand la région change).
   document.addEventListener("change", function (event) {
     var champ = event.target.closest?.("[data-vider]");

@@ -139,11 +139,15 @@ class ParrainController extends Controller
     public function storeEngagement(Request $request, Parrain $parrain): RedirectResponse
     {
         $donnees = $request->validateWithBag('engagement', [
-            'date_engagement' => ['required', 'date'],
+            // Année sur 4 chiffres (un champ date accepte sinon jusqu'à 6 chiffres)
+            'date_engagement' => ['required', 'regex:/^\d{4}-\d{2}-\d{2}$/', 'date', 'after_or_equal:1900-01-01', 'before_or_equal:2100-12-31'],
             'duree_mois' => ['nullable', 'integer', 'min:1', 'max:600'],
             'convention' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png,doc,docx', 'max:5120'],
         ], [
             'date_engagement.required' => 'Indiquez la date de signature du protocole d’entente.',
+            'date_engagement.regex' => 'La date de signature n’est pas valide (année sur 4 chiffres).',
+            'date_engagement.after_or_equal' => 'La date de signature n’est pas valide (année sur 4 chiffres).',
+            'date_engagement.before_or_equal' => 'La date de signature n’est pas valide (année sur 4 chiffres).',
             'convention.required' => 'Chargez le protocole d’entente signé.',
             'convention.mimes' => 'Le protocole doit être un fichier PDF, Word ou une image.',
             'convention.max' => 'Le protocole ne doit pas dépasser 5 Mo.',

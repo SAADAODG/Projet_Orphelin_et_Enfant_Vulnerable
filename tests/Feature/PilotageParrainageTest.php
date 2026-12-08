@@ -466,6 +466,8 @@ class PilotageParrainageTest extends TestCase
             ->assertDontSee('Choisir un parrain')
             // Marche à suivre : texte rendu, sans directive Blade affichée telle quelle
             ->assertSee('sont enregistrés comme appuis du parrain', false)->assertSee('Appliquer les filtres')
+            ->assertSee('Année scolaire <span class="text-danger" title="Obligatoire">*</span>', false)
+            ->assertSee('Nature d’appui <span class="text-danger" title="Obligatoire">*</span>', false)
             ->assertDontSee('@if', false)->assertDontSee('@endif', false);
         // Sans nature d'appui : pas de téléchargement (la liste vaut toujours appui)
         $this->actingAs($this->central)->get(route('parrainage.liste-parrain.export', ['parrain_id' => $this->parrain->id, 'format' => 'pdf', 'filtre' => 1]))

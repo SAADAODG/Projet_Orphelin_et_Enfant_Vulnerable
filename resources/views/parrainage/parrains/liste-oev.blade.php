@@ -67,7 +67,7 @@
       <div class="row g-3">
         @if ($parrain)
           <div class="col-sm-4 col-lg-2">
-            <label class="form-label" for="annee">Année scolaire</label>
+            <label class="form-label" for="annee">Année scolaire <span class="text-danger" title="Obligatoire">*</span></label>
             <select class="form-select" id="annee" name="annee">
               @foreach (SessionParrainage::anneesScolaires($f['annee']) as $annee)
                 <option value="{{ $annee }}" @selected($f['annee'] === $annee)>{{ $annee }}</option>
@@ -83,6 +83,7 @@
                   ->mapWithKeys(fn ($n) => [$n->id => $n->libelle . (in_array($n->id, $f['natures_parrain'], true) ? ' (proposée par le parrain)' : '')])->all(),
               'valeurs' => $f['natures']->pluck('id')->all(),
               'tous' => 'À choisir (obligatoire)',
+              'requis' => true,
             ])
           </div>
 

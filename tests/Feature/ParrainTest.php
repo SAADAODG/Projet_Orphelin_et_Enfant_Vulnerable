@@ -150,6 +150,9 @@ class ParrainTest extends TestCase
         // Le document signé est obligatoire
         $this->actingAs($this->central)->post($route, ['date_engagement' => '2026-09-15', 'duree_mois' => 24])
             ->assertSessionHasErrorsIn('engagement', 'convention');
+        // Année de plus de 4 chiffres : refusée
+        $this->post($route, ['date_engagement' => '20260-09-15', 'convention' => UploadedFile::fake()->create('p.pdf', 10, 'application/pdf')])
+            ->assertSessionHasErrorsIn('engagement', 'date_engagement');
 
         // Nombre d'OEV, montant et natures ne se saisissent plus ici (ils se choisissent à chaque appui) : ignorés
         $this->post($route, [

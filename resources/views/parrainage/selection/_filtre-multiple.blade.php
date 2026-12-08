@@ -4,7 +4,8 @@
   Facultatives (voir main.js, initFiltresLies) :
    - $equivalents (valeur => clé) : une valeur cochée ici masque, dans les autres filtres, les valeurs de même clé
      (ex. « Orphelin » du statut et de la vulnérabilité) ;
-   - $pourType (valeur => type d'appui) : valeur proposée seulement si ce type d'appui est choisi (ou aucun).
+   - $pourType (valeur => type d'appui) : valeur proposée seulement si ce type d'appui est choisi (ou aucun) ;
+   - $requis (bool) : filtre obligatoire, marqué d'un astérisque.
   Les filtres s'appliquent au clic sur « Appliquer les filtres » ; le résumé du bouton suit les cases cochées.
 --}}
 @php
@@ -18,7 +19,7 @@
   $equivalents ??= [];
   $pourType ??= [];
 @endphp
-<label class="form-label" for="m-{{ $nom }}">{{ $label }}</label>
+<label class="form-label" for="m-{{ $nom }}">{{ $label }}@if ($requis ?? false) <span class="text-danger" title="Obligatoire">*</span>@endif</label>
 <div class="dropdown" data-multi data-tous="{{ $tous ?? 'Tous' }}">
   <button class="form-select form-select-sm text-start text-truncate" id="m-{{ $nom }}" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" data-multi-resume>
     {{ $resume }}

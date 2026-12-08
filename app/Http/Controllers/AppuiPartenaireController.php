@@ -202,8 +202,9 @@ class AppuiPartenaireController extends Controller
             }],
             'nature_appui_id' => ['required', 'integer', Rule::exists('natures_appui', 'id')->where('actif', true)],
             'montant' => ['nullable', 'integer', 'min:0'],
-            'date_debut' => ['nullable', 'date'],
-            'date_fin' => ['nullable', 'date', 'after_or_equal:date_debut'],
+            // Années sur 4 chiffres (un champ date accepte sinon jusqu'à 6 chiffres)
+            'date_debut' => ['nullable', 'regex:/^\d{4}-\d{2}-\d{2}$/', 'date', 'after_or_equal:1900-01-01', 'before_or_equal:2100-12-31'],
+            'date_fin' => ['nullable', 'regex:/^\d{4}-\d{2}-\d{2}$/', 'date', 'after_or_equal:date_debut', 'before_or_equal:2100-12-31'],
             'observations' => ['nullable', 'string', 'max:2000'],
         ];
     }
