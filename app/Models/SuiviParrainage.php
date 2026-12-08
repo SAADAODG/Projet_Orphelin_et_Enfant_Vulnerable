@@ -38,7 +38,8 @@ class SuiviParrainage extends Model
 
     /**
      * Pièces annuelles d'un parrainé scolaire, jointes au suivi : le certificat de scolarité de l'année suivie (preuve
-     * que l'enfant l'a fréquentée) est obligatoire, sauf abandon ; le bulletin et la fiche des frais sont facultatifs.
+     * que l'enfant l'a fréquentée) et la fiche des frais de scolarité sont obligatoires, sauf abandon ; le bulletin est
+     * facultatif.
      */
     public const PIECES = [
         'certificat_scolarite' => 'Certificat de scolarité',
@@ -47,6 +48,9 @@ class SuiviParrainage extends Model
     ];
 
     public const PIECE_OBLIGATOIRE = 'certificat_scolarite';
+
+    /** Pièces exigées d'un suivi scolaire (sauf abandon / exclusion) : certificat de scolarité et fiche des frais. */
+    public const PIECES_OBLIGATOIRES = ['certificat_scolarite', 'fiche_frais'];
 
     /**
      * L'année suivante, indépendamment du résultat : un enfant admis peut quitter l'école pour une formation

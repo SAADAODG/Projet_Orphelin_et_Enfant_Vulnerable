@@ -164,8 +164,8 @@ class SuiviParrainageController extends Controller
             'poursuitFormation' => $formation && $resultat === 'poursuit',
             // Classe de l'an prochain calculée ; saisie seulement si la classe suivie est inconnue
             'classeCalculee' => $formation ? null : SuiviParrainage::classeSuivante($classeSuivie, $resultat),
-            // Certificat de scolarité déjà joint à ce suivi (modification) : pas à renvoyer
-            'certificatJoint' => (bool) $existant?->documents()->where('type', SuiviParrainage::PIECE_OBLIGATOIRE)->exists(),
+            // Pièces obligatoires déjà jointes à ce suivi (modification) : pas à renvoyer
+            'piecesJointes' => $existant ? $existant->documents()->pluck('type')->all() : [],
         ];
     }
 
@@ -233,10 +233,11 @@ class SuiviParrainageController extends Controller
             'prochain_type_centre' => ['nullable', Rule::in(array_keys(Oev::TYPES_ETABLISSEMENT))],
             'prochaine_duree' => ['nullable', Rule::requiredIf($c['versFormation']), 'integer', 'min:1', 'max:120'],
             'observation' => ['nullable', 'string', 'max:1000'],
-            // Pièces annuelles (suivi scolaire) : certificat de scolarité de l'année suivie obligatoire, sauf abandon
+            // Pièces annuelles (suivi scolaire) : certificat de scolarité de l'année suivie et fiche des frais de
+            // scolarité obligatoires, sauf abandon ; le bulletin est facultatif
             ...collect(SuiviParrainage::PIECES)->mapWithKeys(fn ($libelle, $type) => ["piece_{$type}" => [
                 'nullable',
-                Rule::requiredIf($type === SuiviParrainage::PIECE_OBLIGATOIRE && ! $c['certificatJoint']
+                Rule::requiredIf(in_array($type, SuiviParrainage::PIECES_OBLIGATOIRES, true) && ! in_array($type, $c['piecesJointes'], true)
                     && SuiviParrainage::certificatExigePour($ligne->type_appui, (string) $request->input('resultat'))),
                 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120',
             ]])->all(),

@@ -49,8 +49,14 @@ class SuiviParrainageTest extends TestCase
      */
     public function put($uri, array $data = [], array $headers = [])
     {
-        if (str_contains($uri, '/suivis/') && in_array($data['resultat'] ?? null, ['admis', 'redouble'], true) && ! array_key_exists('piece_certificat_scolarite', $data)) {
-            $data['piece_certificat_scolarite'] = UploadedFile::fake()->create('certificat.pdf', 50, 'application/pdf');
+        if (str_contains($uri, '/suivis/') && in_array($data['resultat'] ?? null, ['admis', 'redouble'], true)) {
+            if (! array_key_exists('piece_certificat_scolarite', $data)) {
+                $data['piece_certificat_scolarite'] = UploadedFile::fake()->create('certificat.pdf', 50, 'application/pdf');
+            }
+            // Fiche des frais de scolarité : obligatoire aussi (jointe d'office, sauf si le test la fournit)
+            if (! array_key_exists('piece_fiche_frais', $data)) {
+                $data['piece_fiche_frais'] = UploadedFile::fake()->create('frais.pdf', 50, 'application/pdf');
+            }
         }
 
         return parent::put($uri, $data, $headers);
@@ -63,22 +69,23 @@ class SuiviParrainageTest extends TestCase
         $formation = $this->retenu($session, 'APPRENTI', ['situation_scolaire' => 'non_scolarise', 'classe' => null, 'formation_professionnelle' => true, 'formation_etat' => 'en_cours'], null, SessionParrainage::TYPE_FORMATION);
         $donnees = ['ligne_id' => $ligne->id, 'resultat' => 'admis', 'orientation' => 'ecole', 'prochains_frais' => '40 000'];
 
-        // Certificat de scolarité de l'année suivie (preuve de fréquentation) : obligatoire, quelle que soit l'année
-        // prochaine ; bulletin et fiche des frais facultatifs
+        // Certificat de scolarité de l'année suivie (preuve de fréquentation) et fiche des frais : obligatoires, quelle
+        // que soit l'année prochaine ; bulletin facultatif
         $this->actingAs($this->dp)->put(route('parrainage.suivis.enregistrer', $ligne), $donnees + ['piece_certificat_scolarite' => null])
             ->assertSessionHasErrors('piece_certificat_scolarite');
         $this->put(route('parrainage.suivis.enregistrer', $ligne), ['orientation' => 'arret', 'piece_certificat_scolarite' => null] + $donnees)
             ->assertSessionHasErrors('piece_certificat_scolarite');
+        $this->put(route('parrainage.suivis.enregistrer', $ligne), $donnees + ['piece_fiche_frais' => null])->assertSessionHasErrors('piece_fiche_frais');
         $this->put(route('parrainage.suivis.enregistrer', $ligne), $donnees + [
             'piece_certificat_scolarite' => UploadedFile::fake()->create('certificat-2027.pdf', 50, 'application/pdf'),
             'piece_bulletin' => UploadedFile::fake()->create('bulletin.pdf', 50, 'application/pdf'),
         ])->assertSessionHasNoErrors();
         $suivi = $ligne->suivi()->sole();
-        $this->assertEqualsCanonicalizing(['certificat_scolarite', 'bulletin'], $suivi->documents()->pluck('type')->all());
+        $this->assertEqualsCanonicalizing(['certificat_scolarite', 'bulletin', 'fiche_frais'], $suivi->documents()->pluck('type')->all());
 
-        // Modification du suivi : le certificat déjà joint n'est pas redemandé
-        $this->put(route('parrainage.suivis.enregistrer', $ligne), $donnees + ['piece_certificat_scolarite' => null])->assertSessionHasNoErrors();
-        $this->assertSame(2, $suivi->documents()->count());
+        // Modification du suivi : les pièces déjà jointes ne sont pas redemandées
+        $this->put(route('parrainage.suivis.enregistrer', $ligne), $donnees + ['piece_certificat_scolarite' => null, 'piece_fiche_frais' => null])->assertSessionHasNoErrors();
+        $this->assertSame(3, $suivi->documents()->count());
 
         // Abandon / exclusion : pas de certificat exigé ; formation : pas de pièce annuelle demandée
         $autre = $this->retenu($session, 'ARRET');
@@ -87,7 +94,7 @@ class SuiviParrainageTest extends TestCase
 
         // Pièces consultables dans la zone (liste des suivis, fiche de l'OEV), pas en dehors
         $certificat = $suivi->documents()->where('type', 'certificat_scolarite')->sole();
-        $this->get(route('parrainage.suivis.index'))->assertOk()->assertSee('Pièces : 2/3')->assertSee('Déjà joint : certificat-2027.pdf')
+        $this->get(route('parrainage.suivis.index'))->assertOk()->assertSee('Pièces : 3/3')->assertSee('Déjà joint : certificat-2027.pdf')
             ->assertSee('Certificat de scolarité 2026-2027');
         $this->get(route('oevs.show', $ligne->oev_id))->assertOk()->assertSee('Certificat de scolarité 2026-2027');
         $this->get(route('parrainage.suivis.documents.show', $certificat))->assertOk();

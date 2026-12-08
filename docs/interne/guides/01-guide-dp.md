@@ -343,11 +343,11 @@ enregistrer ; en cas d'oubli ou d'erreur, la fenêtre se rouvre avec le message.
    établissement** et saisissez son nom. Public ou privé est déduit de l'école choisie, qui est
    aussi reportée sur la fiche de l'OEV.
 3. **Pièces de l'année** (suivi scolaire) : le **certificat de scolarité de l'année suivie**, qui
-   prouve que l'enfant l'a fréquentée, est **obligatoire** (facultatif seulement en cas d'abandon
-   ou d'exclusion) ; le **bulletin de fin d'année** et la **fiche des frais de scolarité** sont
-   facultatifs. Ces pièces sont rangées par année : elles
+   prouve que l'enfant l'a fréquentée, et la **fiche des frais de scolarité** sont **obligatoires**
+   (facultatifs seulement en cas d'abandon ou d'exclusion) ; le **bulletin de fin d'année** est
+   facultatif. Ces pièces sont rangées par année : elles
    n'écrasent pas celles du dossier initial et se consultent depuis la fiche de l'OEV. La liste
-   indique « Pièces : x/3 » et signale un **certificat manquant**.
+   indique « Pièces : x/3 » et signale un **certificat** ou une **fiche des frais manquants**.
 4. Une **observation** si utile (facultative, repère 2).
 5. **Enregistrer** (repère 3), en bas de la fenêtre.
 
