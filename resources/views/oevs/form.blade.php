@@ -1333,23 +1333,37 @@
                                             'Établissement absent de la liste (lycée, collège, autre commune…)',
                                         'erreur' => 'Saisissez le nom de l’établissement.',
                                     ])</div>
-                                    <div class="col-md-6">@include('oevs.champs._texte', [
+                                    {{-- RIB propre au dossier : seulement pour un établissement sans RIB connu (école du fichier sans RIB, ou « Autre ») --}}
+                                    <div class="col-md-6" data-rib-dossier hidden>@include('oevs.champs._texte', [
                                         'nom' => 'rib_etablissement',
                                         'label' => 'RIB de l’établissement',
                                         'valeur' => $v('rib_etablissement'),
                                         'max' => 60,
                                         'placeholder' => 'Code banque, guichet, n° de compte, clé RIB',
                                     ])</div>
-                                    <div class="col-md-6">@include('oevs.champs._choix', [
-                                        'nom' => 'type_etablissement',
-                                        'label' => 'Public ou privé',
-                                        'options' => Oev::TYPES_ETABLISSEMENT,
-                                        'valeur' => $v('type_etablissement'),
-                                        'requis' => true,
-                                    ])
-                                        <div class="form-text" data-selon-ecole="type_etablissement" hidden><i class="bi bi-magic" aria-hidden="true"></i> D’après le fichier des écoles</div>
+                                    {{-- Public ou privé et système éducatif : affichés (non modifiables) quand le fichier des écoles les donne ;
+                                         à choisir sinon (« Autre », école sans ces données). Voir majSelonEcole. --}}
+                                    <div class="col-md-6">
+                                        <div data-manuel="type_etablissement">@include('oevs.champs._choix', [
+                                            'nom' => 'type_etablissement',
+                                            'label' => 'Public ou privé',
+                                            'options' => Oev::TYPES_ETABLISSEMENT,
+                                            'valeur' => $v('type_etablissement'),
+                                            'requis' => true,
+                                        ])</div>
+                                        <div data-fixe="type_etablissement" hidden>
+                                            <span class="form-label d-block">Public ou privé</span>
+                                            <div class="fw-semibold py-1" data-fixe-valeur></div>
+                                            <div class="form-text"><i class="bi bi-magic" aria-hidden="true"></i> D’après le fichier des écoles</div>
+                                        </div>
                                     </div>
                                     <div class="col-md-4">
+                                        <div data-fixe="systeme_educatif" hidden>
+                                            <span class="form-label d-block">Système éducatif</span>
+                                            <div class="fw-semibold py-1" data-fixe-valeur></div>
+                                            <div class="form-text"><i class="bi bi-magic" aria-hidden="true"></i> D’après le fichier des écoles</div>
+                                        </div>
+                                        <div data-manuel="systeme_educatif">
                                         <label class="form-label" for="systeme_educatif">Système éducatif <span
                                                 class="text-danger">*</span></label>
                                         <select class="form-select @error('systeme_educatif') is-invalid @enderror"
@@ -1363,7 +1377,7 @@
                                         <div class="invalid-feedback">
                                             {{ $errors->first('systeme_educatif') ?: 'Choisissez le système éducatif.' }}
                                         </div>
-                                        <div class="form-text" data-selon-ecole="systeme_educatif" hidden><i class="bi bi-magic" aria-hidden="true"></i> D’après le fichier des écoles</div>
+                                        </div>
                                     </div>
                                     <div class="col-md-4">
                                         <label class="form-label" for="classe">Classe <span
@@ -2506,9 +2520,10 @@
             });
 
             // École de l'année en cours choisie dans la liste : « public ou privé » et système éducatif sont repris du
-            // fichier des écoles et verrouillés (les autres choix sont désactivés). Saisie libre pour « Autre », ou si
-            // le fichier ne les donne pas (école communautaire, type passerelle…). Au chargement d'un dossier,
-            // une valeur déjà enregistrée et différente du fichier est laissée telle quelle (modifiable).
+            // fichier des écoles et affichés en texte (le choix est masqué, sa valeur envoyée). Choix à faire pour
+            // « Autre », ou si le fichier ne les donne pas (école communautaire, type passerelle…). Au chargement d'un
+            // dossier, une valeur déjà enregistrée et différente du fichier est laissée telle quelle (modifiable).
+            // Le RIB du dossier n'est demandé que pour un établissement sans RIB connu (école sans RIB, ou « Autre »).
             function majSelonEcole(auChargement) {
                 var ecole = ecolesConnues[document.getElementById('ecole_id').value];
                 var radios = form.querySelectorAll('input[name="type_etablissement"]');
@@ -2534,8 +2549,17 @@
                 Array.prototype.forEach.call(champSysteme.options, function(o) {
                     o.disabled = !!systeme && o.value !== systeme;
                 });
-                form.querySelector('[data-selon-ecole="type_etablissement"]').hidden = !type;
-                form.querySelector('[data-selon-ecole="systeme_educatif"]').hidden = !systeme;
+                var afficherFixe = function(nom, libelle) {
+                    form.querySelector('[data-manuel="' + nom + '"]').hidden = !!libelle;
+                    var fixe = form.querySelector('[data-fixe="' + nom + '"]');
+                    fixe.hidden = !libelle;
+                    fixe.querySelector('[data-fixe-valeur]').textContent = libelle || '';
+                };
+                var radioType = type ? form.querySelector('input[name="type_etablissement"][value="' + type + '"]') : null;
+                afficherFixe('type_etablissement', radioType ? radioType.dataset.libelle : '');
+                afficherFixe('systeme_educatif', systeme ? champSysteme.options[champSysteme.selectedIndex].text.trim() : '');
+                var valeurEcole = document.getElementById('ecole_id').value;
+                form.querySelector('[data-rib-dossier]').hidden = !(valeurEcole === 'autre' || (ecole && ecole.a_rib === false));
                 if (type) {
                     erreurGroupe('type_etablissement', false);
                 }
