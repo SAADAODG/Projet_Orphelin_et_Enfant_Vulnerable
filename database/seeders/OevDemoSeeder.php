@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Commune;
+use App\Models\Ecole;
 use App\Models\Oev;
 use App\Models\User;
 use App\Support\PiecesDeDemonstration;
@@ -21,6 +22,12 @@ use Illuminate\Support\Collection;
  *
  * Tirages reproductibles (mt_srand) : les méthodes de la fiche sont appelées dans un ordre fixe, qui est
  * celui des tirages ; changer cet ordre change les dossiers produits.
+ *
+ * À jour des amendements de décembre 2026 : ni identification du cas, ni gestionnaire, ni priorité ; revenu
+ * mensuel et taille du ménage (niveau du revenu classé d'après le seuil de pauvreté) ; situation scolaire
+ * « scolarisé », « jamais scolarisé » ou « a quitté l'école » ; performances bonnes, passables ou faibles ;
+ * précision du handicap pour « Autres » seulement ; maladies de la liste paramétrable ; école de la liste
+ * (Paramètres > Écoles) quand la commune en a, avec public / privé et système éducatif repris du fichier.
  */
 class OevDemoSeeder extends Seeder
 {
@@ -48,6 +55,7 @@ class OevDemoSeeder extends Seeder
         'niveau_etude' => null, 'raison_non_scolarisation' => null, 'raison_non_scolarisation_precision' => null,
         'etablissement_precedent' => null, 'classe_precedente' => null, 'moyenne_annuelle' => null, 'appreciation' => null,
         'performance_scolaire' => null, 'performance_difficultes' => null, 'systeme_educatif' => null, 'etablissement_actuel' => null,
+        'ecole_id' => null, 'ecole_precedente_id' => null,
         'type_etablissement' => null, 'classe' => null, 'frais_scolarite' => null, 'formation_etat' => null, 'formation_filiere' => null,
         'formation_type_centre' => null, 'formation_duree_mois' => null, 'formation_duree_recue_mois' => null,
         'formation_professionnelle' => false,
@@ -58,6 +66,9 @@ class OevDemoSeeder extends Seeder
 
     /** @var Collection<int, Commune> */
     private Collection $communesDp;
+
+    /** Écoles de la liste par commune (id => [Ecole]). */
+    private Collection $ecolesParCommune;
 
     public function run(): void
     {
@@ -74,13 +85,17 @@ class OevDemoSeeder extends Seeder
         $dr = User::role('DR')->first();
         $central = User::role(['agent DGFE', 'responsable DGFE', 'superAdmin'])->first();
         $this->communesDp = $dp ? $this->communes->where('province_id', $dp->province_id)->values() : collect();
+        $this->ecolesParCommune = Ecole::where('nature', Ecole::NATURE_ECOLE)->orderBy('id')
+            ->get(['id', 'nom', 'statut', 'type', 'commune_id'])->groupBy('commune_id');
 
         $etats = array_merge(array_fill(0, self::INTEGRES, Oev::ETAT_INTEGRE), ...array_map(
             fn ($etat, $nombre) => array_fill(0, $nombre, $etat), array_keys(self::EN_CIRCUIT), self::EN_CIRCUIT));
 
         foreach ($etats as $etat) {
             $donnees = $this->fiche();
+            // Date de repérage de l'enfant : fixe le calendrier du circuit (non enregistrée, la rubrique est supprimée)
             $identification = Carbon::parse($donnees['date_identification']);
+            unset($donnees['date_identification']);
 
             $oev = Oev::create($donnees + array_filter([
                 'numero_dossier' => Oev::genererNumeroDossier(),
@@ -113,8 +128,8 @@ class OevDemoSeeder extends Seeder
             + $this->parents($profil)
             + $this->tuteurEtFoyer($profil)
             + $this->santeEtRessources($profil)
-            + $this->suiviDuCas()
-            + $this->scolarite($profil['age'], $profil['sexe']);
+            + ['date_identification' => now()->subDays(mt_rand(30, 400))->toDateString()]
+            + $this->scolarite($profil['age'], $profil['sexe'], $profil['commune']);
 
         $donnees['vulnerabilites'] = $this->vulnerabilites($donnees, $profil);
         $donnees['date_identification'] = max($donnees['date_identification'], $profil['naissance']->copy()->addDay()->toDateString());
@@ -258,30 +273,28 @@ class OevDemoSeeder extends Seeder
     {
         $mobile = $p['mobile'];
 
+        // Handicap : précision seulement pour le type « Autres » ; maladie : liste paramétrable, « Autre » précisée
+        $typeHandicap = $p['handicap'] ? $this->pondere(array_fill_keys(array_keys(Oev::TYPES_HANDICAP), 10) + ['autre' => 10]) : null;
+        $maladie = $p['maladie'] ? $this->pondere(array_fill_keys(self::MALADIES, 18) + ['autre' => 10]) : null;
+        // Revenu mensuel estimé et taille du ménage (80 % renseignés) : le niveau du revenu en est déduit
+        $tailleMenage = mt_rand(2, 12);
+        $revenuMensuel = mt_rand(1, 100) <= 80 ? mt_rand(5, 120) * 1000 : null;
+
         return [
             'lieu_de_vie' => $this->pondere(['famille_biologique' => 25, 'famille_elargie' => 40, 'famille_accueil' => 10, 'site_deplaces' => $mobile ? 20 : 2, 'structure_accueil' => 5, 'frere_soeur_adulte' => 5]),
             'handicap' => $p['handicap'],
-            'types_handicap' => $p['handicap'] ? [$this->hasard(array_keys(Oev::TYPES_HANDICAP))] : null,
-            'nature_handicap' => $p['handicap'] ? $this->hasard(['Malvoyance', 'Paralysie d’un membre', 'Surdité partielle', 'Retard mental léger']) : null,
+            'types_handicap' => $typeHandicap ? [$typeHandicap] : null,
+            'nature_handicap' => $typeHandicap === 'autre' ? $this->hasard(['Bégaiement sévère', 'Séquelles de brûlure', 'Trouble du spectre autistique']) : null,
             'maladie_chronique' => $p['maladie'],
-            'maladie_nom' => $p['maladie'] ? $this->hasard(self::MALADIES) : null,
+            'maladie_nom' => $maladie,
+            'maladie_precision' => $maladie === 'autre' ? $this->hasard(['Anémie sévère', 'Malnutrition chronique', 'Insuffisance rénale']) : null,
             'suivi_clinique' => $p['maladie'] ? mt_rand(0, 1) === 1 : null,
 
             'source_revenu' => $this->hasard($p['deux_decedes'] ? ['aide_famille', 'ong_services', 'mendicite'] : ['fonds_propres', 'aide_famille', 'ong_services', 'mendicite', 'aide_famille']),
-            'niveau_revenu' => $this->pondere(['faible' => 65, 'moyen' => 30, 'eleve' => 5]),
+            'revenu_menage_annuel' => $revenuMensuel === null ? null : $revenuMensuel * 12,
+            'taille_menage' => $revenuMensuel === null ? null : $tailleMenage,
+            'niveau_revenu' => $revenuMensuel === null ? null : Oev::niveauRevenuSelon($revenuMensuel * 12, $tailleMenage),
             'logement' => $this->pondere(['proprietaire' => 20, 'location' => 25, 'zone_non_lotie' => 25, 'site_deplaces' => $mobile ? 25 : 3, 'abri_precaire' => 15, 'sans_abri' => 2]),
-        ];
-    }
-
-    private function suiviDuCas(): array
-    {
-        return [
-            'date_identification' => now()->subDays(mt_rand(30, 400))->toDateString(),
-            'identifie_par' => $this->hasard(array_keys(Oev::IDENTIFIE_PAR)),
-            'niveau_priorite' => $this->pondere(['faible' => 25, 'moyen' => 45, 'eleve' => 30]),
-            'gestionnaire_nom' => $this->hasard(self::NOMS) . ' ' . $this->hasard(array_merge(self::PRENOMS_F, self::PRENOMS_M)),
-            'gestionnaire_fonction' => $this->hasard(['Travailleur social', 'Éducateur spécialisé', 'Agent de l’action sociale']),
-            'gestionnaire_contact' => Oev::formaterTelephone('7' . mt_rand(0, 9) . str_pad((string) mt_rand(0, 999999), 6, '0', STR_PAD_LEFT)),
         ];
     }
 
@@ -301,17 +314,18 @@ class OevDemoSeeder extends Seeder
     }
 
     /** Scolarité selon l'âge : la classe correspond au niveau, les frais au type d'établissement. */
-    private function scolarite(int $age, string $sexe): array
+    private function scolarite(int $age, string $sexe, Commune $commune): array
     {
+        // Scolarisé, jamais scolarisé ou a quitté l'école (foyer coranique et éducation non formelle : « jamais scolarisé »)
         $situation = match (true) {
             $age <= 5 => $this->pondere(['scolarise' => 45, 'non_scolarise' => 55]),
-            $age <= 16 => $this->pondere(['scolarise' => 68, 'non_scolarise' => 12, 'descolarise' => 12, 'foyer_coranique' => 4, 'non_formelle' => 4]),
+            $age <= 16 => $this->pondere(['scolarise' => 68, 'non_scolarise' => 20, 'descolarise' => 12]),
             default => $this->pondere(['scolarise' => 40, 'descolarise' => 40, 'non_scolarise' => 20]),
         };
         $donnees = ['situation_scolaire' => $situation] + self::SCOLARITE_VIDE;
 
         if ($situation === 'scolarise') {
-            return $this->scolarise($donnees, $age);
+            return $this->scolarise($donnees, $age, $commune);
         }
 
         $donnees = $this->horsEcole($donnees, $situation, $age, $sexe);
@@ -320,7 +334,7 @@ class OevDemoSeeder extends Seeder
         return $this->souhait($donnees, $situation, $age);
     }
 
-    private function scolarise(array $donnees, int $age): array
+    private function scolarise(array $donnees, int $age, Commune $commune): array
     {
         [$niveau, $classe] = match (true) {
             $age <= 5 => ['prescolaire', ['PS', 'MS', 'GS'][min(2, max(0, $age - 3))]],
@@ -329,17 +343,31 @@ class OevDemoSeeder extends Seeder
             default => ['superieur', 'L1'],
         };
         $prive = mt_rand(1, 100) <= 30;
+        $systeme = $this->pondere(['classique' => 80, 'franco_arabe' => 15, 'technique' => $niveau === 'post_primaire_secondaire' ? 5 : 0]);
+        $nom = $this->etablissement($niveau, $prive);
+        $ecoleId = null;
+        // Primaire : une école de la liste de la commune (85 %), son statut et son type donnent public / privé et
+        // le système éducatif ; sinon établissement saisi (« Autre »)
+        $ecoles = $this->ecolesParCommune->get($commune->id, collect());
+        if ($niveau === 'primaire' && $ecoles->isNotEmpty() && mt_rand(1, 100) <= 85) {
+            $ecole = $ecoles->get(mt_rand(0, $ecoles->count() - 1));
+            [$ecoleId, $nom] = [$ecole->id, $ecole->nom];
+            $prive = (Ecole::TYPE_ETABLISSEMENT_OEV[$ecole->statut] ?? ($prive ? 'prive' : 'public')) === 'prive';
+            $systeme = Ecole::SYSTEME_EDUCATIF_OEV[$ecole->type] ?? 'classique';
+        }
         $frais = $this->fraisAnnuels($niveau, $prive);
+        $perf = $this->pondere(['bonnes' => 30, 'passables' => 45, 'faibles' => 25]);
         $donnees = array_merge($donnees, [
             'niveau_etude' => $niveau,
             'classe' => $classe,
-            'systeme_educatif' => $this->pondere(['classique' => 80, 'franco_arabe' => 15, 'technique' => $niveau === 'post_primaire_secondaire' ? 5 : 0]),
+            'systeme_educatif' => $systeme,
             'type_etablissement' => $prive ? 'prive' : 'public',
-            'etablissement_actuel' => $this->etablissement($niveau, $prive),
+            'ecole_id' => $ecoleId,
+            'etablissement_actuel' => $nom,
             // 15 % de frais non renseignés : le plafond sera retenu
             'frais_scolarite' => mt_rand(1, 100) <= 85 ? $frais : null,
-            'performance_scolaire' => $perf = $this->pondere(['bonnes' => 30, 'passables' => 40, 'faibles' => 15, 'irregulieres' => 10, 'difficultes' => 5]),
-            'performance_difficultes' => $perf === 'difficultes' ? 'Difficultés en lecture et en calcul' : null,
+            'performance_scolaire' => $perf,
+            'performance_difficultes' => $perf === 'faibles' && mt_rand(0, 1) ? $this->hasard(['Difficultés en lecture et en calcul', 'Absences fréquentes', 'Irrégularité en classe']) : null,
         ]);
 
         return $this->anneePrecedente($donnees, $classe, $niveau);
@@ -379,6 +407,7 @@ class OevDemoSeeder extends Seeder
 
         return array_merge($donnees, [
             'etablissement_precedent' => $donnees['etablissement_actuel'],
+            'ecole_precedente_id' => $donnees['ecole_id'],
             'classe_precedente' => $precedente,
             'appreciation' => $redouble ? 'redouble' : 'admis',
             'moyenne_annuelle' => round(($redouble ? mt_rand(30, 48) : mt_rand(50, 85)) / 100 * $bareme, 2),
