@@ -10,8 +10,11 @@
 @php
   $alertesFlash = [];
   $erreursValidation = isset($errors) ? $errors->getBag('default') : null;
+  // Formulaire envoyé depuis une fenêtre (champ _modale ajouté par main.js) : la fenêtre se rouvre avec la saisie et
+  // chaque champ en erreur signalé ; pas de notification en plus
+  $modaleARouvrir = old('_modale');
 
-  if ($erreursValidation && $erreursValidation->any()) {
+  if ($erreursValidation && $erreursValidation->any() && ! $modaleARouvrir) {
     $alertesFlash[] = ['type' => 'validation', 'messages' => $erreursValidation->all(), 'note' => $noteErreursFormulaire ?? null];
   }
   foreach (['error' => 'error', 'warning' => 'warning', 'success' => 'success', 'info' => 'info', 'status' => 'info'] as $cle => $type) {
@@ -19,8 +22,18 @@
       $alertesFlash[] = ['type' => $type, 'message' => $message];
     }
   }
+  // Fenêtre à rouvrir (voir main.js, initModalesErreurs) : saisie renvoyée sans mot de passe
+  $erreursFormulaire = $modaleARouvrir && $erreursValidation && $erreursValidation->any() ? [
+      'modale' => $modaleARouvrir,
+      'declencheur' => old('_modale_declencheur'),
+      'erreurs' => $erreursValidation->toArray(),
+      'anciens' => collect(session()->getOldInput())->except(['_token', '_method', '_modale', '_modale_declencheur', 'password', 'password_confirmation', 'current_password'])->all(),
+  ] : null;
 @endphp
 <link rel="stylesheet" href="{{ asset('assets/vendors/sweetalert2/sweetalert2.min.css') }}">
 <script src="{{ asset('assets/vendors/sweetalert2/sweetalert2.min.js') }}"></script>
 <script src="{{ asset('assets/js/alertes.js') }}"></script>
 <script type="application/json" id="alertes-flash">@json($alertesFlash)</script>
+@if ($erreursFormulaire)
+  <script type="application/json" id="erreurs-formulaire">@json($erreursFormulaire)</script>
+@endif

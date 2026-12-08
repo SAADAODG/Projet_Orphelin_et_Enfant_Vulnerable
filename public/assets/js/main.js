@@ -323,6 +323,145 @@
   }
   onReady(initFiltresLies);
 
+  // Fenêtres (modales) contenant un formulaire : en cas d'erreur de saisie renvoyée par le serveur, la fenêtre se
+  // rouvre (par le même bouton, qui la remplit comme avant), la saisie est remise et chaque champ en erreur est
+  // signalé (cadre rouge et message sous le champ), au lieu d'une simple notification.
+  function initModalesErreurs() {
+    var boutonsDe = function (modale) {
+      return Array.prototype.slice.call(document.querySelectorAll('[data-bs-target="#' + modale.id + '"]'));
+    };
+    // Bouton qui a ouvert la fenêtre (rang parmi les boutons qui l'ouvrent)
+    document.addEventListener("show.bs.modal", function (event) {
+      var modale = event.target;
+      if (modale.id) {
+        modale.dataset.declencheur = event.relatedTarget ? String(boutonsDe(modale).indexOf(event.relatedTarget)) : "";
+      }
+    });
+    var champCache = function (form, nom, valeur) {
+      var champ = form.querySelector('input[type="hidden"][name="' + nom + '"]');
+      if (!champ) {
+        champ = document.createElement("input");
+        champ.type = "hidden";
+        champ.name = nom;
+        form.appendChild(champ);
+      }
+      champ.value = valeur;
+    };
+    document.addEventListener("submit", function (event) {
+      var form = event.target;
+      var modale = form.closest(".modal");
+      if (modale && modale.id && (form.getAttribute("method") || "").toLowerCase() === "post") {
+        champCache(form, "_modale", modale.id);
+        champCache(form, "_modale_declencheur", modale.dataset.declencheur || "");
+      }
+    }, true);
+
+    var bloc = document.getElementById("erreurs-formulaire");
+    var donnees = null;
+    try {
+      donnees = bloc ? JSON.parse(bloc.textContent) : null;
+    } catch {
+      donnees = null;
+    }
+    var modale = donnees && donnees.modale ? document.getElementById(donnees.modale) : null;
+    if (!modale || !window.bootstrap) {
+      return;
+    }
+    var champsDe = function (nom) {
+      return modale.querySelectorAll('[name="' + nom + '"], [name="' + nom + '[]"]');
+    };
+    var restaurer = function () {
+      Object.keys(donnees.anciens || {}).forEach(function (nom) {
+        var valeur = donnees.anciens[nom];
+        champsDe(nom).forEach(function (champ) {
+          if (champ.type === "file") {
+            return;
+          }
+          if (champ.type === "radio" || champ.type === "checkbox") {
+            champ.checked = Array.isArray(valeur) ? valeur.map(String).indexOf(champ.value) !== -1 : String(valeur) === champ.value;
+          } else if (!Array.isArray(valeur) && valeur !== null && typeof valeur !== "object") {
+            champ.value = valeur;
+          }
+          champ.dispatchEvent(new Event("change", { bubbles: true }));
+        });
+      });
+    };
+    var signaler = function () {
+      var horsChamp = [];
+      Object.keys(donnees.erreurs || {}).forEach(function (cle) {
+        var message = donnees.erreurs[cle][0];
+        var champs = champsDe(cle.split(".")[0]);
+        if (!champs.length) {
+          horsChamp.push(message);
+          return;
+        }
+        var dernier = champs[champs.length - 1];
+        // Champ dans une partie pliée (ex. « Absent de la liste : l'ajouter ») : la déplier
+        var plie = dernier.closest("details");
+        if (plie) {
+          plie.open = true;
+        }
+        // Champ déjà signalé par la page elle-même (cadre et message) : rien à ajouter
+        var dejaSignale = dernier.classList.contains("is-invalid");
+        champs.forEach(function (champ) {
+          champ.classList.add("is-invalid");
+        });
+        // Message sous le champ (sous son groupe : montant + unité, choix multiples)
+        var ancre = dernier.closest(".input-group, .oev-choix, .btn-group, .form-check") || dernier;
+        if (!dejaSignale && !ancre.parentElement.querySelector(".invalid-feedback.d-block[data-erreur-serveur]")) {
+          var texte = document.createElement("div");
+          texte.className = "invalid-feedback d-block";
+          texte.dataset.erreurServeur = "";
+          texte.textContent = message;
+          ancre.insertAdjacentElement("afterend", texte);
+        }
+        // Le cadre rouge disparaît dès que le champ est corrigé
+        champs.forEach(function (champ) {
+          champ.addEventListener("input", function () {
+            champs.forEach(function (c) { c.classList.remove("is-invalid"); });
+          }, { once: true });
+        });
+      });
+      // Erreurs sans champ dans la fenêtre : en tête, sauf si la page les y affiche déjà
+      if (horsChamp.length && !modale.querySelector(".alert-danger")) {
+        var corps = modale.querySelector(".modal-body") || modale.querySelector(".modal-content");
+        var alerte = document.createElement("div");
+        alerte.className = "alert alert-danger small";
+        alerte.textContent = horsChamp.join(" ");
+        corps.insertAdjacentElement("afterbegin", alerte);
+      }
+      var premier = modale.querySelector(".is-invalid");
+      if (premier) {
+        premier.focus();
+      }
+    };
+    // Fenêtre déjà rouverte par la page (qui remet elle-même la saisie) : seulement signaler les champs
+    var instance = window.bootstrap.Modal.getInstance(modale);
+    if (instance && (instance._isShown || modale.classList.contains("show"))) {
+      if (modale.classList.contains("show") && !instance._isTransitioning) {
+        signaler();
+      } else {
+        modale.addEventListener("shown.bs.modal", signaler, { once: true });
+      }
+      return;
+    }
+    modale.addEventListener("shown.bs.modal", function () {
+      restaurer();
+      signaler();
+    }, { once: true });
+    // Même bouton qu'avant (la page remplit la fenêtre comme au premier clic), sinon ouverture directe
+    var bouton = boutonsDe(modale)[parseInt(donnees.declencheur, 10)];
+    if (bouton && !bouton.disabled) {
+      bouton.click();
+    } else {
+      window.bootstrap.Modal.getOrCreateInstance(modale).show();
+    }
+  }
+  // Après les scripts des pages (certaines rouvrent elles-mêmes leur fenêtre)
+  onReady(function () {
+    window.setTimeout(initModalesErreurs, 0);
+  });
+
   // Champs date : année sur 4 chiffres. Sans maximum, le navigateur laisse saisir une année jusqu'à 6 chiffres.
   function initDates() {
     document.querySelectorAll('input[type="date"]').forEach(function (champ) {

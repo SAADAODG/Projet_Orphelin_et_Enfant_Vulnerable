@@ -259,4 +259,33 @@ class DashboardTest extends TestCase
             ->assertSee('Kadiogo (Centre)')
             ->assertSee('Province du directeur provincial');
     }
+
+    public function test_une_erreur_de_saisie_dans_une_fenetre_la_rouvre_au_lieu_d_une_notification(): void
+    {
+        $this->actingAs($this->utilisateur('administrateur'));
+        $donnees = ['name' => '', 'email' => 'dp@oev.bf', 'password' => 'secret123', 'password_confirmation' => 'secret123', 'role' => 'DP'];
+
+        // Formulaire envoyé depuis la fenêtre « Ajouter un utilisateur » (champs ajoutés par main.js). Vérifié sur la
+        // page affichée (assertSessionHasErrors lirait les erreurs avant la page).
+        $this->from(route('users.index'))->post(route('users.store'), $donnees + ['_modale' => 'ajouterUtilisateurModal', '_modale_declencheur' => '0'])
+            ->assertRedirect(route('users.index'));
+        $page = $this->get(route('users.index'))->assertOk()->getContent();
+
+        $this->assertSame(1, preg_match('#<script type="application/json" id="erreurs-formulaire">(.+?)</script>#s', $page, $bloc));
+        $erreurs = json_decode($bloc[1], true);
+        $this->assertSame('ajouterUtilisateurModal', $erreurs['modale']);
+        $this->assertSame('0', $erreurs['declencheur']);
+        $this->assertArrayHasKey('name', $erreurs['erreurs']);
+        $this->assertSame('dp@oev.bf', $erreurs['anciens']['email']);
+        // Le mot de passe n'est jamais renvoyé ; pas de notification d'erreur en plus
+        $this->assertArrayNotHasKey('password', $erreurs['anciens']);
+        $this->assertArrayNotHasKey('_modale', $erreurs['anciens']);
+        $this->assertStringNotContainsString('"type":"validation"', $page);
+
+        // Formulaire hors fenêtre : notification habituelle
+        $this->from(route('users.index'))->post(route('users.store'), $donnees)->assertRedirect(route('users.index'));
+        $page = $this->get(route('users.index'))->getContent();
+        $this->assertStringNotContainsString('id="erreurs-formulaire"', $page);
+        $this->assertStringContainsString('"type":"validation"', $page);
+    }
 }
