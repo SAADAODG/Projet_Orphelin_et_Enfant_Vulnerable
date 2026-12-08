@@ -1346,7 +1346,9 @@
                                         'options' => Oev::TYPES_ETABLISSEMENT,
                                         'valeur' => $v('type_etablissement'),
                                         'requis' => true,
-                                    ])</div>
+                                    ])
+                                        <div class="form-text" data-selon-ecole="type_etablissement" hidden><i class="bi bi-magic" aria-hidden="true"></i> D’après le fichier des écoles</div>
+                                    </div>
                                     <div class="col-md-4">
                                         <label class="form-label" for="systeme_educatif">Système éducatif <span
                                                 class="text-danger">*</span></label>
@@ -1361,6 +1363,7 @@
                                         <div class="invalid-feedback">
                                             {{ $errors->first('systeme_educatif') ?: 'Choisissez le système éducatif.' }}
                                         </div>
+                                        <div class="form-text" data-selon-ecole="systeme_educatif" hidden><i class="bi bi-magic" aria-hidden="true"></i> D’après le fichier des écoles</div>
                                     </div>
                                     <div class="col-md-4">
                                         <label class="form-label" for="classe">Classe <span
@@ -2437,6 +2440,9 @@
                         '';
                     champ.dataset.precedent = champ.value;
                     etablissements.majRib(champ, ecolesConnues);
+                    if (champ.id === 'ecole_id') {
+                        majSelonEcole(true);
+                    }
                     majCoherence();
                 }
                 champ._recharger = function(valeur) {
@@ -2499,19 +2505,46 @@
                 });
             });
 
+            // École de l'année en cours choisie dans la liste : « public ou privé » et système éducatif sont repris du
+            // fichier des écoles et verrouillés (les autres choix sont désactivés). Saisie libre pour « Autre », ou si
+            // le fichier ne les donne pas (école communautaire, type passerelle…). Au chargement d'un dossier,
+            // une valeur déjà enregistrée et différente du fichier est laissée telle quelle (modifiable).
+            function majSelonEcole(auChargement) {
+                var ecole = ecolesConnues[document.getElementById('ecole_id').value];
+                var radios = form.querySelectorAll('input[name="type_etablissement"]');
+                var champSysteme = document.getElementById('systeme_educatif');
+                var choisi = (form.querySelector('input[name="type_etablissement"]:checked') || {}).value || '';
+                var type = ecole ? typeSelonStatut[ecole.statut] || '' : '';
+                var systeme = ecole ? systemeSelonType[ecole.type] || '' : '';
+                if (auChargement && type && choisi && choisi !== type) {
+                    type = '';
+                }
+                if (auChargement && systeme && champSysteme.value && champSysteme.value !== systeme) {
+                    systeme = '';
+                }
+                radios.forEach(function(r) {
+                    if (type) {
+                        r.checked = r.value === type;
+                    }
+                    r.disabled = !!type && r.value !== type;
+                });
+                if (systeme) {
+                    champSysteme.value = systeme;
+                }
+                Array.prototype.forEach.call(champSysteme.options, function(o) {
+                    o.disabled = !!systeme && o.value !== systeme;
+                });
+                form.querySelector('[data-selon-ecole="type_etablissement"]').hidden = !type;
+                form.querySelector('[data-selon-ecole="systeme_educatif"]').hidden = !systeme;
+                if (type) {
+                    erreurGroupe('type_etablissement', false);
+                }
+                if (systeme) {
+                    champSysteme.classList.remove('is-invalid');
+                }
+            }
             document.getElementById('ecole_id').addEventListener('change', function() {
-                var ecole = ecolesConnues[this.value];
-                if (!ecole) {
-                    return;
-                }
-                var radioType = typeSelonStatut[ecole.statut] && document.getElementById(
-                    'type_etablissement-' + typeSelonStatut[ecole.statut]);
-                if (radioType) {
-                    radioType.checked = true;
-                }
-                if (systemeSelonType[ecole.type]) {
-                    document.getElementById('systeme_educatif').value = systemeSelonType[ecole.type];
-                }
+                majSelonEcole(false);
             });
 
             // Centre de formation : centres de la commune de l'enfant, puis des autres communes de la province,

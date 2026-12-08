@@ -154,7 +154,9 @@ class EcoleTest extends TestCase
 
     public function test_le_dp_ajoute_un_etablissement_avec_son_rib_depuis_le_dossier(): void
     {
-        $this->actingAs($this->dp)->get(route('oevs.create'))->assertOk()->assertSee('id="modaleEtablissement"', false);
+        $this->actingAs($this->dp)->get(route('oevs.create'))->assertOk()->assertSee('id="modaleEtablissement"', false)
+            // Public / privé et système éducatif repris du fichier des écoles (verrouillés au choix de l'école)
+            ->assertSee('data-selon-ecole="type_etablissement"', false)->assertSee('data-selon-ecole="systeme_educatif"', false);
 
         $this->postJson(route('etablissements.store'), [
             'nature' => Ecole::NATURE_CENTRE, 'commune_id' => $this->ouagadougou->id, 'nom' => 'Centre Sainte Famille', 'statut' => 'prive',
