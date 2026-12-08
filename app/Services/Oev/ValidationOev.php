@@ -86,7 +86,7 @@ class ValidationOev
         'suivi_clinique' => 'suivi clinique',
         'classe_precedente' => 'classe de l’année précédente',
         'performance_scolaire' => 'performances scolaires',
-        'performance_difficultes' => 'explication des difficultés scolaires',
+        'performance_difficultes' => 'observation sur la performance scolaire',
         'formation_duree_mois' => 'durée de la formation',
         'formation_duree_recue_mois' => 'durée de formation déjà reçue',
         'mere_nom' => 'nom de la mère',
@@ -107,7 +107,7 @@ class ValidationOev
         'maladie_chronique' => 'maladie chronique',
         'source_revenu' => 'source de revenu',
         'niveau_revenu' => 'niveau de revenu',
-        'revenu_menage_annuel' => 'revenu annuel estimé du ménage',
+        'revenu_menage_annuel' => 'revenu mensuel estimé du ménage',
         'taille_menage' => 'nombre de personnes du ménage',
         'logement' => 'logement',
         'situation_scolaire' => 'situation scolaire',
@@ -159,8 +159,9 @@ class ValidationOev
             $validated['niveau_revenu'] = $niveauCalcule;
         }
 
-        // L'âge estimatif sert seulement à calculer la date de naissance
-        return collect($validated)->except([...array_keys(Oev::DOCUMENTS), 'age_estime'])->all();
+        // L'âge estimatif sert seulement à calculer la date de naissance ; la question « situation scolaire et
+        // professionnelle » renseigne situation_scolaire et formation_professionnelle (non enregistrée elle-même)
+        return collect($validated)->except([...array_keys(Oev::DOCUMENTS), 'age_estime', 'parcours', 'parcours_ecole'])->all();
     }
 
     private function normaliserSaisie(Request $request): void
@@ -175,6 +176,22 @@ class ValidationOev
                     : null,
                 'date_naissance_estimee' => '1',
             ]);
+        }
+
+        // « Situation scolaire et professionnelle » (Scolaire / Formation professionnelle / Néant) et, hors de l'école,
+        // « jamais scolarisé » ou « a quitté l'école » : renseignent situation_scolaire et formation_professionnelle
+        $parcours = $request->input('parcours');
+        if (array_key_exists((string) $parcours, Oev::PARCOURS)) {
+            $request->merge([
+                'situation_scolaire' => $parcours === 'scolaire' ? 'scolarise' : $request->input('parcours_ecole'),
+                'formation_professionnelle' => $parcours === 'professionnel' ? '1' : '0',
+            ]);
+        }
+
+        // Revenu du ménage saisi par mois : enregistré par an (le niveau du revenu se classe sur l'année)
+        if ($request->has('revenu_menage_mensuel')) {
+            $mensuel = $request->input('revenu_menage_mensuel');
+            $request->merge(['revenu_menage_annuel' => is_numeric($mensuel) ? (int) $mensuel * 12 : ($mensuel === null || $mensuel === '' ? null : $mensuel)]);
         }
 
         // Formation professionnelle : non demandée à un enfant scolarisé ou en éducation non formelle, ni à un déscolarisé du préscolaire
@@ -357,6 +374,8 @@ class ValidationOev
 
         return [
             'situation_scolaire' => ['required', Rule::in(array_keys(Oev::SITUATIONS_SCOLAIRES))],
+            'parcours' => ['nullable', Rule::in(array_keys(Oev::PARCOURS))],
+            'parcours_ecole' => ['nullable', Rule::requiredIf(in_array($request->input('parcours'), ['professionnel', 'neant'], true)), Rule::in(array_keys(Oev::PARCOURS_ECOLE))],
             'niveau_etude' => ['nullable', Rule::requiredIf($c['aEteScolarise']), Rule::in(array_keys(Oev::NIVEAUX_ETUDE))],
             'raison_non_scolarisation' => ['nullable', Rule::requiredIf($c['nonScolarise']), Rule::in(array_keys(Oev::RAISONS_NON_SCOLARISATION))],
             'raison_non_scolarisation_precision' => ['nullable', Rule::requiredIf($c['nonScolarise'] && $request->input('raison_non_scolarisation') === 'autre'), 'string', 'max:255'],
@@ -368,7 +387,8 @@ class ValidationOev
             'moyenne_annuelle' => ['nullable', 'numeric', 'min:0', ReglesCoherenceOev::moyenneDansLeBareme($request)],
             'appreciation' => [...self::choix(Oev::APPRECIATIONS), ReglesCoherenceOev::appreciationCoherente($request, $estScolarise)],
             'performance_scolaire' => ['nullable', $scolariseRequis, Rule::in(array_keys(Oev::PERFORMANCES_SCOLAIRES))],
-            'performance_difficultes' => ['nullable', Rule::requiredIf($estScolarise && $request->input('performance_scolaire') === 'difficultes'), 'string', 'max:255'],
+            // Observation sur la performance scolaire : facultative
+            'performance_difficultes' => ['nullable', 'string', 'max:255'],
             'systeme_educatif' => ['nullable', $scolariseRequis, Rule::in(array_keys(Oev::SYSTEMES_EDUCATIFS))],
             'ecole_id' => ['nullable', ReglesCoherenceOev::ecoleDeLaCommune($request, $estScolarise)],
             'etablissement_actuel' => ['nullable', Rule::requiredIf($estScolarise && ! $ecoleDeLaListe), 'string', 'max:255'],
@@ -498,7 +518,7 @@ class ValidationOev
             'suivi_clinique.required_if' => 'Indiquez si l’enfant bénéficie d’un suivi clinique.',
             'classe_precedente.required' => 'Indiquez la classe de l’année précédente (elle détermine si la moyenne est sur 10 ou sur 20).',
             'performance_scolaire.required' => 'Indiquez les performances scolaires de l’enfant.',
-            'performance_difficultes.required' => 'Expliquez les difficultés scolaires de l’enfant.',
+            'parcours_ecole.required' => 'Indiquez si l’enfant a déjà été à l’école.',
             'formation_duree_mois.required_if' => 'Indiquez la durée de la formation (en mois).',
             'formation_duree_recue_mois.required' => 'Indiquez la durée de formation déjà reçue (en mois).',
             'souhait_avenir.required' => 'L’enfant n’est ni à l’école ni en formation : indiquez ce qu’il souhaite (école, formation…).',

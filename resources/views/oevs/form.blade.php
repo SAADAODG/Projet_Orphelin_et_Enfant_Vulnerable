@@ -104,12 +104,15 @@
             'suivi_clinique',
             'source_revenu',
             'revenu_menage_annuel',
+            'revenu_menage_mensuel',
             'taille_menage',
             'niveau_revenu',
             'logement',
         ],
         4 => [
             'situation_scolaire',
+            'parcours',
+            'parcours_ecole',
             'systeme_educatif',
             'niveau_etude',
             'raison_non_scolarisation',
@@ -172,21 +175,20 @@
         'bulletin' => 'situation_scolaire!:non_scolarise&&ecole_precedente_id:*',
         'cnib_tuteur' => 'tuteur_a_cnib:1',
     ];
-    // Enfant ni scolarisé ni en formation (en cours) : son souhait est demandé (mêmes règles que Oev::sansScolariteNiFormation)
-    $sansScolarite = 'situation_scolaire:non_scolarise|descolarise|non_formelle|foyer_coranique';
-    // Formation professionnelle : non demandée à un enfant scolarisé ou en éducation non formelle, ni à un déscolarisé du préscolaire
-    // (mêmes règles que Oev::formationProfessionnellePossible) ; $siFormation('x') ajoute une condition à chaque cas
-    $siFormation = fn(?string $condition = null) => collect([
-        'situation_scolaire:non_scolarise|foyer_coranique',
-        'situation_scolaire:descolarise&&niveau_etude!:prescolaire',
-    ])->map(fn($cas) => $condition ? "{$cas}&&{$condition}" : $cas)->implode('||');
-    $sansActivite = "{$sansScolarite}&&formation_professionnelle!:1||{$sansScolarite}&&formation_etat:achevee"
-        . '||situation_scolaire:non_formelle||situation_scolaire:descolarise&&niveau_etude:prescolaire';
-    // Souhait « école » formulé selon la situation : retourner à l'école (déscolarisé), intégrer l'école classique…
+    // « Situation scolaire et professionnelle » (parcours) : Scolaire, Formation professionnelle ou Néant ; hors de l'école,
+    // « jamais scolarisé » ou « a quitté l'école » (parcours_ecole). Les champs situation_scolaire et formation_professionnelle,
+    // masqués, en sont déduits (voir majParcours) : les conditions ci-dessous s'appuient sur eux.
+    $parcoursChoisi = old('parcours', Oev::parcoursDe($oev->situation_scolaire, $oev->formation_professionnelle));
+    $parcoursEcole = old('parcours_ecole', $oev->situation_scolaire === 'scolarise' ? null : $oev->situation_scolaire);
+    $sansScolarite = 'situation_scolaire:non_scolarise|descolarise';
+    // Formation professionnelle : choisie comme situation ($siFormation('x') ajoute une condition)
+    $siFormation = fn(?string $condition = null) => 'parcours:professionnel' . ($condition ? "&&{$condition}" : '');
+    // Néant, ou formation achevée : son souhait est demandé (mêmes règles que Oev::sansScolariteNiFormation)
+    $sansActivite = 'parcours:neant||parcours:professionnel&&formation_etat:achevee'
+        . '||parcours:professionnel&&parcours_ecole:descolarise&&niveau_etude:prescolaire';
+    // Souhait « école » formulé selon la situation : retourner à l'école (a quitté l'école)
     $souhaitEcoleSelonSituation = [
         'descolarise' => 'Retourner à l’école',
-        'non_formelle' => 'Intégrer l’école classique',
-        'foyer_coranique' => 'Intégrer l’école classique',
     ];
 
     // Limites de taille réelles (application ∩ configuration PHP du serveur)
@@ -1127,24 +1129,26 @@
                                     ])</div>
                                     {{-- Revenu estimatif : le niveau du revenu est classé d'office (seuil national de pauvreté par personne) --}}
                                     <div class="col-sm-7">
-                                        <label class="form-label" for="revenu_menage_annuel">Revenu annuel estimé du ménage</label>
+                                        {{-- Saisi par mois ; enregistré par an (×12) pour classer le niveau du revenu --}}
+                                        <label class="form-label" for="revenu_menage_mensuel">Revenu mensuel estimé du ménage</label>
                                         <div class="input-group">
                                             <input class="form-control @error('revenu_menage_annuel') is-invalid @enderror"
-                                                id="revenu_menage_annuel" name="revenu_menage_annuel" type="number"
-                                                min="0" step="1" inputmode="numeric" value="{{ $v('revenu_menage_annuel') }}"
-                                                placeholder="ex : 600000">
-                                            <span class="input-group-text">FCFA / an</span>
+                                                id="revenu_menage_mensuel" name="revenu_menage_mensuel" type="number"
+                                                min="0" step="1" inputmode="numeric"
+                                                value="{{ old('revenu_menage_mensuel', $oev->revenu_menage_annuel === null ? null : (int) round($oev->revenu_menage_annuel / 12)) }}"
+                                                placeholder="ex : 50000">
+                                            <span class="input-group-text">FCFA / mois</span>
                                             <div class="invalid-feedback">
                                                 {{ $errors->first('revenu_menage_annuel') ?: 'Montant invalide.' }}</div>
                                         </div>
                                     </div>
                                     <div class="col-sm-5">
                                         <label class="form-label" for="taille_menage">Personnes du ménage <span
-                                                class="text-danger" data-si="revenu_menage_annuel:*">*</span></label>
+                                                class="text-danger" data-si="revenu_menage_mensuel:*">*</span></label>
                                         <input class="form-control @error('taille_menage') is-invalid @enderror"
                                             id="taille_menage" name="taille_menage" type="number" min="1" max="100"
                                             step="1" inputmode="numeric" value="{{ $v('taille_menage') }}"
-                                            data-requis-si="revenu_menage_annuel:*">
+                                            data-requis-si="revenu_menage_mensuel:*">
                                         <div class="invalid-feedback">
                                             {{ $errors->first('taille_menage') ?: 'Indiquez le nombre de personnes (au moins 1).' }}
                                         </div>
@@ -1170,15 +1174,26 @@
                         <div class="col-12">
                             <div class="oev-bloc">
                                 <div class="oev-bloc-titre"><i class="bi bi-backpack" aria-hidden="true"></i> Situation
-                                    scolaire</div>
+                                    scolaire et professionnelle</div>
                                 <div class="row g-3">
-                                    <div class="col-12">@include('oevs.champs._choix', [
-                                        'nom' => 'situation_scolaire',
-                                        'label' => 'Scolarisation de l’enfant',
-                                        'options' => Oev::SITUATIONS_SCOLAIRES,
-                                        'valeur' => $v('situation_scolaire'),
+                                    <div class="col-md-6">@include('oevs.champs._choix', [
+                                        'nom' => 'parcours',
+                                        'label' => 'Situation scolaire et professionnelle',
+                                        'options' => Oev::PARCOURS,
+                                        'valeur' => $parcoursChoisi,
                                         'requis' => true,
                                     ])</div>
+                                    <div class="col-md-6" data-si="parcours:professionnel|neant">@include('oevs.champs._choix', [
+                                        'nom' => 'parcours_ecole',
+                                        'label' => 'L’enfant a-t-il déjà été à l’école ?',
+                                        'options' => Oev::PARCOURS_ECOLE,
+                                        'valeur' => $parcoursEcole,
+                                        'requis' => true,
+                                    ])</div>
+                                    {{-- Déduits de la réponse ci-dessus (majParcours) ; lus par les conditions d'affichage --}}
+                                    <input type="text" name="situation_scolaire" value="{{ $v('situation_scolaire') }}" hidden data-deduit>
+                                    <input type="text" name="formation_professionnelle" value="{{ $vBool('formation_professionnelle') }}" hidden data-deduit>
+                                    @error('situation_scolaire')<div class="col-12 text-danger small">{{ $message }}</div>@enderror
                                     <div class="col-md-4" data-si="situation_scolaire:scolarise|descolarise">
                                         <label class="form-label" for="niveau_etude"><span
                                                 data-si="situation_scolaire:scolarise">Niveau d’étude actuel</span><span
@@ -1393,7 +1408,7 @@
                                                             value="{{ $cle }}" @checked($v('performance_scolaire') === $cle)
                                                             required data-libelle="{{ $label }}">
                                                         <label
-                                                            class="btn btn-outline-{{ ['bonnes' => 'success', 'passables' => 'primary', 'faibles' => 'warning', 'irregulieres' => 'warning', 'difficultes' => 'danger'][$cle] }}"
+                                                            class="btn btn-outline-{{ ['bonnes' => 'success', 'passables' => 'primary', 'faibles' => 'warning'][$cle] }}"
                                                             for="performance_scolaire-{{ $cle }}">{{ $label }}</label>
                                                     @endforeach
                                                 </div>
@@ -1404,15 +1419,13 @@
                                                     <div class="text-danger small mt-1">{{ $message }}</div>
                                                 @enderror
                                             </div>
-                                            <div class="col-lg-5" data-si="performance_scolaire:difficultes">
+                                            <div class="col-lg-5">
                                                 @include('oevs.champs._texte', [
                                                     'nom' => 'performance_difficultes',
-                                                    'label' => 'Expliquez les difficultés scolaires',
+                                                    'label' => 'Observation sur la performance scolaire (facultatif)',
                                                     'valeur' => $v('performance_difficultes'),
                                                     'max' => 255,
-                                                    'requis' => true,
-                                                    'placeholder' => 'ex : difficultés en lecture, absences…',
-                                                    'erreur' => 'Expliquez les difficultés.',
+                                                    'placeholder' => 'ex : difficultés en lecture, absences, irrégularité…',
                                                 ])</div>
                                         </div>
                                     </div>
@@ -1425,13 +1438,7 @@
                                 <div class="oev-bloc-titre"><i class="bi bi-tools" aria-hidden="true"></i> Formation
                                     professionnelle</div>
                                 <div class="row g-3">
-                                    <div class="col-md-4">@include('oevs.champs._choix', [
-                                        'nom' => 'formation_professionnelle',
-                                        'label' => 'L’enfant suit-il une formation professionnelle ?',
-                                        'options' => Oev::OUI_NON,
-                                        'valeur' => $vBool('formation_professionnelle'),
-                                    ])</div>
-                                    <div class="col-md-8" data-si="formation_professionnelle:1">
+                                    <div class="col-12" data-si="formation_professionnelle:1">
                                         <div class="row g-3">
                                             <div class="col-sm-4">@include('oevs.champs._choix', [
                                                 'nom' => 'formation_etat',
@@ -1527,10 +1534,6 @@
                                                 l’école : que souhaite-t-il ?</span>
                                             <span data-si="situation_scolaire:descolarise">L’enfant a quitté l’école : que
                                                 souhaite-t-il ?</span>
-                                            <span data-si="situation_scolaire:non_formelle">L’enfant suit une éducation non
-                                                formelle : que souhaite-t-il ?</span>
-                                            <span data-si="situation_scolaire:foyer_coranique">L’enfant est au foyer
-                                                coranique : que souhaite-t-il ?</span>
                                             <span class="text-danger">*</span>
                                         </span>
                                         <div class="oev-choix" role="radiogroup" aria-labelledby="souhait_avenir-label">
@@ -1543,7 +1546,7 @@
                                                     for="souhait_avenir-{{ $cle }}">
                                                     @if ($cle === 'ecole')
                                                         <span
-                                                            data-si="situation_scolaire!:descolarise|non_formelle|foyer_coranique">{{ $label }}</span>
+                                                            data-si="situation_scolaire!:descolarise">{{ $label }}</span>
                                                         @foreach ($souhaitEcoleSelonSituation as $situationSouhait => $texteSouhait)
                                                             <span
                                                                 data-si="situation_scolaire:{{ $situationSouhait }}">{{ $texteSouhait }}</span>
@@ -1619,7 +1622,7 @@
                                             data-icone-base="{{ $iconesPieces[$type] }}"></i>
                                     @endif
                                     <span class="oev-piece-nom">{{ $libelle }}@if (in_array($type, Oev::PIECES_FACULTATIVES, true))
-                                            <span class="d-block small fw-normal text-muted">Facultative</span>@endif</span>
+                                            <span class="d-block small fw-normal text-muted">Facultative</span>@else<span class="text-danger" title="Obligatoire"> *</span>@endif</span>
                                     <span class="oev-piece-etat"
                                         data-etat>{{ $existant ? 'Déjà fourni : ' . $existant->nom_original . ' (cliquer pour remplacer)' : 'Cliquer pour choisir un fichier' }}</span>
                                     @error($type)
@@ -1752,7 +1755,7 @@
                                     ['Vulnérabilités', 'vulnerabilites[]'],
                                     ['Autre vulnérabilité', 'vulnerabilite_precision', null, 'vulnerabilites[]:autre'],
                                     ['Source de revenu', 'source_revenu'],
-                                    ['Revenu annuel du ménage', 'revenu_menage_annuel', 'fcfa'],
+                                    ['Revenu mensuel du ménage', 'revenu_menage_mensuel', 'fcfa'],
                                     ['Personnes du ménage', 'taille_menage'],
                                     ['Logement', 'logement'],
                                 ],
@@ -1762,7 +1765,8 @@
                                 'bi-mortarboard',
                                 4,
                                 [
-                                    ['Situation scolaire', 'situation_scolaire'],
+                                    ['Situation scolaire et professionnelle', 'parcours'],
+                                    ['Déjà allé à l’école ?', 'parcours_ecole', null, 'parcours:professionnel|neant'],
                                     [
                                         'Niveau d’étude',
                                         'niveau_etude',
@@ -1830,12 +1834,11 @@
                                     ['Frais de scolarité', 'frais_scolarite', 'fcfa', 'situation_scolaire:scolarise'],
                                     ['Performances', 'performance_scolaire', null, 'situation_scolaire:scolarise'],
                                     [
-                                        'Difficultés',
+                                        'Observation (performances)',
                                         'performance_difficultes',
                                         null,
-                                        'situation_scolaire:scolarise&&performance_scolaire:difficultes',
+                                        'situation_scolaire:scolarise&&performance_difficultes:*',
                                     ],
-                                    ['Formation professionnelle', 'formation_professionnelle', null, $siFormation()],
                                     ['État', 'formation_etat', null, $siFormation('formation_professionnelle:1')],
                                     ['Filière', 'formation_filiere', null, $siFormation('formation_professionnelle:1')],
                                     ['Type de centre', 'formation_type_centre', null, $siFormation('formation_professionnelle:1')],
@@ -2333,9 +2336,23 @@
                     decesPere.min = '';
                 }
             }
+            // « Situation scolaire et professionnelle » : renseigne les champs masqués situation_scolaire et
+            // formation_professionnelle, sur lesquels s'appuient les conditions d'affichage (même règle que le serveur)
+            function majParcours() {
+                var parcours = valeursDe('parcours')[0] || '';
+                var ecole = valeursDe('parcours_ecole')[0] || '';
+                form.querySelector('[name="situation_scolaire"][data-deduit]').value = parcours === 'scolaire' ? 'scolarise' : (parcours ? ecole : '');
+                form.querySelector('[name="formation_professionnelle"][data-deduit]').value = parcours === 'professionnel' ? '1' : (parcours ? '0' : '');
+            }
+            form.addEventListener('change', function(e) {
+                if (e.target.name === 'parcours' || e.target.name === 'parcours_ecole') {
+                    majParcours();
+                }
+            });
+            majParcours();
             form.addEventListener('change', majCoherence);
             // Champs dont la saisie modifie d'autres champs (affichage, barème, rappel du tuteur)
-            var champsSuivis = ['etablissement_precedent', 'moyenne_annuelle', 'formation_duree_mois', 'revenu_menage_annuel', 'mere_nom',
+            var champsSuivis = ['etablissement_precedent', 'moyenne_annuelle', 'formation_duree_mois', 'revenu_menage_mensuel', 'mere_nom',
                 'mere_prenoms', 'pere_nom', 'pere_prenoms'
             ];
             form.addEventListener('input', function(e) {

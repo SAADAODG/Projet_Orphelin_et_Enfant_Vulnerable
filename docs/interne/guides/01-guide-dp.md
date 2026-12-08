@@ -122,8 +122,9 @@ avec un handicap, « Problème de santé grave » quand il souffre d'une maladie
 
 ![Étape 3 : situation de vulnérabilité](captures/dp-05-etape3-situation.jpg)
 
-**Revenu du ménage.** Saisissez le **revenu annuel estimé du ménage** (en FCFA) et le **nombre de
-personnes du ménage**. La plateforme en déduit le **niveau du revenu** (il n'est pas affiché dans
+**Revenu du ménage.** Saisissez le **revenu mensuel estimé du ménage** (en FCFA par mois) et le
+**nombre de personnes du ménage**. La plateforme le ramène à l'année (× 12) et en déduit le
+**niveau du revenu** (il n'est pas affiché dans
 le formulaire), d'après le revenu par personne comparé au seuil national de pauvreté monétaire
 (**247 806 FCFA par personne et par an**) :
 
@@ -133,16 +134,22 @@ le formulaire), d'après le revenu par personne comparé au seuil national de pa
 | de 247 806 à 495 612 FCFA (deux fois le seuil) | Moyen |
 | plus de 495 612 FCFA | Élevé |
 
-Exemple : 720 000 FCFA pour 5 personnes, soit 144 000 FCFA par personne : niveau **faible**.
+Exemple : 60 000 FCFA par mois (720 000 FCFA par an) pour 5 personnes, soit 144 000 FCFA par
+personne et par an : niveau **faible**.
 Ce niveau compte dans le **score de besoin** de l'enfant, qui classe les OEV lors de la sélection
 pour un parrainage et dans les listes remises aux parrains.
 
 ### Étape 4 – Scolarité
 
-Situation scolaire (scolarisé, non scolarisé, déscolarisé, éducation non formelle, foyer
-coranique). Selon la réponse : année précédente (établissement, classe, moyenne), année en cours
-(établissement, classe, frais de scolarité), formation professionnelle, ou souhait de l'enfant
-pour l'avenir.
+**Situation scolaire et professionnelle** : **Scolaire**, **Formation professionnelle** ou
+**Néant**. Hors de l'école (formation ou néant), indiquez aussi si l'enfant a **déjà été à
+l'école** (jamais scolarisé, ou a quitté l'école : raison et dernier niveau d'étude). Selon la
+réponse : année précédente (établissement, classe, moyenne), année en cours (établissement,
+classe, frais de scolarité, performances), formation professionnelle, ou, pour **Néant**, le
+souhait de l'enfant pour l'avenir.
+
+**Performances scolaires** : bonnes, passables ou faibles ; une **observation sur la performance
+scolaire** (difficultés, absences…) peut être ajoutée, elle est facultative.
 
 ![Étape 4 : scolarité](captures/dp-06-etape4-scolarite.jpg)
 
@@ -165,7 +172,8 @@ le centre de formation (et s'il est public ou privé) est facultatif.
 
 ### Étape 5 – Pièces du dossier
 
-Cliquez sur une carte (ou glissez-y un fichier) pour joindre chaque pièce. Formats : PDF, JPG ou
+Cliquez sur une carte (ou glissez-y un fichier) pour joindre chaque pièce. Les pièces
+obligatoires sont marquées d'un astérisque rouge **\***. Formats : PDF, JPG ou
 PNG, **5 Mo au plus par fichier** ; photo en JPG ou PNG, 2 Mo au plus ; 30 Mo au total.
 
 ![Étape 5 : pièces](captures/dp-07-etape5-pieces.jpg)

@@ -85,7 +85,7 @@ class ValidationOevAvant
         'suivi_clinique' => 'suivi clinique',
         'classe_precedente' => 'classe de l’année précédente',
         'performance_scolaire' => 'performances scolaires',
-        'performance_difficultes' => 'explication des difficultés scolaires',
+        'performance_difficultes' => 'observation sur la performance scolaire',
         'formation_duree_mois' => 'durée de la formation',
         'formation_duree_recue_mois' => 'durée de formation déjà reçue',
         'mere_nom' => 'nom de la mère',
@@ -333,7 +333,8 @@ class ValidationOevAvant
             'moyenne_annuelle' => ['nullable', 'numeric', 'min:0', $moyenneDansLeBareme],
             'appreciation' => [...$choix(Oev::APPRECIATIONS), $appreciationCoherente],
             'performance_scolaire' => ['nullable', $scolariseRequis, Rule::in(array_keys(Oev::PERFORMANCES_SCOLAIRES))],
-            'performance_difficultes' => ['nullable', Rule::requiredIf($estScolarise && $entree('performance_scolaire') === 'difficultes'), 'string', 'max:255'],
+            // Observation sur la performance scolaire : facultative (« Difficultés scolaires » n'est plus un choix)
+            'performance_difficultes' => ['nullable', 'string', 'max:255'],
             'systeme_educatif' => ['nullable', $scolariseRequis, Rule::in(array_keys(Oev::SYSTEMES_EDUCATIFS))],
             'ecole_id' => ['nullable', $ecoleDeLaCommune($estScolarise)],
             'etablissement_actuel' => ['nullable', Rule::requiredIf($estScolarise && ! $ecoleDeLaListe), 'string', 'max:255'],
@@ -446,7 +447,6 @@ class ValidationOevAvant
         $effacer(! $validated['a_acte_naissance'], ['numero_acte_naissance']);
         $effacer(! ($validated['maladie_chronique'] ?? false), ['maladie_nom', 'suivi_clinique']);
         $effacer($validated['situation_scolaire'] !== 'scolarise', ['systeme_educatif', 'etablissement_actuel', 'rib_etablissement', 'type_etablissement', 'classe', 'frais_scolarite', 'performance_scolaire', 'performance_difficultes']);
-        $effacer(($validated['performance_scolaire'] ?? null) !== 'difficultes', ['performance_difficultes']);
         $effacer(! in_array($validated['situation_scolaire'], ['scolarise', 'descolarise'], true), ['niveau_etude']);
         $effacer($validated['situation_scolaire'] === 'non_scolarise', ['etablissement_precedent', 'classe_precedente', 'moyenne_annuelle', 'appreciation']);
         $effacer(blank($validated['etablissement_precedent'] ?? null), ['classe_precedente', 'moyenne_annuelle', 'appreciation']);

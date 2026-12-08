@@ -368,7 +368,7 @@
               {!! $infoSi('Suivi clinique', $ouiNon($oev->suivi_clinique)) !!}
             @endif
             {!! $infoSi('Source de revenu', $oev->source_revenu ? $oev->libelle('source_revenu', Oev::SOURCES_REVENU) : null) !!}
-            {!! $infoSi('Revenu annuel du ménage', $oev->revenu_menage_annuel !== null ? number_format($oev->revenu_menage_annuel, 0, ',', ' ') . ' FCFA' . ($oev->taille_menage ? ' (' . $oev->taille_menage . ' pers.)' : '') : null) !!}
+            {!! $infoSi('Revenu mensuel du ménage', $oev->revenu_menage_annuel !== null ? number_format((int) round($oev->revenu_menage_annuel / 12), 0, ',', ' ') . ' FCFA' . ($oev->taille_menage ? ' (' . $oev->taille_menage . ' pers.)' : '') : null) !!}
             {!! $infoSi('Niveau de revenu', $oev->niveau_revenu ? $oev->libelle('niveau_revenu', Oev::NIVEAUX) . ($oev->revenu_menage_annuel !== null && $oev->taille_menage ? ' — ' . number_format(intdiv($oev->revenu_menage_annuel, $oev->taille_menage), 0, ',', ' ') . ' FCFA / pers. / an' : '') : null) !!}
             {!! $infoSi('Logement', $oev->logement ? $oev->libelle('logement', Oev::LOGEMENTS) : null) !!}
           </div>

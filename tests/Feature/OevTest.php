@@ -193,9 +193,15 @@ class OevTest extends TestCase
         $this->post(route('oevs.store'), $this->donneesOev(['nom' => 'ZONGO', 'revenu_menage_annuel' => '600000']))
             ->assertSessionHasErrors('taille_menage');
 
-        // Le formulaire demande le revenu et la taille du ménage (le classement, lui, n'est pas affiché)
+        // Revenu saisi par mois : enregistré par an (50 000 × 12 = 600 000) ; la fiche l'affiche par mois
+        $this->post(route('oevs.store'), $this->donneesOev(['nom' => 'MENSUEL', 'revenu_menage_mensuel' => '50000', 'taille_menage' => '2']))->assertSessionHasNoErrors();
+        $mensuel = Oev::where('nom', 'MENSUEL')->firstOrFail();
+        $this->assertSame([600_000, 'moyen'], [$mensuel->revenu_menage_annuel, $mensuel->niveau_revenu]);
+        $this->get(route('oevs.show', $mensuel))->assertSee('Revenu mensuel du ménage')->assertSee('50 000 FCFA (2 pers.)');
+
+        // Le formulaire demande le revenu mensuel et la taille du ménage (le classement, lui, n'est pas affiché)
         $this->get(route('oevs.create'))->assertOk()
-            ->assertSee('name="revenu_menage_annuel"', false)->assertSee('name="taille_menage"', false)
+            ->assertSee('name="revenu_menage_mensuel"', false)->assertSee('FCFA / mois')->assertSee('name="taille_menage"', false)
             ->assertDontSee('Seuil national de pauvreté');
     }
 
@@ -760,9 +766,12 @@ class OevTest extends TestCase
         $this->actingAs($this->dp);
 
         $this->post(route('oevs.store'), $this->donneesOev(['performance_scolaire' => '']))->assertSessionHasErrors('performance_scolaire');
-        $this->post(route('oevs.store'), $this->donneesOev(['performance_scolaire' => 'difficultes']))->assertSessionHasErrors('performance_difficultes');
-        $this->post(route('oevs.store'), $this->donneesOev(['performance_scolaire' => 'difficultes', 'performance_difficultes' => 'Lit difficilement']))->assertSessionHasNoErrors();
-        $this->get(route('oevs.show', Oev::firstOrFail()))->assertSee('Difficultés scolaires')->assertSee('Lit difficilement');
+        // « Irrégulières » et « Difficultés scolaires » ne sont plus des choix ; l'observation est facultative et libre
+        $this->post(route('oevs.store'), $this->donneesOev(['performance_scolaire' => 'difficultes']))->assertSessionHasErrors('performance_scolaire');
+        $this->post(route('oevs.store'), $this->donneesOev(['performance_scolaire' => 'irregulieres']))->assertSessionHasErrors('performance_scolaire');
+        $this->post(route('oevs.store'), $this->donneesOev(['performance_scolaire' => 'faibles', 'performance_difficultes' => 'Lit difficilement']))->assertSessionHasNoErrors();
+        $this->get(route('oevs.show', Oev::firstOrFail()))->assertSee('Performances : Faibles')->assertSee('Lit difficilement');
+        $this->get(route('oevs.create'))->assertSee('Observation sur la performance scolaire (facultatif)')->assertDontSee('Irrégulières');
 
         // Non scolarisé : pas de performances demandées ni conservées
         $donnees = $this->donneesOev(['nom' => 'KABORE', 'situation_scolaire' => 'non_scolarise', 'raison_non_scolarisation' => 'insecurite', 'souhait_avenir' => 'ne_sait_pas']);
@@ -830,18 +839,27 @@ class OevTest extends TestCase
         $petit = Oev::where('nom', 'PETIT')->firstOrFail();
         $this->assertSame([false, null, 'ecole'], [$petit->formation_professionnelle, $petit->formation_filiere, $petit->souhait_avenir]);
 
-        // Éducation non formelle : pas de formation non plus
-        $this->post(route('oevs.store'), $this->donneesOev(['nom' => 'NONFORMEL', 'situation_scolaire' => 'non_formelle', 'souhait_avenir' => 'ecole', 'classe' => '',
-            'etablissement_precedent' => '', 'classe_precedente' => '', 'moyenne_annuelle' => '', 'appreciation' => ''] + $formation))->assertSessionHasNoErrors();
-        $this->assertSame([false, null], [Oev::where('nom', 'NONFORMEL')->value('formation_professionnelle'), Oev::where('nom', 'NONFORMEL')->value('formation_filiere')]);
+        // Éducation non formelle et foyer coranique : ne sont plus des situations
+        $this->post(route('oevs.store'), $this->donneesOev(['nom' => 'NONFORMEL', 'situation_scolaire' => 'non_formelle']))->assertSessionHasErrors('situation_scolaire');
 
         // Déscolarisé du primaire : la formation est demandée
         $this->post(route('oevs.store'), $this->donneesOev(['nom' => 'GRAND', 'niveau_etude' => 'primaire'] + $descolarise + $formation))->assertSessionHasNoErrors();
         $this->assertSame('Couture', Oev::where('nom', 'GRAND')->value('formation_filiere'));
 
-        // Dans le formulaire, le bloc n'apparaît ni pour un scolarisé ni au préscolaire
+        // Dans le formulaire : une seule question « Situation scolaire et professionnelle » (scolaire, formation, néant) ;
+        // hors de l'école, « jamais scolarisé » ou « a quitté l'école » ; le bloc formation suit la réponse
         $this->get(route('oevs.create'))->assertOk()
-            ->assertSee('data-si="situation_scolaire:non_scolarise|foyer_coranique||situation_scolaire:descolarise&amp;&amp;niveau_etude!:prescolaire"', false);
+            ->assertSee('Situation scolaire et professionnelle')->assertSee('name="parcours"', false)->assertSee('name="parcours_ecole"', false)
+            ->assertSee('data-si="parcours:professionnel"', false)->assertDontSee('Foyer coranique')->assertDontSee('Éducation non formelle');
+
+        // Réponse par la nouvelle question : formation professionnelle d'un enfant qui a quitté l'école
+        $this->post(route('oevs.store'), $this->donneesOev(['nom' => 'APPRENTI', 'parcours' => 'professionnel', 'parcours_ecole' => 'descolarise', 'niveau_etude' => 'primaire',
+            'raison_non_scolarisation' => 'financieres', 'classe' => '', 'etablissement_precedent' => '', 'classe_precedente' => '', 'moyenne_annuelle' => '', 'appreciation' => ''] + $formation))
+            ->assertSessionHasNoErrors();
+        $apprenti = Oev::where('nom', 'APPRENTI')->firstOrFail();
+        $this->assertSame(['descolarise', true, 'Couture'], [$apprenti->situation_scolaire, $apprenti->formation_professionnelle, $apprenti->formation_filiere]);
+        // Néant sans réponse à « déjà allé à l'école ? » : refusé
+        $this->post(route('oevs.store'), $this->donneesOev(['nom' => 'NEANT', 'parcours' => 'neant']))->assertSessionHasErrors('parcours_ecole');
     }
 
     public function test_la_classe_precedente_n_est_pas_d_un_cycle_superieur_au_niveau(): void

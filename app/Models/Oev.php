@@ -217,8 +217,22 @@ class Oev extends Model
         'scolarise' => 'Scolarisé',
         'non_scolarise' => 'Non scolarisé',
         'descolarise' => 'Déscolarisé',
-        'non_formelle' => 'Éducation non formelle',
-        'foyer_coranique' => 'Foyer coranique',
+    ];
+
+    /**
+     * Question du formulaire « Situation scolaire et professionnelle » : elle renseigne situation_scolaire et
+     * formation_professionnelle (non enregistrée elle-même). Hors de l'école (formation ou néant), on demande en plus si
+     * l'enfant a déjà été à l'école (PARCOURS_ECOLE). Néant : son souhait est demandé.
+     */
+    public const PARCOURS = [
+        'scolaire' => 'Scolaire',
+        'professionnel' => 'Formation professionnelle',
+        'neant' => 'Néant',
+    ];
+
+    public const PARCOURS_ECOLE = [
+        'non_scolarise' => 'Jamais scolarisé',
+        'descolarise' => 'A quitté l’école',
     ];
 
     public const NIVEAUX_ETUDE = [
@@ -247,8 +261,6 @@ class Oev extends Model
         'bonnes' => 'Bonnes',
         'passables' => 'Passables',
         'faibles' => 'Faibles',
-        'irregulieres' => 'Irrégulières',
-        'difficultes' => 'Difficultés scolaires',
     ];
 
     public const ETATS_FORMATION = ['en_cours' => 'En cours', 'achevee' => 'Achevée'];

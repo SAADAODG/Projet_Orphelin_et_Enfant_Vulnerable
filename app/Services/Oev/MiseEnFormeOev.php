@@ -62,7 +62,6 @@ final class MiseEnFormeOev
         self::effacer($v, ! ($v['maladie_chronique'] ?? false), ['maladie_nom', 'maladie_precision', 'suivi_clinique']);
         self::effacer($v, ($v['maladie_nom'] ?? null) !== 'autre', ['maladie_precision']);
         self::effacer($v, $v['situation_scolaire'] !== 'scolarise', ['systeme_educatif', 'etablissement_actuel', 'rib_etablissement', 'type_etablissement', 'classe', 'frais_scolarite', 'performance_scolaire', 'performance_difficultes']);
-        self::effacer($v, ($v['performance_scolaire'] ?? null) !== 'difficultes', ['performance_difficultes']);
         self::effacer($v, ! in_array($v['situation_scolaire'], ['scolarise', 'descolarise'], true), ['niveau_etude']);
         self::effacer($v, $v['situation_scolaire'] === 'non_scolarise', ['etablissement_precedent', 'classe_precedente', 'moyenne_annuelle', 'appreciation']);
         self::effacer($v, blank($v['etablissement_precedent'] ?? null), ['classe_precedente', 'moyenne_annuelle', 'appreciation']);

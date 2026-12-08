@@ -16,13 +16,24 @@ trait Scolarite
         return $situationScolaire !== null && $situationScolaire !== 'scolarise' && ! $enFormation;
     }
 
+    /** Réponse à « Situation scolaire et professionnelle » d'après les champs enregistrés (null : non renseignée). */
+    public static function parcoursDe(?string $situationScolaire, mixed $formationProfessionnelle): ?string
+    {
+        return match (true) {
+            $situationScolaire === 'scolarise' => 'scolaire',
+            in_array($formationProfessionnelle, [true, 1, '1'], true) => 'professionnel',
+            filled($situationScolaire) => 'neant',
+            default => null,
+        };
+    }
+
     /**
      * La question « formation professionnelle » n'a de sens que pour un enfant qui n'est pas à l'école :
-     * elle n'est pas posée à un enfant scolarisé ou en éducation non formelle, ni à un enfant déscolarisé dès le préscolaire.
+     * elle n'est pas posée à un enfant scolarisé, ni à un enfant déscolarisé dès le préscolaire.
      */
     public static function formationProfessionnellePossible(?string $situationScolaire, ?string $niveauEtude): bool
     {
-        return ! in_array($situationScolaire, ['scolarise', 'non_formelle'], true)
+        return $situationScolaire !== 'scolarise'
             && ! ($situationScolaire === 'descolarise' && $niveauEtude === 'prescolaire');
     }
 
