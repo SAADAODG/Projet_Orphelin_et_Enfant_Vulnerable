@@ -60,15 +60,16 @@
           </p>
         </div>
       </div>
-      @if ($errors->any())
-        <div class="alert alert-danger small">{{ $errors->first() }}</div>
+      {{-- Nature d'appui et montant : erreur signalée sous le champ ; les autres erreurs ici --}}
+      @if ($errors->hasAny(array_diff($errors->keys(), ['nature_id', 'montant_appui'])))
+        <div class="alert alert-danger small">{{ collect($errors->getMessages())->except(['nature_id', 'montant_appui'])->flatten()->first() }}</div>
       @endif
 
       <div class="row g-3">
         @if ($parrain)
           <div class="col-sm-4 col-lg-2">
             <label class="form-label" for="annee">Année scolaire <span class="text-danger" title="Obligatoire">*</span></label>
-            <select class="form-select" id="annee" name="annee">
+            <select class="form-select" id="annee" name="annee" required>
               @foreach (SessionParrainage::anneesScolaires($f['annee']) as $annee)
                 <option value="{{ $annee }}" @selected($f['annee'] === $annee)>{{ $annee }}</option>
               @endforeach
@@ -84,6 +85,7 @@
               'valeurs' => $f['natures']->pluck('id')->all(),
               'tous' => 'À choisir (obligatoire)',
               'requis' => true,
+              'erreur' => $errors->first('nature_id') ?: ($f['natures']->isEmpty() ? 'Obligatoire : cochez au moins une nature d’appui.' : null),
             ])
           </div>
 
@@ -195,7 +197,8 @@
               </p>
               <div class="col-sm-6 col-lg-3">
                 <label class="form-label small" for="montant_appui">Montant par OEV{{ $f['natures']->count() > 1 ? ' et par nature' : '' }} (FCFA, facultatif)</label>
-                <input class="form-control form-control-sm" id="montant_appui" name="montant_appui" type="text" inputmode="numeric" value="{{ old('montant_appui') }}" placeholder="Vide : appui en nature">
+                <input class="form-control form-control-sm @error('montant_appui') is-invalid @enderror" id="montant_appui" name="montant_appui" type="text" inputmode="numeric" value="{{ old('montant_appui') }}" placeholder="Vide : appui en nature">
+                @error('montant_appui')<div class="invalid-feedback">{{ $message }}</div>@enderror
               </div>
             </div>
           </div>
@@ -304,6 +307,20 @@
     formulaire.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); bouton.click(); }
     });
+
+    // Nature d'appui obligatoire : le signalement disparaît dès qu'une nature est cochée, revient si toutes sont décochées
+    var naturesCases = formulaire.querySelectorAll('input[name="natures[]"]');
+    var naturesBouton = formulaire.querySelector('#m-natures');
+    var naturesErreur = naturesBouton ? naturesBouton.closest('[data-multi]').parentElement.querySelector('[data-multi-erreur]') : null;
+    if (naturesErreur) {
+      var majNatures = function () {
+        var aucune = !formulaire.querySelector('input[name="natures[]"]:checked');
+        naturesBouton.classList.toggle('is-invalid', aucune);
+        naturesErreur.classList.toggle('d-block', aucune);
+        if (aucune) { naturesErreur.textContent = 'Obligatoire : cochez au moins une nature d’appui.'; }
+      };
+      naturesCases.forEach(function (c) { c.addEventListener('change', majNatures); });
+    }
 
     // Localité : les provinces d'une région ne se choisissent qu'une fois la région cochée
     formulaire.querySelectorAll('[data-region]').forEach(function (bloc) {

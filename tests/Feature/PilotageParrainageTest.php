@@ -469,6 +469,10 @@ class PilotageParrainageTest extends TestCase
             ->assertSee('Année scolaire <span class="text-danger" title="Obligatoire">*</span>', false)
             ->assertSee('Nature d’appui <span class="text-danger" title="Obligatoire">*</span>', false)
             ->assertDontSee('@if', false)->assertDontSee('@endif', false);
+        // Aucune nature cochée : le champ est signalé (cadre rouge et message dessous)
+        $this->actingAs($this->central)->get(route('parrainage.liste-parrain', ['parrain_id' => $this->parrain->id, 'filtre' => 1]))->assertOk()
+            ->assertSee('id="m-natures"', false)->assertSee('is-invalid', false)
+            ->assertSee('Obligatoire : cochez au moins une nature d’appui.', false);
         // Sans nature d'appui : pas de téléchargement (la liste vaut toujours appui)
         $this->actingAs($this->central)->get(route('parrainage.liste-parrain.export', ['parrain_id' => $this->parrain->id, 'format' => 'pdf', 'filtre' => 1]))
             ->assertSessionHasErrors('nature_id');
