@@ -114,8 +114,8 @@ return [
             'icone' => 'bi-people-fill',
             'questions' => [
                 [
-                    'question' => 'Qu’est-ce qu’un OEV ?',
-                    'reponse' => 'OEV signifie « Orphelins et autres Enfants Vulnérables ». Il s’agit d’un enfant qui a perdu son père, sa mère ou ses deux parents, ou d’un enfant dont la situation (pauvreté, handicap, déplacement, maladie, abandon…) l’expose à des risques pour sa santé, sa scolarité ou sa protection.',
+                    'question' => 'Qu’est-ce qu’un Orphelin et autre Enfant Vulnérable (OEV) ?',
+                    'reponse' => 'Un OEV est tout enfant ayant perdu un ou ses deux parents, ou se trouvant exposé à des risques sur les plans alimentaire, sanitaire, éducationnel, moral, psychosocial, matériel, juridique, du logement, etc., nécessitant une protection sociale spéciale, ponctuelle ou permanente.',
                 ],
                 [
                     'question' => 'Jusqu’à quel âge un enfant peut-il être pris en charge ?',
@@ -131,7 +131,7 @@ return [
                 ],
                 [
                     'question' => 'Quand un enfant sort-il du programme ?',
-                    'reponse' => 'Un enfant sort du programme lorsqu’il atteint l’âge limite, lorsqu’il n’est plus en situation de vulnérabilité, ou lorsqu’il a quitté la zone et ne peut plus être suivi.',
+                    'reponse' => 'Un enfant sort du programme lorsqu’il atteint l’âge limite, lorsqu’il n’est plus en situation de vulnérabilité, lorsqu’il est perdu de vue, ou en cas de décès.',
                 ],
             ],
         ],
@@ -140,20 +140,28 @@ return [
             'icone' => 'bi-hand-thumbs-up',
             'questions' => [
                 [
-                    'question' => 'Qu’est-ce que le parrainage d’un OEV ?',
-                    'reponse' => 'Le parrainage est une prise en charge financière de la scolarité ou de la formation professionnelle d’un OEV pour une année. Il est financé par l’État ou par des partenaires (ONG, associations, entreprises, institutions ou particuliers).',
+                    'question' => 'Qu’est-ce que le parrainage ?',
+                    'reponse' => "Selon le lexique des termes usuels du secteur de l’action sociale, le parrainage peut être défini comme une forme de soutien et de protection bénévolement accordée à un enfant en raison de situations particulières ou en prévision de situations difficiles.
+
+Le parrainage peut aussi se définir comme une forme de prise en charge des enfants en difficulté qui permet à un individu ou à une organisation d’apporter bénévolement une aide ciblée, sur une période déterminée, à un enfant ou à un groupe d’enfants au sein d’une famille ou d’une institution.",
                 ],
                 [
-                    'question' => 'Comment les enfants parrainés sont-ils choisis ?',
-                    'reponse' => 'Chaque année scolaire, une session de parrainage est ouverte. Les enfants sont retenus parmi les OEV recensés, en priorité selon l’urgence de leurs besoins, dans la limite du budget disponible et des places attribuées à chaque région. Aucune démarche ni paiement n’est demandé aux familles pour être retenu.',
+                    'question' => 'Comment les enfants sont-ils choisis ?',
+                    'reponse' => "La procédure de parrainage d’un enfant passe par l’identification de l’enfant, la réalisation d’une enquête sociale et la soumission du dossier aux partenaires. L’identification se fait sur la base des critères suivants :
+– être un enfant vulnérable attesté par un rapport d’enquête sociale ;
+– être âgé de 0 à :age ans ;
+– résider au Burkina Faso ;
+– ne pas être déjà bénéficiaire d’un parrainage en cours.",
                 ],
                 [
                     'question' => 'À qui l’argent du parrainage est-il versé ?',
-                    'reponse' => 'Les fonds sont versés directement à l’établissement de l’enfant (école ou centre de formation), et non à la famille ou à un intermédiaire. Chaque paiement est enregistré avec sa référence.',
+                    'reponse' => 'Les fonds sont versés directement à l’établissement de l’enfant (école ou centre de formation), et non à la famille ou à un intermédiaire.',
                 ],
                 [
-                    'question' => 'Un enfant peut-il être parrainé deux fois la même année ?',
-                    'reponse' => 'Non. Un enfant déjà financé par une session au cours de l’année n’est pas retenu une seconde fois, afin que l’appui profite au plus grand nombre d’enfants.',
+                    'question' => 'Un enfant peut-il recevoir deux fois l’appui à la scolarisation et à la formation professionnelle la même année ?',
+                    'reponse' => "Non. Un enfant déjà financé par une session au cours de l’année n’est pas retenu une seconde fois, afin que l’appui profite au plus grand nombre d’enfants.
+
+Un enfant peut en revanche être parrainé plusieurs fois la même année pour des natures d’appui différentes (scolaire, alimentaire, santé…), mais jamais deux fois pour la même nature.",
                 ],
                 [
                     'question' => 'Comment devenir parrain ?',
@@ -161,7 +169,7 @@ return [
                 ],
                 [
                     'question' => 'Quelqu’un me demande de l’argent pour inscrire un enfant. Que faire ?',
-                    'reponse' => 'Le recensement et le parrainage ne doivent donner lieu à aucun paiement. Ne versez rien et signalez la situation en :lien_plainte, même de façon anonyme.',
+                    'reponse' => 'Le recensement et le parrainage ne doivent donner lieu à aucun paiement. Ne versez rien et signalez la situation en :lien_plainte.',
                 ],
             ],
         ],

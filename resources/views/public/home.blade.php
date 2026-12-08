@@ -179,7 +179,8 @@
                 </h4>
                 <div id="{{ $id }}" class="accordion-collapse collapse" data-bs-parent="#faq-{{ $theme }}">
                   <div class="accordion-body">
-                    {!! str_replace(':lien_plainte', $lienPlainte, e(strtr($item['reponse'], $faqRemplacements))) !!}
+                    {{-- Retours à la ligne du texte conservés (paragraphes, listes de critères) --}}
+                    {!! nl2br(str_replace(':lien_plainte', $lienPlainte, e(strtr($item['reponse'], $faqRemplacements))), false) !!}
                   </div>
                 </div>
               </div>

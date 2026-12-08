@@ -43,7 +43,7 @@ class PagesLegalesTest extends TestCase
 
         $this->get(route('public.home'))->assertOk()
             ->assertSee('id="faq"', false)
-            ->assertSee('Qu’est-ce qu’un OEV ?', false)
+            ->assertSee('Qu’est-ce qu’un Orphelin et autre Enfant Vulnérable (OEV) ?', false)->assertSee('– être âgé de 0 à 17 ans', false)
             ->assertSee('accordion-button', false)
             ->assertSee('jusqu’à 17 ans', false)
             ->assertDontSee(':age', false);
