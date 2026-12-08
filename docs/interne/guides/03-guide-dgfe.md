@@ -41,8 +41,11 @@ Le **responsable DGFE** dispose en plus de la consultation des comptes utilisate
 
 ## 1. Intégrer les OEV
 
-Menu **Intégration des OEV** : les dossiers validés par les DR attendent votre décision. Cliquez
-sur un dossier (repère 1).
+Menu **Intégration des OEV** : les dossiers validés par les DR attendent votre décision. Une
+**pastille rouge** sur le menu (et une ligne dans les notifications) compte les dossiers à intégrer.
+Ils sont rangés **par ordre d'arrivée** (le plus ancien en premier) ; au-delà de **10 jours**
+d'attente, un dossier est signalé **En retard**, sans être bloqué. Cliquez sur un dossier
+(repère 1).
 
 ![Dossiers à intégrer](captures/dgfe-01-integration-liste.jpg)
 

@@ -53,7 +53,7 @@ class OevController extends Controller implements HasMiddleware
     /** DR — « Validation des dossiers » : dossiers soumis ou revenus du central (complément), et ceux déjà traités. */
     public function validation(Request $request): View
     {
-        return $this->lister($request, 'oevs.validation', [Oev::ETAT_SOUMIS, Oev::ETAT_COMPLEMENT, Oev::ETAT_VALIDE, Oev::ETAT_NON_CONFORME, Oev::ETAT_REJETE], Oev::ETAT_SOUMIS)
+        return $this->lister($request, 'oevs.validation', [Oev::ETAT_SOUMIS, Oev::ETAT_COMPLEMENT, Oev::ETAT_VALIDE, Oev::ETAT_NON_CONFORME, Oev::ETAT_REJETE], Oev::ETAT_SOUMIS, [], [Oev::ETAT_SOUMIS, Oev::ETAT_COMPLEMENT])
             // Information pour le DR : dossiers encore chez les DP (non visibles tant qu'ils ne sont pas soumis)
             ->with('enConstitution', Oev::etat(Oev::ETAT_BROUILLON)->dansLePerimetreDe($request->user())->count());
     }
@@ -61,7 +61,7 @@ class OevController extends Controller implements HasMiddleware
     /** Niveau central — « Intégration des OEV » : dossiers validés à intégrer, compléments en attente, OEV intégrés. */
     public function integration(Request $request): View
     {
-        return $this->lister($request, 'oevs.integration', [Oev::ETAT_VALIDE, Oev::ETAT_COMPLEMENT, Oev::ETAT_INTEGRE, Oev::ETAT_REJETE], Oev::ETAT_VALIDE);
+        return $this->lister($request, 'oevs.integration', [Oev::ETAT_VALIDE, Oev::ETAT_COMPLEMENT, Oev::ETAT_INTEGRE, Oev::ETAT_REJETE], Oev::ETAT_VALIDE, [], [Oev::ETAT_VALIDE]);
     }
 
     /** « Liste des OEV » : uniquement les enfants intégrés (devenus OEV), visibles de tous les niveaux. */
@@ -297,8 +297,12 @@ class OevController extends Controller implements HasMiddleware
      * Liste commune aux trois écrans du circuit. $etats limite les dossiers visibles ;
      * $etatParDefaut est l'onglet ouvert par défaut (null = tous les états).
      */
-    /** @param  array  $parametresVue  paramètres conservés par les onglets et le formulaire de la liste (ex : ['vue' => 'integres']) */
-    private function lister(Request $request, string $vue, array $etats, ?string $etatParDefaut, array $parametresVue = []): View
+    /**
+     * @param  array  $parametresVue  paramètres conservés par les onglets et le formulaire de la liste (ex : ['vue' => 'integres'])
+     * @param  array  $aTraiter  états qui attendent une décision de l'écran : premier arrivé, premier traité (les plus
+     *                           anciens d'abord) ; les autres listes montrent les plus récents d'abord
+     */
+    private function lister(Request $request, string $vue, array $etats, ?string $etatParDefaut, array $parametresVue = [], array $aTraiter = []): View
     {
         $etat = $request->query('etat', $etatParDefaut);
         $etat = in_array($etat, $etats, true) ? $etat : null;
@@ -319,13 +323,15 @@ class OevController extends Controller implements HasMiddleware
                     $q->ouLocaliteContient("%{$recherche}%");
                 });
             })
-            ->latest(match ($etat) {
+            ->orderBy(match ($etat) {
                 Oev::ETAT_SOUMIS => 'soumis_at',
                 Oev::ETAT_COMPLEMENT => 'complement_at',
+                Oev::ETAT_VALIDE => in_array($etat, $aTraiter, true) ? 'verifie_at' : 'updated_at',
                 Oev::ETAT_INTEGRE => 'integre_at',
                 Oev::ETAT_REJETE => 'rejete_at',
                 default => 'updated_at',
-            })
+            }, $etat !== null && in_array($etat, $aTraiter, true) ? 'asc' : 'desc')
+            ->orderBy('id')
             ->paginate(15)
             ->withQueryString();
 

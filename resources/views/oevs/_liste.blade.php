@@ -159,6 +159,12 @@
               <td><span class="oev-statut oev-statut--{{ $oev->statut }}">{{ $oev->libelle('statut', Oev::STATUTS) }}</span></td>
               <td>
                 <span class="badge rounded-pill text-bg-{{ $oev->couleurEtat() }}">{{ $oev->libelleEtat() }}</span>
+                {{-- Délai de traitement dépassé (10 jours) : signalé, sans blocage --}}
+                @if ($oev->enRetard())
+                  <span class="badge rounded-pill text-bg-danger" title="En attente depuis {{ $oev->joursEnAttente() }} jours (délai : {{ Oev::DELAI_TRAITEMENT_JOURS }} jours)"><i class="bi bi-alarm me-1" aria-hidden="true"></i>En retard · {{ $oev->joursEnAttente() }} j</span>
+                @elseif ($oev->joursEnAttente() !== null)
+                  <small class="d-block text-muted mt-1">En attente depuis {{ $oev->joursEnAttente() }} j</small>
+                @endif
                 @if ($oev->estDesactive())
                   <span class="badge rounded-pill text-bg-dark" title="{{ $oev->libelleMotifDesactivation() }}">Désactivé</span>
                 @elseif ($oev->desactivationDemandee())

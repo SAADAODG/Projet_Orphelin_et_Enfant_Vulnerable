@@ -1173,8 +1173,8 @@
                     <div class="row g-3">
                         <div class="col-12">
                             <div class="oev-bloc">
-                                <div class="oev-bloc-titre"><i class="bi bi-backpack" aria-hidden="true"></i> Situation
-                                    scolaire et professionnelle</div>
+                                <div class="oev-bloc-titre"><i class="bi bi-backpack" aria-hidden="true"></i> Scolarité et
+                                    formation</div>
                                 <div class="row g-3">
                                     <div class="col-md-6">@include('oevs.champs._choix', [
                                         'nom' => 'parcours',

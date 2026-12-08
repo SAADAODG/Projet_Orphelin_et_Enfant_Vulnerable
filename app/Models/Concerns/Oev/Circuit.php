@@ -58,6 +58,31 @@ trait Circuit
         };
     }
 
+    /** Délai de traitement d'un dossier à chaque étape (DR, niveau central) : signalé au-delà, sans blocage. */
+    public const DELAI_TRAITEMENT_JOURS = 10;
+
+    /**
+     * Jours d'attente du dossier à l'étape en cours (soumis au DR, complément demandé au DR, validé en attente
+     * d'intégration) ; null s'il n'attend pas une décision.
+     */
+    public function joursEnAttente(): ?int
+    {
+        $depuis = match ($this->statut_dossier) {
+            self::ETAT_SOUMIS => $this->soumis_at,
+            self::ETAT_COMPLEMENT => $this->complement_at,
+            self::ETAT_VALIDE => $this->verifie_at,
+            default => null,
+        };
+
+        return $depuis ? (int) $depuis->copy()->startOfDay()->diffInDays(now()->startOfDay()) : null;
+    }
+
+    /** Dossier en attente depuis plus que le délai de traitement (10 jours). */
+    public function enRetard(): bool
+    {
+        return ($this->joursEnAttente() ?? 0) > self::DELAI_TRAITEMENT_JOURS;
+    }
+
     public function estIntegre(): bool
     {
         return $this->statut_dossier === self::ETAT_INTEGRE;

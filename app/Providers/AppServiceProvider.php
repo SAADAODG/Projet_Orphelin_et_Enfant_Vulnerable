@@ -88,6 +88,10 @@ class AppServiceProvider extends ServiceProvider
             /** @var \App\Models\User|null $utilisateur */
             $utilisateur = Auth::user();
             $view->with('plaintesNonLues', $utilisateur?->can(Permissions::VOIR_PLAINTES) ? Plainte::nonLues()->count() : 0);
+            // Dossiers validés par les DR, à intégrer par le niveau central (pastille sur « Intégration des OEV »)
+            $view->with('dossiersAIntegrer', $utilisateur?->can(Permissions::INTEGRER_OEV)
+                ? Oev::etat(Oev::ETAT_VALIDE)->count()
+                : 0);
             // Demandes de désactivation des DR en attente de décision : pastille du niveau central sur « Liste des OEV »
             $view->with('demandesDesactivation', $utilisateur?->can(Permissions::INTEGRER_OEV)
                 ? Oev::etat(Oev::ETAT_INTEGRE)->where('desactivation_etat', Oev::DESACTIVATION_DEMANDEE)->count()

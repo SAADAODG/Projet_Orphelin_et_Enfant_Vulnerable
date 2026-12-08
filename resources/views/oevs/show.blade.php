@@ -145,6 +145,9 @@
           @if ($etapeSuivante)
             <span class="badge rounded-pill text-bg-primary"><i class="bi bi-flag-fill me-1" aria-hidden="true"></i>Étape suivante : {{ $etapeSuivante }}</span>
           @endif
+          @if ($oev->enRetard())
+            <span class="badge rounded-pill text-bg-danger" title="Délai de traitement : {{ Oev::DELAI_TRAITEMENT_JOURS }} jours"><i class="bi bi-alarm me-1" aria-hidden="true"></i>En retard : en attente depuis {{ $oev->joursEnAttente() }} jours</span>
+          @endif
           @if ($piecesAFournir)
             <span class="badge rounded-pill text-bg-warning"><i class="bi bi-flag me-1" aria-hidden="true"></i>{{ $piecesAFournir }} pièce(s) à fournir</span>
           @endif

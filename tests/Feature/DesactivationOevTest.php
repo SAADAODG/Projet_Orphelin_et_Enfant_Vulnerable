@@ -178,6 +178,26 @@ class DesactivationOevTest extends TestCase
         $this->actingAs($this->central)->get(route('oevs.show', $this->oev))->assertOk()->assertSee($actif('oevs.integration'), false);
     }
 
+    public function test_les_dossiers_se_traitent_dans_l_ordre_d_arrivee_et_le_retard_est_signale(): void
+    {
+        $dossier = fn (string $nom, string $etat, array $dates) => tap($this->oev->replicate(['code']), function (Oev $o) use ($nom, $etat, $dates) {
+            $o->fill(['nom' => $nom, 'numero_dossier' => Oev::genererNumeroDossier(), 'statut_dossier' => $etat, 'integre_at' => null] + $dates)->save();
+        });
+        $recent = $dossier('RECENT', Oev::ETAT_SOUMIS, ['soumis_at' => now()->subDays(2)]);
+        $ancien = $dossier('ANCIEN', Oev::ETAT_SOUMIS, ['soumis_at' => now()->subDays(12)]);
+        $dossier('A_INTEGRER', Oev::ETAT_VALIDE, ['soumis_at' => now()->subDays(20), 'verifie_at' => now()->subDays(3)]);
+
+        // DR : premier arrivé, premier traité ; plus de 10 jours d'attente : « En retard », sans blocage
+        $page = $this->actingAs($this->dr)->get(route('oevs.validation'))->assertOk()->assertSee('En retard · 12 j')->getContent();
+        $this->assertLessThan(strpos($page, 'RECENT'), strpos($page, 'ANCIEN'));
+        $this->get(route('oevs.show', $ancien))->assertOk()->assertSee('En retard : en attente depuis 12 jours');
+        $this->get(route('oevs.show', $recent))->assertOk()->assertDontSee('En retard');
+
+        // Niveau central : nouveau dossier à intégrer signalé (pastille et notification)
+        $this->actingAs($this->central)->get(route('dashboard'))->assertOk()
+            ->assertSee('1 dossier(s) à intégrer')->assertSee('1 dossier(s) validé(s) à intégrer');
+    }
+
     public function test_la_fiche_ramene_a_la_page_d_origine(): void
     {
         $extraction = route('extraction.index', ['q' => 'OUEDRAOGO']);

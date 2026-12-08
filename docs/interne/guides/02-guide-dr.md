@@ -44,6 +44,10 @@ Menu **Validation des dossiers**. Les compteurs du haut (repère 1) filtrent la 
 soumis au DR, complément demandé, validé par le DR, non conforme, rejeté. Les filtres permettent
 de choisir une province, un statut ou de rechercher un dossier.
 
+Les dossiers à vérifier sont rangés **par ordre d'arrivée** : le plus ancien en premier (premier
+arrivé, premier traité). Le **délai de traitement est de 10 jours** : au-delà, le dossier est
+signalé **En retard** (badge rouge, dans la liste et sur la fiche), sans être bloqué.
+
 Cliquez sur un dossier (repère 2) pour ouvrir sa fiche.
 
 ![Validation des dossiers](captures/dr-01-validation-liste.jpg)

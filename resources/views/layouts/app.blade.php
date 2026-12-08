@@ -100,7 +100,12 @@
           <span class="nav-section-label">OEV</span>
           @can('intégrer OEV')
           <a class="nav-link {{ $ecranOev === 'integration' ? 'active' : '' }}" href="{{ route('oevs.integration') }}" @if ($ecranOev === 'integration') aria-current="page" @endif>
-            <span class="nav-icon"><i class="bi bi-person-check" aria-hidden="true"></i></span>
+            <span class="nav-icon position-relative">
+              <i class="bi bi-person-check" aria-hidden="true"></i>
+              @if ($dossiersAIntegrer)
+                <span class="notif-dot" title="Nouveaux dossiers à intégrer" aria-label="{{ $dossiersAIntegrer }} dossier(s) à intégrer">{{ $dossiersAIntegrer > 99 ? '99+' : $dossiersAIntegrer }}</span>
+              @endif
+            </span>
             <span class="nav-text">Intégration des OEV</span>
           </a>
           @endcan
@@ -278,6 +283,12 @@
               </button>
               <div class="dropdown-menu dropdown-menu-end notification-menu">
                 <div class="dropdown-header fw-bold text-body">Notifications</div>
+                @if ($dossiersAIntegrer)
+                <a class="dropdown-item" href="{{ route('oevs.integration') }}">
+                  <span class="notification-title">{{ $dossiersAIntegrer }} dossier(s) validé(s) à intégrer</span>
+                  <span class="notification-time">Intégration des OEV</span>
+                </a>
+                @endif
                 @can('voir utilisateurs')
                 <a class="dropdown-item" href="{{ route('users.index') }}">
                   <span class="notification-title">New user registered</span>
