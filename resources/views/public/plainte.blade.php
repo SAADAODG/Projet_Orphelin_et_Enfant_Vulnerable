@@ -33,25 +33,25 @@
             @error('description')<div class="invalid-feedback">{{ $message }}</div>@enderror
           </div>
 
-          <!-- Coordonnées facultatives : sans elles, la plainte est enregistrée comme anonyme -->
+          <!-- Coordonnées obligatoires (nom, téléphone) : l'usager peut être recontacté ; l'e-mail est facultatif -->
           <div class="col-12">
             <div class="plainte-anonymat">
-              <p class="fw-semibold small mb-0">Vos coordonnées <span class="facultatif fw-normal text-muted">(facultatif)</span></p>
-              <p class="aide">Laissez-les si vous souhaitez être recontacté. Sinon, laissez ces champs vides.</p>
+              <p class="fw-semibold small mb-0">Vos coordonnées <span class="text-danger">*</span></p>
+              <p class="aide">Elles permettent de vous recontacter pour traiter votre plainte. Elles restent confidentielles.</p>
 
               <div class="row g-3 mt-1">
                 <div class="col-12">
-                  <label class="form-label" for="nom">Nom complet</label>
-                  <input type="text" class="form-control @error('nom') is-invalid @enderror" id="nom" name="nom" value="{{ old('nom') }}" maxlength="150" autocomplete="name">
+                  <label class="form-label" for="nom">Nom complet <span class="text-danger">*</span></label>
+                  <input type="text" class="form-control @error('nom') is-invalid @enderror" id="nom" name="nom" value="{{ old('nom') }}" maxlength="150" autocomplete="name" required>
                   @error('nom')<div class="invalid-feedback">{{ $message }}</div>@enderror
                 </div>
                 <div class="col-md-6">
-                  <label class="form-label" for="telephone">Téléphone</label>
-                  <input type="tel" class="form-control @error('telephone') is-invalid @enderror" id="telephone" name="telephone" value="{{ old('telephone') }}" placeholder="70 00 00 00" maxlength="30" autocomplete="tel">
+                  <label class="form-label" for="telephone">Téléphone <span class="text-danger">*</span></label>
+                  <input type="tel" class="form-control @error('telephone') is-invalid @enderror" id="telephone" name="telephone" value="{{ old('telephone') }}" placeholder="70 00 00 00" maxlength="30" autocomplete="tel" required>
                   @error('telephone')<div class="invalid-feedback">{{ $message }}</div>@enderror
                 </div>
                 <div class="col-md-6">
-                  <label class="form-label" for="email">E-mail</label>
+                  <label class="form-label" for="email">E-mail <span class="text-muted small">(facultatif)</span></label>
                   <input type="email" class="form-control @error('email') is-invalid @enderror" id="email" name="email" value="{{ old('email') }}" placeholder="nom@exemple.com" maxlength="150" autocomplete="email">
                   @error('email')<div class="invalid-feedback">{{ $message }}</div>@enderror
                 </div>
@@ -61,7 +61,7 @@
 
           {{-- Information sur l'usage des données personnelles (pages légales du portail) --}}
           <div class="col-12">
-            @include('public.partials.mention-donnees', ['finalite' => 'traiter votre plainte et, si vous avez laissé un contact, vous répondre'])
+            @include('public.partials.mention-donnees', ['finalite' => 'traiter votre plainte et vous recontacter'])
           </div>
 
           <div class="col-12">

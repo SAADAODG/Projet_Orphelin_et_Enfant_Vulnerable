@@ -81,6 +81,20 @@ class PagesLegalesTest extends TestCase
             ->assertSee(route('public.confidentialite'), false);
     }
 
+    public function test_la_plainte_exige_les_coordonnees_et_propose_le_probleme_technique(): void
+    {
+        $this->get(route('public.plainte'))->assertOk()->assertSee('Problème technique')->assertDontSee('Autre plainte');
+        $base = ['objet' => 'technique', 'description' => 'La page de suivi ne s’affiche pas.'];
+
+        // Sans nom ni téléphone : refusée ; « Autre » n'est plus proposé
+        $this->post(route('public.plainte.store'), $base)->assertSessionHasErrors(['nom', 'telephone']);
+        $this->post(route('public.plainte.store'), ['objet' => 'autre', 'nom' => 'Awa', 'telephone' => '70 00 00 00'] + $base)->assertSessionHasErrors('objet');
+        $this->post(route('public.plainte.store'), ['nom' => 'Awa KABORE', 'telephone' => '70 00 00 00'] + $base)->assertRedirect(route('public.plainte.merci'));
+
+        $plainte = \App\Models\Plainte::sole();
+        $this->assertSame(['technique', 'Awa KABORE', false], [$plainte->objet, $plainte->nom, (bool) $plainte->anonyme]);
+    }
+
     public function test_la_documentation_interne_est_reservee_aux_utilisateurs_connectes(): void
     {
         $this->get(route('documentation.index'))->assertRedirect(route('login'));

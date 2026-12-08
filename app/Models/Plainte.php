@@ -26,7 +26,7 @@ class Plainte extends Model
         'abus' => 'Abus, mauvais traitement ou corruption',
         'confidentialite' => 'Atteinte à la confidentialité',
         'contestation' => 'Contestation liée à une demande',
-        'autre' => 'Autre plainte',
+        'technique' => 'Problème technique',
     ];
 
     public const OBJETS_DESCRIPTIONS = [
@@ -34,7 +34,7 @@ class Plainte extends Model
         'abus' => "Un enfant maltraité, un abus de pouvoir ou une demande de pot-de-vin",
         'confidentialite' => 'Des informations personnelles divulguées sans autorisation',
         'contestation' => 'Un désaccord sur une décision concernant une demande ou un dossier',
-        'autre' => 'Toute autre situation à signaler',
+        'technique' => 'Une difficulté avec le site ou la plateforme : page qui ne s’affiche pas, formulaire bloqué…',
     ];
 
     public const OBJETS_ICONES = [
@@ -42,7 +42,7 @@ class Plainte extends Model
         'abus' => 'bi-shield-exclamation',
         'confidentialite' => 'bi-incognito',
         'contestation' => 'bi-hand-index',
-        'autre' => 'bi-chat-left-text',
+        'technique' => 'bi-tools',
     ];
 
     public const OBJETS_COULEURS = [
@@ -50,7 +50,7 @@ class Plainte extends Model
         'abus' => 'danger',
         'confidentialite' => 'warning',
         'contestation' => 'info',
-        'autre' => 'secondary',
+        'technique' => 'secondary',
     ];
 
     // Anciens motifs, conservés pour afficher les plaintes déjà enregistrées
@@ -59,6 +59,7 @@ class Plainte extends Model
         'mecontentement' => 'Mécontentement',
         'reconnaissance' => 'Reconnaissance',
         'appreciation' => 'Appréciation',
+        'autre' => 'Autre plainte',
     ];
 
     protected $fillable = [

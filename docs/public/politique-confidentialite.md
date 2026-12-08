@@ -33,10 +33,9 @@ pour sa sécurité, des informations techniques de connexion (adresse IP, naviga
 
 Le formulaire de plainte permet de signaler une difficulté ou un abus lié au programme.
 
-- **Données** : objet et description de la plainte, localité concernée ; si vous ne restez pas
-  anonyme, votre nom, votre téléphone et votre courriel.
-- **Finalité** : traiter votre plainte et, si vous avez laissé un contact, vous répondre.
-- Une plainte peut être déposée **de façon entièrement anonyme**.
+- **Données** : objet et description de la plainte, localité concernée, votre nom et votre
+  téléphone (obligatoires), et votre courriel si vous le donnez.
+- **Finalité** : traiter votre plainte et vous recontacter.
 
 ### 3.3 Enfants accompagnés par le programme
 

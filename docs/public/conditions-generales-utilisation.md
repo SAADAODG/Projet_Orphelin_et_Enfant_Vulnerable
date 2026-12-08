@@ -16,7 +16,7 @@ Le site permet :
 
 - de s'informer sur le programme OEV, ses bénéficiaires, ses appuis et ses démarches ;
 - de consulter les questions fréquentes ;
-- de déposer une **plainte** ou une réclamation, éventuellement anonyme.
+- de déposer une **plainte** ou une réclamation.
 
 Le site ne permet pas de déposer une demande de prise en charge : les dossiers sont constitués
 avec les **travailleurs sociaux** des services déconcentrés du Ministère ou les agents de la
