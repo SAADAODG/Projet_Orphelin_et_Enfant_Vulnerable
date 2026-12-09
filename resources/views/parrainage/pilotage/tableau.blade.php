@@ -29,6 +29,10 @@
   .pil-bloc { padding: 1rem 1.1rem; border: 1px solid var(--admin-border); border-radius: 12px; }
   .pil-bloc-titre { display: flex; align-items: center; gap: .5rem; font-size: .95rem; font-weight: 700; margin-bottom: .9rem; }
   .pil-bloc-titre i { color: var(--admin-primary); }
+  /* Cartes des indicateurs : même hauteur, montants longs ou valeur absente (« Non renseignée ») sans débordement */
+  .pil-cartes .metric-card { height: 100%; min-height: 9.5rem; display: flex; flex-direction: column; }
+  .pil-cartes .metric-value { font-size: clamp(1.35rem, 1.9vw, 1.85rem); overflow-wrap: anywhere; }
+  .pil-cartes .metric-meta { margin-top: auto; padding-top: .75rem; }
   @media (max-width: 575.98px) { .pil-filtres .form-select { width: 100%; } }
 </style>
 @endpush
@@ -41,7 +45,7 @@
   $nd = 'Données non disponibles';
   // DR, DP : leur zone seulement (ni l'enveloppe des sessions, ni le budget global)
   $cartes = array_values(array_filter([
-      $central ? ['libelle' => 'Enveloppe', 'valeur' => $b['enveloppe'] === null ? 'Non renseignée' : Montant::fcfa($b['enveloppe']), 'aide' => $b['sessions'] . ' session(s) en ' . $f['annee'], 'icone' => 'bi-wallet2', 'couleur' => 'primary'] : null,
+      $central ? ['libelle' => 'Enveloppe', 'valeur' => $b['enveloppe'] === null ? null : Montant::fcfa($b['enveloppe']), 'vide' => 'Non renseignée', 'aide' => $b['sessions'] . ' session(s) en ' . $f['annee'], 'icone' => 'bi-wallet2', 'couleur' => 'primary'] : null,
       ['libelle' => 'Montant engagé', 'valeur' => $b['engage'] === null ? null : Montant::fcfa($b['engage']), 'aide' => $central && $b['taux'] !== null ? "{$b['taux']} % de l’enveloppe" : ($central ? 'Liste définitive' : 'Liste définitive, dans votre zone'), 'icone' => 'bi-cash-stack', 'couleur' => 'warning'],
       ['libelle' => 'OEV éligibles', 'valeur' => Montant::nombre($c['eligibles']), 'aide' => 'Intégrés et actifs', 'icone' => 'bi-people', 'couleur' => 'success'],
       ['libelle' => 'OEV appuyés', 'valeur' => Montant::nombre($c['appuyes']), 'aide' => $c['taux'] === null ? 'État et partenaires' : "Couverture : {$c['taux']} %", 'icone' => 'bi-heart', 'couleur' => 'danger'],
@@ -120,7 +124,7 @@
     </div>
   @endunless
 
-  <section class="row g-3 mt-1" aria-label="Indicateurs clés">
+  <section class="row g-3 mt-1 pil-cartes" aria-label="Indicateurs clés">
     @foreach ($cartes as $carte)
       <div class="col-12 col-sm-6 {{ $colonneCarte }}">
         <article class="metric-card metric-{{ $carte['couleur'] }}">
@@ -128,7 +132,7 @@
             <span class="metric-label">{{ $carte['libelle'] }}</span>
             <span class="metric-icon"><i class="bi {{ $carte['icone'] }}" aria-hidden="true"></i></span>
           </div>
-          <div class="metric-value">@if ($carte['valeur'] === null)<span class="pil-nd">{{ $nd }}</span>@else{{ $carte['valeur'] }}@endif</div>
+          <div class="metric-value">@if ($carte['valeur'] === null)<span class="pil-nd">{{ $carte['vide'] ?? $nd }}</span>@else{{ $carte['valeur'] }}@endif</div>
           <div class="metric-meta"><span>{{ $carte['aide'] }}</span></div>
         </article>
       </div>
