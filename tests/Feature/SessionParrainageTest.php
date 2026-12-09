@@ -139,14 +139,17 @@ class SessionParrainageTest extends TestCase
 
         $this->assertDatabaseCount('sessions_parrainage', 1);
 
-        // Année scolaire choisie dans une liste, années antérieures comprises (paiement d'établissements après coup)
+        // Année scolaire choisie dans une liste : l'année en cours ou la suivante, jamais une année passée
         $debut = (int) substr(\App\Http\Controllers\SessionParrainageController::anneeScolaireCourante(), 0, 4);
-        $anterieure = ($debut - 2) . '-' . ($debut - 1);
+        $anterieure = ($debut - 1) . '-' . $debut;
+        $suivante = ($debut + 1) . '-' . ($debut + 2);
         $this->get(route('parrainage.sessions.index', ['nouveau' => 1]))->assertOk()
             ->assertSee('id="annee" name="annee" required', false)
-            ->assertSee('<option value="' . $anterieure . '"', false)->assertSee($anterieure . ' (antérieure)');
-        $this->post(route('parrainage.sessions.store'), $this->donnees(['annee' => $anterieure]))->assertSessionHasNoErrors();
-        $this->assertDatabaseHas('sessions_parrainage', ['annee' => $anterieure, 'numero' => 1]);
+            ->assertSee('<option value="' . $suivante . '"', false)->assertDontSee('<option value="' . $anterieure . '"', false);
+        $this->post(route('parrainage.sessions.store'), $this->donnees(['annee' => $anterieure]))->assertSessionHasErrors('annee');
+        $this->assertDatabaseMissing('sessions_parrainage', ['annee' => $anterieure]);
+        $this->post(route('parrainage.sessions.store'), $this->donnees(['annee' => $suivante]))->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('sessions_parrainage', ['annee' => $suivante, 'numero' => 1]);
     }
 
     public function test_l_enveloppe_est_facultative_et_se_renseigne_plus_tard(): void

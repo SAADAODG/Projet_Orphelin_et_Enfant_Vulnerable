@@ -126,9 +126,6 @@ class SessionParrainage extends Model
             ->unique()->sortDesc()->values()->all();
     }
 
-    /** Nombre d'années scolaires antérieures proposées à la création d'une session (paiement après coup). */
-    public const ANNEES_ANTERIEURES = 5;
-
     /** Numéro attribué à une nouvelle session de l'année : le suivant (1 pour la première). */
     public static function prochainNumero(string $annee): int
     {

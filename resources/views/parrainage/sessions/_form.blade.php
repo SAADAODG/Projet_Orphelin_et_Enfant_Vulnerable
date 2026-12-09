@@ -10,11 +10,11 @@
   // Numéro attribué automatiquement : affiché seulement une fois la session enregistrée
   $colonne = $session->exists ? 'col-sm-6 col-lg-3' : 'col-sm-6 col-lg-4';
   $montant = fn ($valeur) => $valeur === null || $valeur === '' ? '' : (is_numeric($valeur) ? Montant::nombre($valeur) : $valeur);
-  // Année scolaire au choix : l'année en cours, la suivante et les années antérieures (session d'une année passée,
-  // par exemple pour payer des établissements après coup), plus celle de la session
+  // Année scolaire au choix : l'année en cours ou la suivante (pas de session pour une année passée), plus celle
+  // d'une session existante
   $anneeChoisie = (string) old('annee', $session->annee);
   $debutCourant = (int) substr(App\Http\Controllers\SessionParrainageController::anneeScolaireCourante(), 0, 4);
-  $anneesSession = collect(range($debutCourant + 1, $debutCourant - SessionParrainage::ANNEES_ANTERIEURES))
+  $anneesSession = collect([$debutCourant + 1, $debutCourant])
       ->map(fn ($debut) => $debut . '-' . ($debut + 1))
       ->push($anneeChoisie)->filter(fn ($a) => preg_match('/^\d{4}-\d{4}$/', (string) $a))->unique()->sortDesc()->values();
 @endphp

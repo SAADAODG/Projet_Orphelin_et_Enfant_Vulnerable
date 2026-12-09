@@ -325,10 +325,16 @@ class SessionParrainageController extends Controller
 
         $validated = $request->validate([
             'description' => ['required', 'string', 'max:255'],
-            'annee' => ['required', 'regex:/^\d{4}-\d{4}$/', function (string $attribut, $valeur, \Closure $echec) { // NOSONAR : $attribut imposé par Laravel (règle de validation appelée avec ses 3 paramètres par position)
+            'annee' => ['required', 'regex:/^\d{4}-\d{4}$/', function (string $attribut, $valeur, \Closure $echec) use ($session) { // NOSONAR : $attribut imposé par Laravel (règle de validation appelée avec ses 3 paramètres par position)
                 [$debut, $fin] = array_map('intval', explode('-', (string) $valeur) + [1 => 0]);
                 if ($fin !== $debut + 1) {
                     $echec('L’année scolaire doit couvrir deux années consécutives (ex : 2026-2027).');
+                }
+                // Pas de session pour une année scolaire passée : l'année en cours ou la suivante (une session
+                // existante d'une année passée garde la sienne)
+                $debutCourant = (int) substr(self::anneeScolaireCourante(), 0, 4);
+                if ($debut < $debutCourant && $session?->annee !== $valeur) {
+                    $echec('Une session ne peut pas être enregistrée pour une année scolaire passée : choisissez l’année en cours ou la suivante.');
                 }
             }],
             'type_appui' => ['required', Rule::in(array_keys(SessionParrainage::TYPES_APPUI))],

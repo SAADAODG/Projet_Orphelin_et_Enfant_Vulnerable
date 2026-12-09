@@ -202,8 +202,8 @@ reçus ; un clic affiche la liste correspondante.
 ## 3. Sessions de parrainage
 
 Une session est le parrainage de l'État pour **une année scolaire et un type d'appui**. L'année se
-choisit dans une liste : l'année en cours, la suivante, ou une **année antérieure** (par exemple pour
-payer après coup des établissements d'une année passée). Son cycle :
+choisit dans une liste : l'**année en cours** ou la **suivante** ; une session ne peut pas être
+enregistrée pour une année scolaire passée. Son cycle :
 
 **En cours** → **Validée** (liste définitive arrêtée) → **Paiement en cours** → **Clôturée**
 (lecture seule).
