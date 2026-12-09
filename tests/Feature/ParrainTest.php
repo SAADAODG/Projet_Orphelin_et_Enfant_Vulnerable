@@ -173,6 +173,45 @@ class ParrainTest extends TestCase
         $this->actingAs($this->dp)->get(route('parrainage.parrains.engagements.convention', [$this->parrain, $protocole]))->assertOk();
     }
 
+    public function test_l_accord_signe_depend_du_type_de_parrain(): void
+    {
+        // Organisation : protocole d'entente ou convention de partenariat
+        $this->actingAs($this->central)->get(route('parrainage.parrains.show', $this->parrain))->assertOk()
+            ->assertSee('Protocoles d’entente et conventions de partenariat', false)->assertSee('Charger un protocole ou une convention', false);
+
+        // Particulier : engagement
+        $particulier = Parrain::create(['type' => 'particulier', 'nom' => 'M. Ouédraogo', 'actif' => true]);
+        $this->get(route('parrainage.parrains.show', $particulier))->assertOk()
+            ->assertSee('Engagements')->assertSee('Charger un engagement')->assertDontSee('Protocole d’entente', false);
+    }
+
+    public function test_l_etat_est_un_parrain_unique_sans_protocole(): void
+    {
+        Storage::fake('local');
+        $etat = Parrain::where('type', Parrain::TYPE_ETAT)->sole();
+        $this->assertSame(Parrain::NOM_ETAT, $etat->nom);
+        $this->assertFalse($etat->estSupprimable());
+
+        // Dans le répertoire ; ni protocole ni convention ; ses listes d'OEV se préparent comme pour un autre parrain
+        $this->actingAs($this->central)->get(route('parrainage.parrains.index'))->assertOk()->assertSee(Parrain::NOM_ETAT);
+        $this->get(route('parrainage.parrains.show', $etat))->assertOk()
+            ->assertDontSee('id="modaleProtocole"', false)->assertDontSee('Charger un', false)
+            ->assertSee('sans protocole ni convention', false)->assertSee('Liste d’OEV pour ce parrain', false);
+        $this->post(route('parrainage.parrains.engagements.store', $etat), [
+            'date_engagement' => '2026-09-15', 'convention' => UploadedFile::fake()->create('p.pdf', 10, 'application/pdf'),
+        ])->assertRedirect();
+        $this->assertSame(0, $etat->engagements()->count());
+
+        // Ne se supprime pas, garde son type ; l'État n'est pas proposé à la création
+        $this->delete(route('parrainage.parrains.destroy', $etat))->assertSessionHas('error');
+        $this->assertModelExists($etat);
+        $this->put(route('parrainage.parrains.update', $etat), ['type' => 'ong', 'nom' => 'État burkinabè', 'contact_nom' => 'DGFE', 'actif' => '1'])
+            ->assertSessionHasNoErrors();
+        $this->assertSame(Parrain::TYPE_ETAT, $etat->refresh()->type);
+        $this->post(route('parrainage.parrains.store'), ['type' => 'etat', 'nom' => 'Autre État', 'actif' => '1'])->assertSessionHasErrors('type');
+        $this->assertSame(1, Parrain::where('type', Parrain::TYPE_ETAT)->count());
+    }
+
     public function test_la_dgfe_corrige_un_appui_d_un_oev_integre(): void
     {
         $oev = $this->oev($this->ouagadougou);

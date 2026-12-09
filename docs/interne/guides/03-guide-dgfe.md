@@ -27,7 +27,7 @@ Le **responsable DGFE** dispose en plus de la consultation des comptes utilisate
 | Fonctionnalité | Menu | Section |
 |---|---|---|
 | Intégrer un ou plusieurs OEV, demander un complément, rejeter | Intégration des OEV | 1 |
-| Créer, modifier, désactiver ou supprimer un parrain ; charger ses protocoles d'entente | Parrains → Répertoire | 2 |
+| Créer, modifier, désactiver ou supprimer un parrain ; charger ses engagements, protocoles ou conventions | Parrains → Répertoire | 2 |
 | Proposer une liste d'OEV à un parrain et l'enregistrer comme appuis (DGFE seule) ; consulter et corriger les appuis, suivre les constats de remise des DP et DR | Parrains → fiche du parrain, Appuis enregistrés | 2 |
 | Créer, modifier ou supprimer une session ; session de rattrapage | Sessions | 3.1 |
 | Répartir les quotas régionaux | Sessions → Quotas | 3.2 |
@@ -101,18 +101,25 @@ Menu **Parrains** → onglet **Répertoire des parrains**.
    saisissez le **nom ou la raison sociale** (repère 2), puis le contact.
 3. Enregistrez.
 
+L'**État** figure d'office dans le répertoire (type « État ») : quand il remet un appui ponctuel à
+certains OEV (ex. kits scolaires), préparez la liste depuis sa fiche comme pour un autre parrain. Il
+n'a ni protocole ni convention et ne peut pas être supprimé.
+
 ![Nouveau parrain](captures/dgfe-10-nouveau-parrain.jpg)
 
-### Charger le protocole d'entente
+### Charger l'engagement, le protocole ou la convention
 
-Sur la fiche du parrain, cliquez sur **Charger un protocole d'entente** (ou sur l'étape « Protocole
-d'entente » de la marche à suivre) : une fenêtre s'ouvre. Chargez-y le **protocole d'entente** signé
-(repère 2 : PDF, Word ou image, 5 Mo au plus ; obligatoire), avec sa **date de signature**
-(repère 1) et sa **durée**. La fiche
-indique l'échéance et si le protocole est en cours ou échu. Les anciens « engagements » sont repris
-comme protocoles ; ceux sans document sont signalés « Document à charger ».
+Le document signé dépend du type de parrain : un **engagement** pour un particulier, un **protocole
+d'entente ou une convention de partenariat** pour une ONG, une association, une entreprise ou une
+institution.
 
-Le nombre d'OEV, la nature d'appui et les critères ne se fixent plus dans le protocole : ils se
+Sur la fiche du parrain, cliquez sur **Charger un engagement** ou **Charger un protocole ou une
+convention** (ou sur l'étape correspondante de la marche à suivre) : une fenêtre s'ouvre. Chargez-y
+le **document signé** (repère 2 : PDF, Word ou image, 5 Mo au plus ; obligatoire), avec sa **date de
+signature** (repère 1) et sa **durée**. La fiche indique l'échéance et si le document est en cours ou
+échu ; un document manquant est signalé « Document à charger ».
+
+Le nombre d'OEV, la nature d'appui et les critères ne se fixent pas dans ce document : ils se
 choisissent **à chaque appui**, dans « Liste d'OEV pour ce parrain ».
 
 ![Protocole d'entente d'un parrain](captures/dgfe-11-engagement.jpg)
@@ -121,9 +128,9 @@ choisissent **à chaque appui**, dans « Liste d'OEV pour ce parrain ».
 
 ### Gérer un parrain
 
-La fiche d'un parrain présente sa **Marche à suivre** (fiche, protocole d'entente, liste d'OEV à
+La fiche d'un parrain présente sa **Marche à suivre** (fiche, document signé, liste d'OEV à
 lui proposer ; ce qui est fait est coché, chaque étape a son lien), ses coordonnées, ses appuis par
-année et ses protocoles d'entente. Le répertoire rappelle aussi ces étapes.
+année et ses documents signés. Le répertoire rappelle aussi ces étapes.
 
 ![Fiche d'un parrain](captures/dgfe-36-fiche-parrain-actions.jpg)
 
@@ -131,8 +138,8 @@ année et ses protocoles d'entente. Le répertoire rappelle aussi ces étapes.
 |---|---|
 | 1 | **Modifier** : coordonnées, type, et l'interrupteur **Parrain actif**. |
 | 2 | **Ses appuis** : liste des appuis enregistrés pour ce parrain. |
-| 3 | **Document** : ouvrir le protocole d'entente signé. |
-| 4 | **Supprimer le protocole** (après confirmation). |
+| 3 | **Document** : ouvrir le document signé (engagement, protocole ou convention). |
+| 4 | **Supprimer le document** (après confirmation). |
 
 Un parrain qui cesse son soutien se **désactive** (interrupteur « Parrain actif », repère 1
 ci-dessous) : il n'est plus proposé pour de nouveaux appuis, mais son historique est conservé. Le

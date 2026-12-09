@@ -18,7 +18,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Module « Parrains », vue « Répertoire des parrains » : le niveau central gère le répertoire
- * (identité, protocoles d'entente) ; les autres le consultent. La zone d'intervention se choisit à l'extraction
+ * (identité, engagements d'un particulier, protocoles ou conventions d'une organisation) ; les autres le consultent.
+ * L'État y figure comme parrain unique, sans accord signé (Parrain::etat()). La zone d'intervention se choisit à l'extraction
  * de la liste d'OEV proposée au parrain (Pilotage > Extractions).
  */
 class ParrainController extends Controller
@@ -27,6 +28,9 @@ class ParrainController extends Controller
 
     public function index(Request $request): View
     {
+        // L'État parrain existe toujours (créé par migration ; recréé s'il a été retiré de la base)
+        Parrain::etat();
+
         $filtres = [
             'q' => trim((string) $request->query('q', '')),
             'type' => (string) $request->query('type', ''),
@@ -96,7 +100,7 @@ class ParrainController extends Controller
 
     public function update(Request $request, Parrain $parrain): RedirectResponse
     {
-        $donnees = $this->valider($request);
+        $donnees = $this->valider($request, $parrain);
 
         DB::transaction(function () use ($request, $parrain, $donnees) {
             $etaitActif = $parrain->actif;
@@ -133,24 +137,28 @@ class ParrainController extends Controller
     }
 
     /**
-     * Protocole d'entente signé avec le parrain (anciennement « engagement ») : document obligatoire, date de signature,
-     * durée. Le nombre d'OEV, la nature et les critères se choisissent à chaque appui (liste d'OEV pour ce parrain).
+     * Accord signé avec le parrain : engagement (particulier), protocole d'entente ou convention de partenariat
+     * (organisation) ; document obligatoire, date de signature, durée. L'État n'en a pas. Le nombre d'OEV, la nature
+     * et les critères se choisissent à chaque appui (liste d'OEV pour ce parrain).
      */
     public function storeEngagement(Request $request, Parrain $parrain): RedirectResponse
     {
+        abort_unless($parrain->aDesAccords(), 404);
+        $accord = $parrain->accord();
+
         $donnees = $request->validateWithBag('engagement', [
             // Année sur 4 chiffres (un champ date accepte sinon jusqu'à 6 chiffres)
             'date_engagement' => ['required', 'regex:/^\d{4}-\d{2}-\d{2}$/', 'date', 'after_or_equal:1900-01-01', 'before_or_equal:2100-12-31'],
             'duree_mois' => ['nullable', 'integer', 'min:1', 'max:600'],
             'convention' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png,doc,docx', 'max:5120'],
         ], [
-            'date_engagement.required' => 'Indiquez la date de signature du protocole d’entente.',
+            'date_engagement.required' => 'Indiquez la date de signature.',
             'date_engagement.regex' => 'La date de signature n’est pas valide (année sur 4 chiffres).',
             'date_engagement.after_or_equal' => 'La date de signature n’est pas valide (année sur 4 chiffres).',
             'date_engagement.before_or_equal' => 'La date de signature n’est pas valide (année sur 4 chiffres).',
-            'convention.required' => 'Chargez le protocole d’entente signé.',
-            'convention.mimes' => 'Le protocole doit être un fichier PDF, Word ou une image.',
-            'convention.max' => 'Le protocole ne doit pas dépasser 5 Mo.',
+            'convention.required' => 'Chargez le document signé.',
+            'convention.mimes' => 'Le document doit être un fichier PDF, Word ou une image.',
+            'convention.max' => 'Le document ne doit pas dépasser 5 Mo.',
         ]);
 
         $fichier = $request->file('convention');
@@ -161,9 +169,9 @@ class ParrainController extends Controller
             'created_by' => $request->user()->id,
         ]);
 
-        JournalActivite::consigner('parrain.engagement', $parrain, "Protocole d’entente du {$engagement->date_engagement->format('d/m/Y')} chargé");
+        JournalActivite::consigner('parrain.engagement', $parrain, "{$accord['titre']} du {$engagement->date_engagement->format('d/m/Y')} chargé");
 
-        return redirect()->route('parrainage.parrains.show', $parrain)->with('success', 'Protocole d’entente enregistré.');
+        return redirect()->route('parrainage.parrains.show', $parrain)->with('success', ucfirst($accord['court']) . ' enregistré.');
     }
 
     public function destroyEngagement(Parrain $parrain, EngagementParrain $engagement): RedirectResponse
@@ -172,9 +180,10 @@ class ParrainController extends Controller
 
         $this->supprimerConvention($engagement);
         $engagement->delete();
-        JournalActivite::consigner('parrain.engagement_suppression', $parrain, "Protocole d’entente du {$engagement->date_engagement->format('d/m/Y')} supprimé");
+        $accord = $parrain->accord();
+        JournalActivite::consigner('parrain.engagement_suppression', $parrain, "{$accord['titre']} du {$engagement->date_engagement->format('d/m/Y')} supprimé");
 
-        return redirect()->route('parrainage.parrains.show', $parrain)->with('success', 'Protocole d’entente supprimé.');
+        return redirect()->route('parrainage.parrains.show', $parrain)->with('success', ucfirst($accord['court']) . ' supprimé.');
     }
 
     public function convention(Parrain $parrain, EngagementParrain $engagement): StreamedResponse
@@ -191,10 +200,14 @@ class ParrainController extends Controller
         return ['parrain' => $parrain];
     }
 
-    private function valider(Request $request): array
+    /** Champs d'un parrain ; l'État garde son type (il n'en change pas, et aucun autre ne le devient). */
+    private function valider(Request $request, ?Parrain $parrain = null): array
     {
+        if ($parrain?->estEtat()) {
+            $request->merge(['type' => Parrain::TYPE_ETAT]);
+        }
         $donnees = $request->validate([
-            'type' => ['required', Rule::in(array_keys(Parrain::TYPES))],
+            'type' => ['required', Rule::in($parrain?->estEtat() ? [Parrain::TYPE_ETAT] : array_keys(Parrain::TYPES_SAISIE))],
             'nom' => ['required', 'string', 'max:200'],
             'contact_nom' => ['nullable', 'string', 'max:150'],
             'telephone' => ['nullable', 'string', 'max:30'],

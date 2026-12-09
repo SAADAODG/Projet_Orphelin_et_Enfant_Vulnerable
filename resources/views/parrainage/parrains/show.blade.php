@@ -12,6 +12,9 @@
   $gere = auth()->user()->can('gérer parrains');
   // Liste d'OEV d'un parrain : préparée par la DGFE seule (les DP et DR suivent la remise des appuis)
   $prepareListes = $gere && auth()->user()->can(\App\Support\Permissions::ENREGISTRER_APPUIS);
+  // Accord signé : engagement (particulier), protocole d'entente ou convention de partenariat (organisation) ; aucun pour l'État
+  $accord = $parrain->accord();
+  $avecAccords = $parrain->aDesAccords();
 @endphp
 
 @section('content')
@@ -51,15 +54,15 @@
   @php
     $nbEngagements = $parrain->engagements->count();
     $nbAppuis = (int) $parAnnee->sum('appuis');
-    $etapesParrain = [
+    $etapesParrain = array_values(array_filter([
         ['fait' => true, 'titre' => 'Fiche du parrain', 'texte' => 'Nom, type et contact enregistrés.', 'lien' => $gere ? [route('parrainage.parrains.edit', $parrain), 'Modifier'] : null],
-        ['fait' => $nbEngagements > 0, 'titre' => 'Son protocole d’entente', 'texte' => $nbEngagements ? "{$nbEngagements} protocole(s) d’entente chargé(s)." : 'Charger le protocole d’entente signé avec le parrain (date de signature, durée).',
-            'lien' => $gere ? ['#formEngagement', $nbEngagements ? 'Ajouter un protocole' : 'Charger le protocole'] : null],
+        $avecAccords ? ['fait' => $nbEngagements > 0, 'titre' => $accord['titre'], 'texte' => $nbEngagements ? "{$nbEngagements} document(s) signé(s) chargé(s)." : 'Charger ' . $accord['article'] . ' signé avec le parrain (date de signature, durée).',
+            'lien' => $gere ? ['#formEngagement', $nbEngagements ? 'Ajouter ' . $accord['un'] : 'Charger le document'] : null] : null,
         ['fait' => $nbAppuis > 0, 'titre' => 'Liste d’OEV à lui proposer', 'texte' => $nbAppuis
                 ? "{$nbAppuis} appui(s) enregistré(s) à partir des listes remises."
                 : 'À chaque appui : nature, nombre d’OEV et critères ; la liste téléchargée est enregistrée comme appuis du parrain.',
             'lien' => $prepareListes ? [route('parrainage.liste-parrain', ['parrain_id' => $parrain->id]), 'Préparer la liste'] : null],
-    ];
+    ]));
   @endphp
   <section class="panel mt-3" aria-labelledby="titre-etapes-parrain">
     <h2 class="h6 mb-3" id="titre-etapes-parrain"><i class="bi bi-signpost-split me-1" aria-hidden="true"></i> Marche à suivre</h2>
@@ -75,7 +78,7 @@
               <span class="small text-muted d-block">{{ $etape['texte'] }}</span>
               @if ($etape['lien'])
                 @if (str_starts_with($etape['lien'][0], '#'))
-                  {{-- Protocole d'entente : ouvre la fenêtre de chargement --}}
+                  {{-- Engagement, protocole ou convention : ouvre la fenêtre de chargement --}}
                   <button class="btn btn-link btn-sm p-0 align-baseline" type="button" data-bs-toggle="modal" data-bs-target="#modaleProtocole">{{ $etape['lien'][1] }}</button>
                 @else
                   <a class="small" href="{{ $etape['lien'][0] }}">{{ $etape['lien'][1] }}</a>
@@ -127,13 +130,19 @@
       </section>
     </div>
 
+    @if ($parrain->estEtat())
+      <div class="col-12">
+        <p class="text-muted small mb-0"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>L’État remet ses appuis ponctuels (ex. kits scolaires) comme un parrain, sans protocole ni convention.</p>
+      </div>
+    @endif
+    @if ($avecAccords)
     <div class="col-12">
       <section class="oev-carte">
-        {{-- Protocoles d'entente (anciens « engagements ») : le document signé, sa date et sa durée. Le nombre d'OEV
-             et les critères se choisissent à chaque appui, dans « Liste d'OEV pour ce parrain ». --}}
-        <h2 class="oev-carte-titre"><i class="bi bi-file-earmark-text" aria-hidden="true"></i> Protocoles d’entente</h2>
+        {{-- Accords signés : le document, sa date et sa durée. Le nombre d'OEV et les critères se choisissent
+             à chaque appui, dans « Liste d'OEV pour ce parrain ». --}}
+        <h2 class="oev-carte-titre"><i class="bi bi-file-earmark-text" aria-hidden="true"></i> {{ $accord['pluriel'] }}</h2>
         @if ($parrain->engagements->isEmpty())
-          <p class="text-muted">Aucun protocole d’entente chargé.</p>
+          <p class="text-muted">Aucun document signé chargé.</p>
         @else
           <div class="table-responsive">
             <table class="table align-middle">
@@ -169,10 +178,10 @@
                     </td>
                     @if ($gere)
                       <td class="text-end">
-                        <form method="POST" action="{{ route('parrainage.parrains.engagements.destroy', [$parrain, $engagement]) }}" data-confirm="Supprimer ce protocole d’entente ?" data-confirm-danger>
+                        <form method="POST" action="{{ route('parrainage.parrains.engagements.destroy', [$parrain, $engagement]) }}" data-confirm="Supprimer ce document signé ({{ $accord['court'] }}) ?" data-confirm-danger>
                           @csrf
                           @method('DELETE')
-                          <button class="btn btn-outline-danger btn-sm" type="submit" aria-label="Supprimer le protocole d’entente"><i class="bi bi-trash" aria-hidden="true"></i></button>
+                          <button class="btn btn-outline-danger btn-sm" type="submit" aria-label="Supprimer le document signé"><i class="bi bi-trash" aria-hidden="true"></i></button>
                         </form>
                       </td>
                     @endif
@@ -185,24 +194,25 @@
 
         @if ($gere)
           <button class="btn btn-outline-primary btn-sm" type="button" data-bs-toggle="modal" data-bs-target="#modaleProtocole">
-            <i class="bi bi-plus-lg" aria-hidden="true"></i> Charger un protocole d’entente
+            <i class="bi bi-plus-lg" aria-hidden="true"></i> Charger {{ $accord['un'] }}
           </button>
         @endif
       </section>
     </div>
+    @endif
 
   </div>
 </div>
 
-@if ($gere)
-  {{-- Chargement d'un protocole d'entente : fenêtre ouverte par le bouton ou par la marche à suivre (rouverte en cas d'erreur) --}}
+@if ($gere && $avecAccords)
+  {{-- Chargement de l'accord signé : fenêtre ouverte par le bouton ou par la marche à suivre (rouverte en cas d'erreur) --}}
   @php($erreurs = $errors->getBag('engagement'))
   <div class="modal fade" id="modaleProtocole" tabindex="-1" aria-labelledby="modaleProtocoleTitre" aria-hidden="true" @if ($erreurs->any()) data-ouvrir @endif>
     <div class="modal-dialog modal-lg modal-dialog-centered">
       <form class="modal-content" id="formEngagement" method="POST" action="{{ route('parrainage.parrains.engagements.store', $parrain) }}" enctype="multipart/form-data">
         @csrf
         <div class="modal-header">
-          <h2 class="modal-title h5" id="modaleProtocoleTitre"><i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i> Protocole d’entente avec {{ $parrain->nom }}</h2>
+          <h2 class="modal-title h5" id="modaleProtocoleTitre"><i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i> {{ $accord['titre'] }} avec {{ $parrain->nom }}</h2>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
         </div>
         <div class="modal-body">
@@ -218,7 +228,7 @@
                 @if ($erreurs->has('duree_mois'))<div class="invalid-feedback">{{ $erreurs->first('duree_mois') }}</div>@endif
               </div>
               <div class="col-lg-6">
-                <label class="form-label" for="convention">Protocole d’entente signé <span class="text-danger">*</span> <span class="text-muted small">(PDF, Word ou image, 5 Mo max)</span></label>
+                <label class="form-label" for="convention">Document signé ({{ $accord['court'] }}) <span class="text-danger">*</span> <span class="text-muted small">(PDF, Word ou image, 5 Mo max)</span></label>
                 <input class="form-control @if ($erreurs->has('convention')) is-invalid @endif" id="convention" name="convention" type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" required>
                 @if ($erreurs->has('convention'))<div class="invalid-feedback">{{ $erreurs->first('convention') }}</div>@endif
               </div>
@@ -227,7 +237,7 @@
         </div>
         <div class="modal-footer">
           <button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">Annuler</button>
-          <button class="btn btn-primary" type="submit"><i class="bi bi-check-lg" aria-hidden="true"></i> Enregistrer le protocole</button>
+          <button class="btn btn-primary" type="submit"><i class="bi bi-check-lg" aria-hidden="true"></i> Enregistrer</button>
         </div>
       </form>
     </div>
@@ -237,7 +247,7 @@
 
 @push('scripts')
 <script nonce="{{ $cspNonce }}">
-  // Fenêtre du protocole rouverte après une erreur de saisie
+  // Fenêtre de l'accord signé rouverte après une erreur de saisie
   document.addEventListener('DOMContentLoaded', function () {
     var modale = document.querySelector('#modaleProtocole[data-ouvrir]');
     if (modale) { bootstrap.Modal.getOrCreateInstance(modale).show(); }

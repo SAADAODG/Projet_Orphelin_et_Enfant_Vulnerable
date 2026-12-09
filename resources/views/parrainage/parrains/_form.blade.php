@@ -1,14 +1,20 @@
-{{-- Champs d'un parrain. Variable : $parrain. La zone d'intervention se choisit à l'extraction (Pilotage). --}}
+{{-- Champs d'un parrain. Variable : $parrain. La zone d'intervention se choisit à l'extraction (Pilotage).
+     L'État (parrain unique, créé d'office) garde son type : il n'est pas proposé à la création. --}}
 @use('App\Models\Parrain')
 <div class="row g-3">
   <div class="col-sm-4">
-    <label class="form-label" for="type">Type <span class="text-danger">*</span></label>
-    <select class="form-select @error('type') is-invalid @enderror" id="type" name="type" required>
-      @foreach (Parrain::TYPES as $cle => $libelle)
-        <option value="{{ $cle }}" @selected(old('type', $parrain->type) === $cle)>{{ $libelle }}</option>
-      @endforeach
-    </select>
-    @error('type')<div class="invalid-feedback">{{ $message }}</div>@enderror
+    @if ($parrain->estEtat())
+      <span class="form-label d-block">Type</span>
+      <div class="fw-semibold py-1">{{ $parrain->libelleType() }}</div>
+    @else
+      <label class="form-label" for="type">Type <span class="text-danger">*</span></label>
+      <select class="form-select @error('type') is-invalid @enderror" id="type" name="type" required>
+        @foreach (Parrain::TYPES_SAISIE as $cle => $libelle)
+          <option value="{{ $cle }}" @selected(old('type', $parrain->type) === $cle)>{{ $libelle }}</option>
+        @endforeach
+      </select>
+      @error('type')<div class="invalid-feedback">{{ $message }}</div>@enderror
+    @endif
   </div>
   <div class="col-sm-8">
     <label class="form-label" for="nom">Nom ou raison sociale <span class="text-danger">*</span></label>
