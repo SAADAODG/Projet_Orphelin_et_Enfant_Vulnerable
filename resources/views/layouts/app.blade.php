@@ -43,6 +43,13 @@
             <span class="nav-icon"><i class="bi bi-speedometer2" aria-hidden="true"></i></span>
             <span class="nav-text">Tableau de bord</span>
           </a>
+          {{-- Pilotage du parrainage : couvre le parrainage de l'État et les appuis des parrains --}}
+          @can('voir parrainage')
+          <a class="nav-link {{ request()->routeIs('parrainage.pilotage.*') ? 'active' : '' }}" href="{{ route('parrainage.pilotage.index') }}" @if (request()->routeIs('parrainage.pilotage.*')) aria-current="page" @endif>
+            <span class="nav-icon"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i></span>
+            <span class="nav-text">Pilotage du parrainage</span>
+          </a>
+          @endcan
         </div>
 
         @php
@@ -124,10 +131,13 @@
         </div>
         @endcanany
 
-        {{-- Parrainage : Sessions (avec la Sélection ; niveau central seulement), Listes validées (DR, DP), Suivi des parrainés, Parrains, Suivi des appuis (DR, DP), Pilotage --}}
+        {{-- Deux circuits distincts : le parrainage de l'État (sessions financées par une enveloppe : Sessions avec la
+             Sélection, niveau central seulement ; Listes validées, DR et DP ; Suivi des parrainés) et les appuis des
+             parrains (liste d'OEV remise au parrain, l'État compris pour ses appuis ponctuels : Parrains ; Suivi des
+             appuis, DR et DP). Le pilotage, commun aux deux, est sous « Tableau de bord ». --}}
         @can('voir parrainage')
         <div class="nav-section">
-          <span class="nav-section-label">Parrainage</span>
+          <span class="nav-section-label">Parrainage de l’État</span>
           @can(App\Support\Permissions::CONSULTER_SESSIONS)
           <a class="nav-link {{ request()->routeIs('parrainage.sessions.*') ? 'active' : '' }}" href="{{ route('parrainage.sessions.index') }}" @if (request()->routeIs('parrainage.sessions.*')) aria-current="page" @endif>
             <span class="nav-icon"><i class="bi bi-calendar2-range" aria-hidden="true"></i></span>
@@ -151,6 +161,10 @@
             <span class="nav-icon"><i class="bi bi-journal-check" aria-hidden="true"></i></span>
             <span class="nav-text">Suivi des parrainés</span>
           </a>
+        </div>
+
+        <div class="nav-section">
+          <span class="nav-section-label">Appuis des parrains</span>
           {{-- DR / DP : les appuis ont leur propre entrée (suivi de la remise aux enfants) --}}
           @php($suitAppuis = auth()->user()->can(App\Support\Permissions::CONSTATER_APPUIS))
           @php($ecranParrains = request()->routeIs('parrainage.parrains.*', 'parrainage.liste-parrain*') || (! $suitAppuis && request()->routeIs('parrainage.appuis.*')))
@@ -167,10 +181,6 @@
             <span class="nav-text">Suivi des appuis</span>
           </a>
           @endif
-          <a class="nav-link {{ request()->routeIs('parrainage.pilotage.*') ? 'active' : '' }}" href="{{ route('parrainage.pilotage.index') }}" @if (request()->routeIs('parrainage.pilotage.*')) aria-current="page" @endif>
-            <span class="nav-icon"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i></span>
-            <span class="nav-text">Pilotage</span>
-          </a>
         </div>
         @endcan
 

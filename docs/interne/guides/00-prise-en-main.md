@@ -55,6 +55,12 @@ région ; le niveau central voit tout le pays.
 | 3 | **Mode clair / sombre** | Change l'apparence de l'écran ; n'a aucun effet sur les données. |
 | 4 | **Menu du compte** | Profil et mot de passe, guide utilisateur, documentation, déconnexion. |
 
+Le menu latéral est rangé par rubrique : **Tableau de bord** (avec le **Pilotage du parrainage**),
+**Dossiers**, **OEV**, **Parrainage de l'État** (sessions financées par l'État : Sessions, Listes
+validées, Suivi des parrainés), **Appuis des parrains** (Parrains, dont l'État pour ses appuis
+ponctuels comme les kits scolaires ; Suivi des appuis), **Contrôle** et **Administration**. Chaque
+profil ne voit que les entrées qui le concernent.
+
 Les cartes du tableau de bord sont cliquables : elles ouvrent directement la liste des dossiers
 correspondants (par exemple « Non conformes »). Une **pastille rouge** sur une entrée du menu
 signale un travail en attente : plaintes non lues, demandes de désactivation, points à compléter

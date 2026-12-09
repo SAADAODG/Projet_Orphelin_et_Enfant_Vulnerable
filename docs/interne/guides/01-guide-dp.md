@@ -376,9 +376,9 @@ désactiver.
 Les sessions de parrainage (sélection des OEV, budget) sont gérées par le niveau central : vous en
 voyez ce qui concerne votre province dans les **Listes validées** (§ 6).
 
-- **Parrains** : répertoire des parrains et de leurs protocoles d'entente (tenu par le niveau
+- **Parrains** : répertoire des parrains et de leurs engagements, protocoles ou conventions (tenu par le niveau
   central) ; **Ses appuis**, sur la fiche d'un parrain, mène à leur suivi (voir § 5).
-- **Pilotage** : montant engagé, couverture, profil des OEV appuyés (âge, cycle, vulnérabilités),
+- **Pilotage du parrainage** (sous Tableau de bord) : montant engagé, couverture, profil des OEV appuyés (âge, cycle, vulnérabilités),
   partenaires et résultats scolaires, pour votre province seulement (sans l'enveloppe ni le budget
   des sessions). Le tableau est filtrable par année scolaire, session, type d'appui et sexe.
 

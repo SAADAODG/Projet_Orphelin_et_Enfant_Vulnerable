@@ -372,7 +372,7 @@ redeviennent alors retenus, sauf ceux retenus entre-temps par une autre session 
 
 - **Suivi des parrainés** : résultat de l'année et recommandation de chaque OEV retenu, renseignés
   par les DP et par vous.
-- **Pilotage** : pour une année scolaire (choisie dans une liste) et, au choix, une session, un
+- **Pilotage du parrainage** (sous Tableau de bord) : pour une année scolaire (choisie dans une liste) et, au choix, une session, un
   type d'appui, un sexe, une région : enveloppe, montant engagé et taux de consommation ;
   **couverture** (OEV éligibles, bénéficiaires de l'État, appuyés par un partenaire) ; **profil
   des OEV appuyés** (âge, cycle ou filière, principales vulnérabilités) ; partenaires et natures
