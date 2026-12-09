@@ -505,6 +505,9 @@ class ValidationOevAvant
         $validated['vulnerabilites'] = $vulnerabilites ?: null;
         $effacer(! in_array('autre', $vulnerabilites, true), ['vulnerabilite_precision']);
 
+        // Changement voulu (9 décembre 2026) : le revenu est facultatif, le niveau non renseigné vaut « faible »
+        $validated['niveau_revenu'] = ($validated['niveau_revenu'] ?? null) ?: Oev::NIVEAU_REVENU_PAR_DEFAUT;
+
         return collect($validated)->except(array_keys(Oev::DOCUMENTS))->all();
     }
 

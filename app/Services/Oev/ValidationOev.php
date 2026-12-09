@@ -150,14 +150,12 @@ class ValidationOev
 
         $validated = MiseEnFormeOev::appliquer($validated, $c['sansActivite']);
 
-        // Niveau du revenu classé d'office d'après le revenu par personne (jamais saisi à la main avec un revenu)
-        $niveauCalcule = Oev::niveauRevenuSelon(
+        // Niveau du revenu classé d'office d'après le revenu par personne ; le revenu est facultatif : non
+        // renseigné, le niveau est « faible » par défaut
+        $validated['niveau_revenu'] = Oev::niveauRevenuSelon(
             isset($validated['revenu_menage_annuel']) ? (int) $validated['revenu_menage_annuel'] : null,
             isset($validated['taille_menage']) ? (int) $validated['taille_menage'] : null,
-        );
-        if ($niveauCalcule !== null) {
-            $validated['niveau_revenu'] = $niveauCalcule;
-        }
+        ) ?? ($validated['niveau_revenu'] ?? null) ?: Oev::NIVEAU_REVENU_PAR_DEFAUT;
 
         // L'âge estimatif sert seulement à calculer la date de naissance ; la question « situation scolaire et
         // professionnelle » renseigne situation_scolaire et formation_professionnelle (non enregistrée elle-même)

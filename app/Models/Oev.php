@@ -301,6 +301,9 @@ class Oev extends Model
     /** Seuil national de pauvreté monétaire : FCFA par personne et par an. */
     public const SEUIL_PAUVRETE_FCFA = 247_806;
 
+    /** Niveau du revenu retenu quand le revenu du ménage n'est pas renseigné (il est facultatif). */
+    public const NIVEAU_REVENU_PAR_DEFAUT = 'faible';
+
     /**
      * Niveau du revenu déduit du revenu annuel du ménage et de sa taille : sous le seuil de pauvreté par
      * personne = faible ; jusqu'à deux fois le seuil = moyen ; au-delà = élevé. Null si une donnée manque.

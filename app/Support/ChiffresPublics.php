@@ -37,7 +37,8 @@ class ChiffresPublics
         $accompagnes = Oev::beneficiaires()->count();
         $provincesCouvertes = Oev::beneficiaires()->whereNotNull('province_id')->distinct()->count('province_id');
         $parraines = BeneficiaireSession::parraines()->distinct()->count('oev_id');
-        $parrains = Parrain::where('actif', true)->count();
+        // Parrains et partenaires : l'État (parrain de ses appuis ponctuels) n'en fait pas partie
+        $parrains = Parrain::where('actif', true)->where('type', '!=', Parrain::TYPE_ETAT)->count();
 
         $indicateurs = array_values(array_filter([
             ['nombre' => $accompagnes, 'libelle' => 'Enfants accompagnés'],

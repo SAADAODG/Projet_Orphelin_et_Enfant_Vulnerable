@@ -136,6 +136,7 @@ le formulaire), d'après le revenu par personne comparé au seuil national de pa
 
 Exemple : 60 000 FCFA par mois (720 000 FCFA par an) pour 5 personnes, soit 144 000 FCFA par
 personne et par an : niveau **faible**.
+Le revenu est **facultatif** : s'il n'est pas renseigné, le niveau du revenu est **faible** par défaut.
 Ce niveau compte dans le **score de besoin** de l'enfant, qui classe les OEV lors de la sélection
 pour un parrainage et dans les listes remises aux parrains.
 

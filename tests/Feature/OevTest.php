@@ -199,6 +199,11 @@ class OevTest extends TestCase
         $this->assertSame([600_000, 'moyen'], [$mensuel->revenu_menage_annuel, $mensuel->niveau_revenu]);
         $this->get(route('oevs.show', $mensuel))->assertSee('Revenu mensuel du ménage')->assertSee('50 000 FCFA (2 pers.)');
 
+        // Revenu facultatif : non renseigné, le niveau du revenu est « faible » par défaut
+        $this->post(route('oevs.store'), $this->donneesOev(['nom' => 'SANSREVENU', 'revenu_menage_mensuel' => '', 'niveau_revenu' => null]))->assertSessionHasNoErrors();
+        $sansRevenu = Oev::where('nom', 'SANSREVENU')->firstOrFail();
+        $this->assertSame([null, 'faible'], [$sansRevenu->revenu_menage_annuel, $sansRevenu->niveau_revenu]);
+
         // Le formulaire demande le revenu mensuel et la taille du ménage (le classement, lui, n'est pas affiché)
         $this->get(route('oevs.create'))->assertOk()
             ->assertSee('name="revenu_menage_mensuel"', false)->assertSee('FCFA / mois')->assertSee('name="taille_menage"', false)

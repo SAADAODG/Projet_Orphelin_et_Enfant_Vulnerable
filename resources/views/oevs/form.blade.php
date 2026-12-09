@@ -1129,8 +1129,9 @@
                                     ])</div>
                                     {{-- Revenu estimatif : le niveau du revenu est classé d'office (seuil national de pauvreté par personne) --}}
                                     <div class="col-sm-7">
-                                        {{-- Saisi par mois ; enregistré par an (×12) pour classer le niveau du revenu --}}
-                                        <label class="form-label" for="revenu_menage_mensuel">Revenu mensuel estimé du ménage</label>
+                                        {{-- Saisi par mois ; enregistré par an (×12) pour classer le niveau du revenu. Facultatif :
+                                             non renseigné, le niveau est « faible » par défaut --}}
+                                        <label class="form-label" for="revenu_menage_mensuel">Revenu mensuel estimé du ménage <span class="text-muted small">(facultatif)</span></label>
                                         <div class="input-group">
                                             <input class="form-control @error('revenu_menage_annuel') is-invalid @enderror"
                                                 id="revenu_menage_mensuel" name="revenu_menage_mensuel" type="number"

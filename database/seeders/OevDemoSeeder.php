@@ -293,7 +293,8 @@ class OevDemoSeeder extends Seeder
             'source_revenu' => $this->hasard($p['deux_decedes'] ? ['aide_famille', 'ong_services', 'mendicite'] : ['fonds_propres', 'aide_famille', 'ong_services', 'mendicite', 'aide_famille']),
             'revenu_menage_annuel' => $revenuMensuel === null ? null : $revenuMensuel * 12,
             'taille_menage' => $revenuMensuel === null ? null : $tailleMenage,
-            'niveau_revenu' => $revenuMensuel === null ? null : Oev::niveauRevenuSelon($revenuMensuel * 12, $tailleMenage),
+            // Revenu facultatif : non renseigné, le niveau est « faible » par défaut
+            'niveau_revenu' => $revenuMensuel === null ? Oev::NIVEAU_REVENU_PAR_DEFAUT : Oev::niveauRevenuSelon($revenuMensuel * 12, $tailleMenage),
             'logement' => $this->pondere(['proprietaire' => 20, 'location' => 25, 'zone_non_lotie' => 25, 'site_deplaces' => $mobile ? 25 : 3, 'abri_precaire' => 15, 'sans_abri' => 2]),
         ];
     }
