@@ -26,7 +26,7 @@
           @if (! empty($slide['slogan']) && ($slide['slogan']['afficher'] ?? true))
             @php $slogan = $slide['slogan']; @endphp
             <div class="container px-3 px-lg-4 hero-slogan-wrap hero-slogan--{{ $slogan['horizontal'] ?? 'gauche' }} hero-slogan--{{ $slogan['vertical'] ?? 'milieu' }} hero-slogan--{{ $slogan['couleur'] ?? 'clair' }} {{ ! empty($slogan['style']) ? 'hero-slogan--'.$slogan['style'] : '' }} {{ ! empty($slogan['animation']) ? 'hero-slogan--anim-'.$slogan['animation'] : '' }}">
-              <div class="hero-slogan" @if (! empty($slogan['taille_texte'])) style="--slogan-texte-echelle: {{ (float) $slogan['taille_texte'] }};" @endif>
+              <div class="hero-slogan" style="@if (! empty($slogan['taille_texte'])) --slogan-texte-echelle: {{ (float) $slogan['taille_texte'] }};@endif @if (! empty($slogan['largeur'])) --slogan-largeur: {{ $slogan['largeur'] }};@endif">
                 @if (! empty($slogan['titre']))<p class="hero-slogan-titre">{{ $slogan['titre'] }}</p>@endif
                 @if (! empty($slogan['accent']))<p class="hero-slogan-accent"><span>{{ $slogan['accent'] }}</span></p>@endif
                 @if (! empty($slogan['texte']))<p class="hero-slogan-texte {{ ! empty($slogan['couleur_texte']) ? 'hero-slogan-texte--'.$slogan['couleur_texte'] : '' }}">{{ $slogan['texte'] }}</p>@endif
@@ -55,6 +55,13 @@
       @foreach ($slides as $slide)
         <button type="button" data-bs-target="#heroCarousel" data-bs-slide-to="{{ $loop->index }}" class="{{ $loop->first ? 'active' : '' }}" @if ($loop->first) aria-current="true" @endif aria-label="Image {{ $loop->iteration }}"></button>
       @endforeach
+    </div>
+  </div>
+
+  <!-- Bouton commun à toutes les diapositives : renvoie aux questions fréquentes -->
+  <div class="container px-3 px-lg-4 hero-bg-content">
+    <div class="hero-cta-group hero-cta-floating">
+      <a class="btn-hero-primary btn-hero-anime" href="#faq"><i class="bi bi-question-circle" aria-hidden="true"></i> Je m’informe</a>
     </div>
   </div>
 </section>
