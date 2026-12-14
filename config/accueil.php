@@ -34,18 +34,18 @@
 |              animation  : 'glisse' = chaque ligne entre en glissant depuis la gauche
 |              taille_texte : agrandit la petite phrase (1 = normal, 1.2 = 20 % plus grande)
 |              couleur_texte : couleur de la petite phrase seulement ('blanc' | 'jaune' | 'vert' | 'rouge')
+|              largeur    : largeur maximale du slogan sur grand écran (ex : '30%', défaut 42 %)
 */
 
 return [
     'slides' => [
+        // Visuels sans écriture (imagesDash/imageN-sans-texte.jpg) : le texte est posé ici, dans la zone blanche
         [
-            'image' => 'assets/imagesDash/f5-sans-slogan.jpg',
-            'alt' => 'Enfants du Burkina Faso sur la carte du pays aux couleurs du drapeau',
-            'cadrage' => 'droite',
-            'position' => 'center top',
-            'decalage' => ['x' => '-6%', 'y' => '-5%'],
-            // Limite rouge / vert de l'image : 47,6 % de sa hauteur, remontée de 5 % => 42,6 %
-            'fond' => 'linear-gradient(180deg, #e2363f 0%, #e2363f 42.6%, #1f9d48 42.6%, #1f9d48 100%)',
+            'image' => 'assets/imagesDash/image1-sans-texte.jpg',
+            'alt' => 'Enfants du Burkina Faso sur la carte du pays aux couleurs du drapeau, portés par deux mains',
+            'cadrage' => 'plein',
+            'position' => 'center',
+            'fond' => '#ffffff',
             'slogan' => [
                 'afficher' => true,
                 'titre' => 'Au Burkina Faso,',
@@ -53,19 +53,17 @@ return [
                 'texte' => "L'État protège, soigne et scolarise ses enfants : aucun n'est laissé pour compte.",
                 'horizontal' => 'gauche',
                 'vertical' => 'milieu',
-                'couleur' => 'blanc',
-                'couleur_texte' => 'jaune',
+                'couleur' => 'sombre',
                 'taille_texte' => 1.2,
                 'animation' => 'glisse',
             ],
         ],
         [
-            'image' => 'assets/imagesDash/f4-sans-slogan.jpg',
+            'image' => 'assets/imagesDash/image2-sans-texte.jpg',
             'alt' => 'Un enfant vulnérable regarde vers un avenir meilleur',
-            'cadrage' => 'droite',
-            'fond_visible' => 0.5,
-            'position' => 'center top',
-            'fond' => 'linear-gradient(135deg, #2a1a10 0%, #5a3620 55%, #8a5a33 100%)',
+            'cadrage' => 'plein',
+            'position' => 'center',
+            'fond' => '#ffffff',
             'slogan' => [
                 'afficher' => true,
                 'titre' => 'Chaque enfant',
@@ -73,17 +71,17 @@ return [
                 'texte' => 'Le Burkina Faso se tient aux côtés de ses enfants les plus vulnérables.',
                 'horizontal' => 'gauche',
                 'vertical' => 'milieu',
-                'couleur' => 'blanc',
-                'couleur_texte' => 'jaune',
+                'couleur' => 'sombre',
                 'taille_texte' => 1.2,
+                'largeur' => '29%',
             ],
         ],
         [
-            'image' => 'assets/imagesDash/f2-sans-texte.jpg',
+            'image' => 'assets/imagesDash/image3-sans-texte.jpg',
             'alt' => 'Un écolier souriant devant le drapeau du Burkina Faso et son école',
             'cadrage' => 'plein',
-            'position' => 'left center',
-            'fond' => '#6fb3e8',
+            'position' => 'center',
+            'fond' => '#ffffff',
             'slogan' => [
                 'afficher' => true,
                 'style' => 'affiche',
@@ -99,6 +97,25 @@ return [
                     ['icone' => 'fa-solid fa-seedling', 'libelle' => 'Épanouissement', 'couleur' => '#f4a91c'],
                 ],
                 'ornement' => true,
+            ],
+        ],
+        [
+            'image' => 'assets/imagesDash/image4-sans-texte.jpg',
+            'alt' => 'Une mère et trois enfants souriants devant une école',
+            'cadrage' => 'plein',
+            'position' => 'center',
+            'fond' => '#ffffff',
+            'slogan' => [
+                'afficher' => true,
+                'titre' => 'Plateforme OEV',
+                'accent' => 'Parrainage',
+                'texte' => 'Un dispositif national pour protéger, accompagner et offrir des opportunités aux enfants vulnérables.',
+                'horizontal' => 'gauche',
+                'vertical' => 'haut',
+                'couleur' => 'sombre',
+                'taille_texte' => 1.2,
+                'largeur' => '29%',
+                'animation' => 'glisse',
             ],
         ],
     ],
